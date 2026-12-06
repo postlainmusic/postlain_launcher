@@ -3,14 +3,16 @@
 #include "framework/module/abi/postlain_module_framework.h"
 #include "product/application/application_context.hpp"
 #include "product/application/module_manager.hpp"
-#include "product/application/distribution_runtime.hpp"
+
 namespace postlain::product {
+struct ArtifactSpec;
 class ModuleRuntime final{
  const pfm_api_v1* api_=nullptr;pfm_registry* registry_=nullptr;ModuleManager* manager_=nullptr;
 public:
  ~ModuleRuntime()noexcept;
  [[nodiscard]] plf_status initialize(ApplicationContext&,ModuleManager&)noexcept;
  [[nodiscard]] plf_status register_downloaded(const ArtifactSpec&)noexcept;
+ [[nodiscard]] plf_status unregister_downloaded(const std::string&)noexcept;
  [[nodiscard]] plf_status activate(const std::string&)noexcept;
  [[nodiscard]] plf_status suspend(const std::string&)noexcept;
  [[nodiscard]] plf_status resume(const std::string&)noexcept;
