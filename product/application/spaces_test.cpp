@@ -1,8 +1,2 @@
 #include "product/application/spaces.hpp"
-#include <cstdio>
-#define CHECK(x) do{if(!(x))return __LINE__;}while(0)
-int main(){using namespace postlain::product;ContentLibrary l;MediaCatalog m;ProductivityWorkspace w;
- CHECK(l.add("content://v/1","Film","video/mp4")==PLF_OK);CHECK(l.add("content://a/1","Song","audio/mpeg")==PLF_OK);CHECK(l.add("content://d/1","Notes","text/plain")==PLF_OK);
- CHECK(m.entries(l,MediaSpace::Cinema).size()==1);CHECK(m.entries(l,MediaSpace::Music).size()==1);CHECK(w.documents(l).size()==1);
- CHECK(!m.resume(l,MediaSpace::Cinema));CHECK(!w.recent(l));CHECK(l.mark_opened("content://d/1")==PLF_OK);CHECK(w.recent(l)&&w.recent(l)->title=="Notes");
- std::puts("product spaces contracts passed");return 0;}
+int main(){using namespace postlain::product;ContentLibrary l;if(l.add("content://v","v","video/mp4")!=PLF_OK)return 1;if(l.add("content://d","d","application/pdf")!=PLF_OK)return 2;SessionResume r;MediaCatalog m;ProductivityWorkspace w;if(m.record_position(l,r,"content://v",123,1)!=PLF_OK||!r.valid()||r.state().position_ms!=123)return 3;if(w.record_open(l,r,"content://d",2)!=PLF_OK||r.state().kind!=SessionKind::Workspace)return 4;return 0;}
