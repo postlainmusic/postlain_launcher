@@ -89,6 +89,9 @@ plf_status remove_texture(pxc_runtime* ptr,uint64_t id) noexcept {
 plf_status font(pxc_runtime* ptr,const pxc_bitmap_font* data) noexcept {
   return guarded(ptr,[&](Runtime& s){return font_set(s,data);});
 }
+plf_status glyphs(pxc_runtime* ptr,const pxc_glyph_atlas* data) noexcept {
+  return guarded(ptr,[&](Runtime& s){return glyph_atlas_set(s,data);});
+}
 plf_status text(pxc_runtime* ptr,uint64_t id,const char* data,size_t length) noexcept {
   return guarded(ptr,[&](Runtime& s){return text_set(s,id,data,length);});
 }
@@ -170,7 +173,7 @@ const pxc_api_v1 api{
   create,destroy_checked,node_upsert,node_remove,node_get,style,visual,texture,
   remove_texture,font,text,focus,focus_direction,remap,route,drain,poll_action,animate,
   cancel,time,compose,display,play,mix,submit,haptic,haptic_output,
-  preferences,telemetry,component,accessibility,report,recovery,evaluate,mode
+  preferences,telemetry,component,accessibility,report,recovery,evaluate,mode,glyphs
 };
 } // namespace
 extern "C" const pxc_api_v1* pxc_get_api(uint32_t major,uint32_t minimum_minor) {
