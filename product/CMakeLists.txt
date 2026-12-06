@@ -27,6 +27,7 @@ add_library(postlain_product_application STATIC
     application/module_manager.cpp
     application/discovery.cpp
     application/installed_library.cpp
+    application/distribution_layout.cpp
 )
 add_library(postlain::product_application ALIAS postlain_product_application)
 target_compile_features(postlain_product_application PUBLIC cxx_std_20)
@@ -99,4 +100,7 @@ if(BUILD_TESTING)
   add_executable(postlain_product_installed_library_test application/installed_library_test.cpp)
   target_link_libraries(postlain_product_installed_library_test PRIVATE postlain::product_application)
   add_test(NAME postlain_product_installed_library COMMAND postlain_product_installed_library_test)
+  add_executable(postlain_product_distribution_layout_test application/distribution_layout_test.cpp)
+  target_link_libraries(postlain_product_distribution_layout_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_distribution_layout COMMAND postlain_product_distribution_layout_test)
 endif()
