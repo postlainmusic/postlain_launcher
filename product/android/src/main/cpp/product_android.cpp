@@ -400,7 +400,9 @@ plf_status activate_search_result(R& r,uint64_t node){
         }
         const uint64_t routes[]={1,2,3,4,5};
         if(result.index>=5)return PLF_NOT_FOUND;
-        auto st=r.napi->enter_root(r.nav,routes[result.index]);if(st!=PLF_OK)return st;return scene(r);
+        auto st=r.napi->enter_root(r.nav,1);if(st!=PLF_OK)return st;
+        if(routes[result.index]!=1){st=r.napi->push(r.nav,routes[result.index]);if(st!=PLF_OK)return st;}
+        return scene(r);
     }
     return PLF_NOT_FOUND;
 }
