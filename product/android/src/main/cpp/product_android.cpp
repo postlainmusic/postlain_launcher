@@ -160,8 +160,8 @@ postlain::product::ControllerAction st_intent(jint key){return postlain::product
 // handled here so the Experience input path keeps it.
 plf_status controller_intent(R& r,postlain::product::ControllerAction action){
     using namespace postlain::product;
-    if(action==ControllerAction::None||action==ControllerAction::Menu||action==ControllerAction::Search)
-        return PLF_NOT_FOUND;
+    if(action==ControllerAction::None||action==ControllerAction::Menu)return PLF_NOT_FOUND;
+    if(action==ControllerAction::Search){r.command=4;return PLF_OK;}
     pfn_snapshot route{};route.struct_size=sizeof(route);
     auto st=r.napi->snapshot(r.nav,&route);
     if(st!=PLF_OK)return st;
@@ -407,13 +407,20 @@ plf_status drain_activation(R* r){
                 r->mode=r->mode==postlain::product::ModePreference::Console?postlain::product::ModePreference::Personal:postlain::product::ModePreference::Console;
                 return scene(*r);
             }
+            uint64_t more_node=0;
+            if(r->uapi->node_for_key(r->ui,kKeyMore,&more_node)==PLF_OK&&more_node==event.node){
+                if(r->search_query.empty()){r->command=4;return PLF_OK;}
+                r->search_query.clear();r->page=0;return scene(*r);
+            }
             const auto lib_status=handle_library_action(*r,event.node);
             if(lib_status!=PLF_NOT_FOUND)return lib_status;
             uint64_t action_node=0;
             if(r->uapi->node_for_key(r->ui,kKeyAdd,&action_node)==PLF_OK&&action_node==event.node){
                 pfn_snapshot route{};route.struct_size=sizeof(route);
                 auto st=r->napi->snapshot(r->nav,&route);if(st!=PLF_OK)return st;
-                if(route.current_route==2){r->command=1;return PLF_OK;}
+                if(route.current_route==2){
+                    if(action_node==event.node){r->command=1;return PLF_OK;}
+                }
                 if(route.current_route==4){r->command=2;return PLF_OK;}
                 if(route.current_route==3){st=contrast_setting(*r,!r->high_contrast);return st==PLF_OK?scene(*r):st;}
             }
@@ -625,4 +632,16 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
     r->a11y=next;
     r->a11y.high_contrast=r->high_contrast;
     return PLF_OK;
+}
+
+extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeSearch(JNIEnv* env,jobject,jlong h,jstring query){
+    auto* r=reinterpret_cast<R*>(h);if(!r||!query)return PLF_INVALID_ARGUMENT;
+    const char* q=env->GetStringUTFChars(query,nullptr);if(!q)return PLF_OUT_OF_MEMORY;
+    std::string next(q);env->ReleaseStringUTFChars(query,q);
+    if(next.size()>96)return PLF_INVALID_ARGUMENT;
+    for(const unsigned char ch:next)if(ch<0x20&&ch!='\t')return PLF_INVALID_ARGUMENT;
+    r->search_query=std::move(next);r->page=0;
+    pfn_snapshot route{};route.struct_size=sizeof(route);auto st=r->napi->snapshot(r->nav,&route);if(st!=PLF_OK)return st;
+    if(route.current_route!=2){st=r->napi->push(r->nav,2);if(st!=PLF_OK)return st;}
+    return scene(*r);
 }
