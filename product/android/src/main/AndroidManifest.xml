@@ -2,6 +2,7 @@
  <uses-permission android:name="android.permission.VIBRATE"/>
  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
  <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+ <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
  <application android:label="POSTLAIN" android:theme="@style/PostlainTheme" android:allowBackup="false" android:supportsRtl="true">
   <activity android:name=".PostlainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
    <intent-filter>
