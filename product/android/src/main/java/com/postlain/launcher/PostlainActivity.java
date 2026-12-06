@@ -31,7 +31,8 @@ public final class PostlainActivity extends Activity
     private TextView diagnostic;
     private long handle, generation;
     private int surfaceW, surfaceH, renderW=640, renderH=360;
-    private boolean nativeLoaded, resumed, attached, framePending, destroyed;
+    private boolean nativeLoaded, resumed, attached, framePending, destroyed, surfaceReady;
+    private boolean hasPresentedFrame;
 
     private native long nativeCreate(int w,int h,boolean first,int[] error);
     private native int nativeFont(long h,byte[] atlas);
@@ -50,7 +51,7 @@ public final class PostlainActivity extends Activity
         FrameLayout root=new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
         surface=new SurfaceView(this);
-        surface.setBackgroundColor(Color.BLACK);
+        // Do not add an opaque View background over the native Surface contents.
         surface.getHolder().addCallback(this);
         surface.setFocusable(true);
         surface.setFocusableInTouchMode(true);
@@ -80,8 +81,8 @@ public final class PostlainActivity extends Activity
             try{
                 System.loadLibrary("postlain_product_android");
                 nativeLoaded=true;
-                createSession();
-                attachSurfaceIfReady();
+                // Actual bootstrap starts only with nonzero surfaceChanged dimensions.
+                startForSurfaceIfReady();
             }catch(Throwable t){
                 diagnostic.setText("POSTLAIN startup error\n"+t.getClass().getSimpleName()+": "+t.getMessage());
                 Log.e(TAG,"startup",t);
@@ -99,28 +100,46 @@ public final class PostlainActivity extends Activity
         if(fs!=0)Log.w(TAG,"font status "+fs);
     }
 
-    private void attachSurfaceIfReady(){
-        if(handle==0||attached||surface==null||destroyed)return;
-        Surface s=surface.getHolder().getSurface();
-        int w=surface.getWidth(),h=surface.getHeight();
-        if(s==null||!s.isValid()||w<=0||h<=0)return;
-        surfaceW=w;surfaceH=h;
-        int st=nativeSurface(handle,s,renderW,renderH,++generation);
-        if(st!=0){fail("surface",st);return;}
+    private void startForSurfaceIfReady(){
+        if(!nativeLoaded||!surfaceReady||surface==null||destroyed)return;
+        Surface actual=surface.getHolder().getSurface();
+        if(actual==null||!actual.isValid()||surfaceW<=0||surfaceH<=0)return;
+        if(handle==0)createSession();
+        if(handle==0||attached)return;
+        int st=nativeSurface(handle,actual,renderW,renderH,++generation);
+        if(st!=0){fail("surface attach",st);return;}
         attached=true;
         if(resumed){
             st=nativeForeground(handle);
             if(st!=0){fail("foreground",st);return;}
         }
-        // Present the first frame synchronously while startup state is known-good.
-        // Do not hide diagnostics until pixels have actually reached ANativeWindow.
-        final int firstFrame = nativeFrame(handle, System.nanoTime());
-        if(firstFrame != 0){
-            fail("first frame", firstFrame);
-            return;
-        }
+        // A successful unlockAndPost alone does not prove there is UI content.
+        final int firstFrame=nativeFrame(handle,System.nanoTime());
+        if(firstFrame!=0){fail("first visible frame",firstFrame);return;}
+        hasPresentedFrame=true;
         diagnostic.setVisibility(View.GONE);
         scheduleFrame();
+    }
+
+    private void restartForDimensions(int w,int h){
+        stopFrames();
+        if(attached&&handle!=0){
+            int st=nativeSurfaceLost(handle);
+            if(st!=0){fail("surface detach for resize",st);return;}
+            attached=false;
+        }
+        if(handle!=0){
+            nativeDestroy(handle);
+            handle=0;
+        }
+        // Clamp the longer dimension to 640 pixels and preserve device aspect.
+        final float scale=Math.min(1f,640f/Math.max(w,h));
+        renderW=Math.max(1,Math.round(w*scale));
+        renderH=Math.max(1,Math.round(h*scale));
+        hasPresentedFrame=false;
+        diagnostic.setText("POSTLAIN Developer Preview\\nPreparing "+renderW+"x"+renderH);
+        diagnostic.setVisibility(View.VISIBLE);
+        startForSurfaceIfReady();
     }
 
     private void scheduleFrame(){
@@ -146,17 +165,18 @@ public final class PostlainActivity extends Activity
 
     @Override public void doFrame(long t){
         framePending=false;
-        if(!resumed||!attached||handle==0||destroyed)return;
+        if(!resumed||!attached||handle==0||destroyed||!hasPresentedFrame)return;
         int st=nativeFrame(handle,t);
         if(st!=0){fail("frame",st);return;}
         scheduleFrame();
     }
-    @Override public void surfaceCreated(SurfaceHolder h){attachSurfaceIfReady();}
+    @Override public void surfaceCreated(SurfaceHolder h){ /* Await nonzero surfaceChanged. */ }
     @Override public void surfaceChanged(SurfaceHolder h,int f,int w,int he){
-        surfaceW=w;surfaceH=he;
-        // Size changes do not destroy/recreate the native application session.
-        // The compositor uses a stable 640x360 preview target and Surface remains borrowed.
-        attachSurfaceIfReady();
+        if(w<=0||he<=0)return;
+        boolean changed=!surfaceReady||surfaceW!=w||surfaceH!=he;
+        surfaceW=w;surfaceH=he;surfaceReady=true;
+        if(changed)restartForDimensions(w,he);
+        else startForSurfaceIfReady();
     }
     @Override public void surfaceDestroyed(SurfaceHolder h){
         stopFrames();
@@ -165,6 +185,8 @@ public final class PostlainActivity extends Activity
             if(st!=0)Log.w(TAG,"surface detach "+st);
         }
         attached=false;
+        surfaceReady=false;
+        hasPresentedFrame=false;
     }
     @Override protected void onResume(){
         super.onResume(); resumed=true;
@@ -172,6 +194,7 @@ public final class PostlainActivity extends Activity
             int st=nativeForeground(handle);
             if(st!=0){fail("resume foreground",st);return;}
         }
+        startForSurfaceIfReady();
         scheduleFrame();
     }
     @Override protected void onPause(){
