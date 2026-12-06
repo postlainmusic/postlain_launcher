@@ -30,6 +30,7 @@ add_library(postlain_product_application STATIC
     application/distribution_layout.cpp
     application/distribution_runtime.cpp
     application/catalog_manifest.cpp
+    application/catalog_canonical.cpp
 )
 add_library(postlain::product_application ALIAS postlain_product_application)
 target_compile_features(postlain_product_application PUBLIC cxx_std_20)
@@ -114,4 +115,7 @@ if(BUILD_TESTING)
   add_executable(postlain_product_catalog_manifest_test application/catalog_manifest_test.cpp)
   target_link_libraries(postlain_product_catalog_manifest_test PRIVATE postlain::product_application)
   add_test(NAME postlain_product_catalog_manifest COMMAND postlain_product_catalog_manifest_test)
+  add_executable(postlain_product_catalog_canonical_test application/catalog_canonical_test.cpp)
+  target_link_libraries(postlain_product_catalog_canonical_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_catalog_canonical COMMAND postlain_product_catalog_canonical_test)
 endif()
