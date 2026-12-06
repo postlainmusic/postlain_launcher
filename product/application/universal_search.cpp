@@ -13,8 +13,8 @@ std::vector<SearchResult> UniversalSearch::query(std::string_view text,const Con
   for(const auto i:content){if(out.size()==kMaxResults)break;out.push_back({SearchKind::Content,i,library.entries()[i].title});}
   SettingsEntry settings[4]{};const auto count=settings_entries(layout,settings);const char* names[]={"Mode","UI scale","High contrast","Reduced motion"};
   for(size_t i=0;i<count&&out.size()<kMaxResults;++i)if(match(names[i],needle)||match(settings[i].category,needle))out.push_back({SearchKind::Setting,i,names[i]});
-  const char* actions[]={"Home","Universal Library","Technology Center","Universal Hub","Settings"};
-  for(size_t i=0;i<5&&out.size()<kMaxResults;++i)if(match(actions[i],needle))out.push_back({SearchKind::Action,i,actions[i]});
+  const char* actions[]={"Home","Universal Library","Technology Center","Universal Hub","Settings","Game Hub","POSTLAIN MEDIA","Workspace","Notifications"};
+  for(size_t i=0;i<9&&out.size()<kMaxResults;++i)if(match(actions[i],needle))out.push_back({SearchKind::Action,i,actions[i]});
  }catch(const std::bad_alloc&){out.clear();}
  return out;
 }
