@@ -54,7 +54,7 @@ pfu_element el_s(uint64_t k,uint64_t p,uint32_t kind,uint32_t flags,float x,floa
 }
 // Labels are copied by reconcile, but the views must stay valid until then: callers reserve capacity first.
 const std::string& keep(std::vector<std::string>& t,std::string s){t.push_back(std::move(s));return t.back();}
-constexpr uint64_t kKeyNotifications=35,kKeyGameHub=31,kKeyMedia=33,kKeyWorkspace=34,kKeySpaceBase=5000,kKeyQuickPlay=32,kKeyGameBase=4000,kKeyUndo=89,kKeySearchResultBase=3000,kKeySettingsList=53,kKeySettings=73,kKeySettingBase=80,kKeyMode=70,kKeyContinue=30,kKeyAdd=63,kKeyMore=64,kKeyOpen=1000,kKeyRemove=2000;
+constexpr uint64_t kKeyOverlay=36,kKeyNotifications=35,kKeyGameHub=31,kKeyMedia=33,kKeyWorkspace=34,kKeySpaceBase=5000,kKeyQuickPlay=32,kKeyGameBase=4000,kKeyUndo=89,kKeySearchResultBase=3000,kKeySettingsList=53,kKeySettings=73,kKeySettingBase=80,kKeyMode=70,kKeyContinue=30,kKeyAdd=63,kKeyMore=64,kKeyOpen=1000,kKeyRemove=2000;
 constexpr uint32_t kFocusable=PXC_VISIBLE|PXC_FOCUSABLE|PXC_ACCESSIBLE;
 postlain::product::Layout current_layout(const R& r){return postlain::product::compute_layout(r.mode==postlain::product::ModePreference::Console?postlain::product::Mode::Console:postlain::product::Mode::Personal,r.w,r.h,r.a11y.ui_scale);}
 void library_elements(R& r,std::vector<pfu_element>& e,std::vector<std::string>& text){
@@ -129,7 +129,7 @@ void game_elements(R& r,std::vector<pfu_element>& e,std::vector<std::string>& te
     if(const auto* q=r.games.quick_play(r.lib))e.push_back(el_s(kKeyQuickPlay,1,PXC_COMPONENT_BUTTON,kFocusable,.06f*W,.22f*H,.88f*W,.10f*H,keep(text,ascii_label("Quick Play: "+q->title,label_chars(.88f*W)))));
     const size_t count=std::min<size_t>(ids.size(),5);
     for(size_t i=0;i<count;++i)e.push_back(el_s(kKeyGameBase+i,1,PXC_COMPONENT_BUTTON,kFocusable,.06f*W,.36f*H+float(i)*.09f*H,.88f*W,.07f*H,keep(text,ascii_label(r.lib.entries()[ids[i]].title,label_chars(.88f*W)))));
-    e.push_back(el(62,1,PXC_COMPONENT_BUTTON,kFocusable,.06f*W,.86f*H,.88f*W,.08f*H,"Back to Home"));
+    e.push_back(el(kKeyOverlay,1,PXC_COMPONENT_BUTTON,kFocusable,.06f*W,.78f*H,.42f*W,.08f*H,"Gaming Overlay"));e.push_back(el(62,1,PXC_COMPONENT_BUTTON,kFocusable,.52f*W,.78f*H,.42f*W,.08f*H,"Back to Home"));
 }
 
 void space_elements(R& r,std::vector<pfu_element>& e,std::vector<std::string>& text,bool media){
@@ -472,6 +472,12 @@ plf_status drain_activation(R* r){
                 if(active_route.current_route==7){auto v=r->media.entries(r->lib,postlain::product::MediaSpace::Cinema);auto a=r->media.entries(r->lib,postlain::product::MediaSpace::Music);ids=std::move(v);ids.insert(ids.end(),a.begin(),a.end());}
                 else ids=r->workspace.documents(r->lib);
                 for(size_t si=0;si<std::min<size_t>(ids.size(),6);++si){uint64_t node=0;if(r->uapi->node_for_key(r->ui,kKeySpaceBase+si,&node)==PLF_OK&&node==event.node){open_entry(*r,r->lib.entries()[ids[si]]);return scene(*r);}}
+            }
+            uint64_t overlay_node=0;
+            if(r->uapi->node_for_key(r->ui,kKeyOverlay,&overlay_node)==PLF_OK&&overlay_node==event.node){
+                postlain::product::GamingOverlayPolicy policy{};policy.os_overlay_capability=true;policy.protected_content=false;
+                if(policy.availability()!=postlain::product::OverlayAvailability::Available)return PLF_INVALID_STATE;
+                r->command=6;return PLF_OK;
             }
             uint64_t notifications_node=0;
             if(r->uapi->node_for_key(r->ui,kKeyNotifications,&notifications_node)==PLF_OK&&notifications_node==event.node){r->command=5;return PLF_OK;}
