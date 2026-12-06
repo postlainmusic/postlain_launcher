@@ -6,6 +6,7 @@ import android.Manifest;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.os.Build;
+import android.os.Environment;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -56,6 +57,8 @@ public final class PostlainActivity extends Activity
     private static final String TAG="POSTLAIN-Product";
     private static final int NOTIFICATION_PERMISSION_REQUEST=42;
     private static final String NOTIFICATION_CHANNEL="postlain_events";
+    private static final int REQUEST_LAUNCHERDATA_TREE=0x5054;
+    private static final String PREF_LAUNCHERDATA_TREE="launcherdata_tree";
     private SurfaceView surface;
     private TextView diagnostic;
     private long handle, generation, lastFrameTime;
@@ -312,6 +315,14 @@ public final class PostlainActivity extends Activity
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
+        if(request==REQUEST_LAUNCHERDATA_TREE){
+            if(result!=RESULT_OK||data==null||data.getData()==null)return;
+            Uri tree=data.getData();
+            int flags=data.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            try{getContentResolver().takePersistableUriPermission(tree,flags);getPreferences(MODE_PRIVATE).edit().putString(PREF_LAUNCHERDATA_TREE,tree.toString()).apply();}
+            catch(RuntimeException ex){Toast.makeText(this,"launcherdata access failed",Toast.LENGTH_SHORT).show();}
+            return;
+        }
         if(request!=41||result!=RESULT_OK||data==null)return;
         Uri uri=data.getData();
         if(uri==null||!"content".equals(uri.getScheme()))return;
@@ -395,6 +406,16 @@ public final class PostlainActivity extends Activity
         chime=null;
     }
 
+    private boolean hasAllFilesAccess(){return Build.VERSION.SDK_INT<30||Environment.isExternalStorageManager();}
+    private void requestAllFilesAccess(){
+        if(hasAllFilesAccess())return;
+        try{startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,Uri.parse("package:"+getPackageName())));}
+        catch(RuntimeException ex){try{startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));}catch(RuntimeException ignored){requestLauncherdataTree();}}
+    }
+    private void ensureLauncherdataAccess(){
+        if(hasAllFilesAccess())return;
+        requestAllFilesAccess();
+    }
     private void requestLauncherdataTree(){
         Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION|Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
