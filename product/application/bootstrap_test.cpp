@@ -16,7 +16,13 @@ int main() {
 
     NativeApplicationHost host;
     CHECK(!host.ready());
+    CHECK(host.shutdown(50) == PLF_OK);
+    plp_adapter_v1 invalid{};
+    CHECK(host.bootstrap(invalid) != PLF_OK);
+    CHECK(!host.ready());
+    CHECK(host.context().borrowed_application() == nullptr);
     CHECK(host.bootstrap(adapter) == PLF_OK);
+    CHECK(host.bootstrap(adapter) == PLF_INVALID_STATE);
     CHECK(host.ready());
     CHECK(host.create_experience(pfa_experience_config{}) == PLF_INVALID_ARGUMENT);
     pfa_experience_config config{};
@@ -96,6 +102,14 @@ int main() {
     CHECK(!host.ready());
     CHECK(host.bootstrap(adapter) == PLF_OK);
     CHECK(host.shutdown(50) == PLF_OK);
+    for (unsigned i=0;i<32;++i) {
+        CHECK(host.bootstrap(adapter) == PLF_OK);
+        CHECK(host.context().prepared());
+        CHECK(host.shutdown(50) == PLF_OK);
+        CHECK(!host.ready());
+        CHECK(!host.context().prepared());
+        CHECK(host.context().borrowed_application() == nullptr);
+    }
     std::puts("POSTLAIN native host surface ownership PASS");
     return 0;
 }
