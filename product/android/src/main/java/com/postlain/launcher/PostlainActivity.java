@@ -67,6 +67,7 @@ public final class PostlainActivity extends Activity
     private TextView diagnostic;
     private long handle, generation, lastFrameTime;
     private boolean previewEntered;
+    private boolean identityUnlocked,identityBusy;
     private int surfaceW, surfaceH, renderW=640, renderH=360;
     private boolean nativeLoaded, resumed, attached, framePending, destroyed, surfaceReady;
     private boolean hasPresentedFrame, faulted;
@@ -89,6 +90,7 @@ public final class PostlainActivity extends Activity
     private native int nativeKey(long h,int code,int action,long now);
     private native int nativeTouch(long h,int action,float x,float y,long now);
     private native boolean nativeNeedsOnboarding(long h);
+    private native int nativeIdentityVerified(long h);
     private native int nativeForeground(long h);
     private native int nativeBackground(long h);
     private native int nativeDestroy(long h);
@@ -164,7 +166,7 @@ public final class PostlainActivity extends Activity
 
     private void createSession(){
         if(!nativeLoaded||handle!=0||destroyed)return;
-        boolean first=!previewEntered;
+        boolean first=!identityUnlocked;
         int[] error=new int[2];
         handle=nativeCreate(renderW,renderH,first,getPreferences(MODE_PRIVATE).getBoolean("high_contrast",false),
                 getPreferences(MODE_PRIVATE).getString("library",null),error);
@@ -297,6 +299,7 @@ public final class PostlainActivity extends Activity
         String library=nativeTakeLibrary(handle);
         if(library!=null)getPreferences(MODE_PRIVATE).edit().putString("library",library).apply();
         int command=nativeTakeCommand(handle);
+        if(command==8){startIdentitySignIn();return;}
         if(command==7){String pkg=nativeTakeLaunchPackage(handle);if(pkg!=null&&!launchInstalledPackage(pkg))Toast.makeText(this,"Game is not launchable",Toast.LENGTH_SHORT).show();return;}
         try{
             if(command==3){
@@ -586,16 +589,97 @@ public final class PostlainActivity extends Activity
     private void restoreIdentityLease(){
         byte[] key=identityPublicKey();
         String kid=BuildConfig.POSTLAIN_IDENTITY_KEY_ID;
-        if(key==null||kid==null||kid.isEmpty())return; // production trust not provisioned
+        if(key==null||kid==null||kid.isEmpty()){
+            Log.w(TAG,"POSTLAIN identity trust key is not provisioned; access remains locked");
+            return;
+        }
         identityIo.execute(()->{
             try{
                 com.postlain.framework.ecosystem.PostlainSignedLease.Claims claims=
                     identityClient.restoredLease(key,kid);
-                Log.i(TAG,"restored verified entitlement tier="+claims.tier);
+                runOnUiThread(()->unlockVerifiedIdentity("offline",claims.tier));
             }catch(Exception ex){
                 Log.i(TAG,"no valid offline entitlement");
             }
         });
+    }
+
+    private void startIdentitySignIn(){
+        if(identityBusy||identityUnlocked||identityClient==null)return;
+        identityBusy=true;
+        byte[] key=identityPublicKey();
+        String kid=BuildConfig.POSTLAIN_IDENTITY_KEY_ID;
+        if(key==null||kid==null||kid.isEmpty()){
+            identityBusy=false;
+            Toast.makeText(this,"POSTLAIN ID trust is not provisioned",Toast.LENGTH_LONG).show();
+            return;
+        }
+        identityClient.signIn(new PostlainNativeIdentityClient.Result(){
+            @Override public void success(String subject){
+                identityClient.profile(new PostlainNativeIdentityClient.Result(){
+                    @Override public void success(String username){
+                        if(username==null||username.isEmpty())promptUsername(key,kid);
+                        else acquireVerifiedLease(key,kid);
+                    }
+                    @Override public void error(String reason){identityFailed(reason);}
+                });
+            }
+            @Override public void error(String reason){identityFailed(reason);}
+        });
+    }
+
+    private void promptUsername(byte[] key,String kid){
+        if(destroyed){identityBusy=false;return;}
+        EditText input=new EditText(this);
+        input.setSingleLine(true);
+        input.setHint("3-24 letters, numbers or _");
+        new AlertDialog.Builder(this)
+            .setTitle("Choose your POSTLAIN username")
+            .setMessage("Your username is unique and cannot be changed later.")
+            .setView(input)
+            .setCancelable(false)
+            .setPositiveButton("Continue",(d,w)->{
+                String value=input.getText().toString().trim();
+                identityClient.enrollUsername(value,new PostlainNativeIdentityClient.Result(){
+                    @Override public void success(String accepted){acquireVerifiedLease(key,kid);}
+                    @Override public void error(String reason){
+                        identityBusy=false;
+                        Toast.makeText(PostlainActivity.this,
+                            "Username unavailable. Sign in again to retry.",Toast.LENGTH_LONG).show();
+                    }
+                });
+            })
+            .setNegativeButton("Cancel",(d,w)->identityBusy=false)
+            .show();
+    }
+
+    private void acquireVerifiedLease(byte[] key,String kid){
+        identityIo.execute(()->{
+            try{
+                com.postlain.framework.ecosystem.PostlainSignedLease.Claims claims=
+                    identityClient.verifiedLease(key,kid);
+                runOnUiThread(()->unlockVerifiedIdentity("online",claims.tier));
+            }catch(Exception ex){
+                runOnUiThread(()->identityFailed("entitlement_verification_failed"));
+            }
+        });
+    }
+
+    private void unlockVerifiedIdentity(String source,String tier){
+        identityBusy=false;
+        identityUnlocked=true;
+        previewEntered=true;
+        if(handle!=0){
+            int st=nativeIdentityVerified(handle);
+            if(st!=0){identityUnlocked=false;fail("identity gate",st);return;}
+        }
+        Log.i(TAG,"POSTLAIN ID unlocked by "+source+" signed lease tier="+tier);
+    }
+
+    private void identityFailed(String reason){
+        identityBusy=false;
+        Log.w(TAG,"POSTLAIN ID remains locked: "+reason);
+        Toast.makeText(this,"POSTLAIN ID sign-in failed. Access remains locked.",Toast.LENGTH_LONG).show();
     }
 
     private static int[] vietnameseCodepoints(){
