@@ -25,6 +25,7 @@ final class PostlainPermissionCenter {
   static final int SPECIAL_REQUEST=0x5042;
   private final Activity activity;
   private int specialCursor;
+  private boolean runtimePrompted;
   PostlainPermissionCenter(Activity activity){this.activity=activity;}
 
   String[] missingRuntime(){
@@ -54,9 +55,14 @@ final class PostlainPermissionCenter {
   boolean requestRuntime(){
     String[] missing=missingRuntime();
     if(missing.length==0)return false;
+    runtimePrompted=true;
     activity.requestPermissions(missing,RUNTIME_REQUEST);
     return true;
   }
+  boolean runtimePrompted(){return runtimePrompted;}
+  boolean runtimeComplete(){return missingRuntime().length==0;}
+  boolean needsUserRetry(){return runtimePrompted&&!runtimeComplete();}
+  void resetRuntimePrompt(){runtimePrompted=false;}
 
   boolean allFiles(){
     return Build.VERSION.SDK_INT<30||Environment.isExternalStorageManager();
