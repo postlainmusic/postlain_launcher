@@ -15,6 +15,11 @@ struct LibraryEntry {
     std::string mime;
     ContentKind kind = ContentKind::Other;
     uint64_t opened_seq = 0; // 0 = never opened; larger = more recent
+    std::string platform;       // optional user/provider metadata
+    std::string collection;     // optional logical collection, no duplicated content
+    std::string artwork_uri;    // optional content:// artwork granted by user/provider
+    std::string launch_target;  // optional Android package/component or runtime target
+    uint64_t resume_position_ms = 0;
 };
 
 // Explicit, user-granted content membership. Removing an entry never touches the
@@ -30,8 +35,14 @@ public:
                                  std::string_view mime) noexcept;
     [[nodiscard]] plf_status remove(std::string_view uri) noexcept;
     [[nodiscard]] plf_status mark_opened(std::string_view uri) noexcept;
+    [[nodiscard]] plf_status set_metadata(std::string_view uri,std::string_view platform,
+                                          std::string_view collection,std::string_view artwork_uri,
+                                          std::string_view launch_target) noexcept;
+    [[nodiscard]] plf_status set_resume_position(std::string_view uri,uint64_t position_ms) noexcept;
     // Indices into entries(), case-insensitive title match, most recently added first.
     [[nodiscard]] std::vector<size_t> search(std::string_view query) const noexcept;
+    [[nodiscard]] std::vector<size_t> filter(ContentKind kind,std::string_view platform={},
+                                              std::string_view collection={}) const noexcept;
     // Most recently opened entry, for Continue Session; nullptr if none.
     [[nodiscard]] const LibraryEntry* continue_entry() const noexcept;
     [[nodiscard]] const std::vector<LibraryEntry>& entries() const noexcept { return entries_; }
