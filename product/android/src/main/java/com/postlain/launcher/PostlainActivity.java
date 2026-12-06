@@ -112,6 +112,13 @@ public final class PostlainActivity extends Activity
             st=nativeForeground(handle);
             if(st!=0){fail("foreground",st);return;}
         }
+        // Present the first frame synchronously while startup state is known-good.
+        // Do not hide diagnostics until pixels have actually reached ANativeWindow.
+        final int firstFrame = nativeFrame(handle, System.nanoTime());
+        if(firstFrame != 0){
+            fail("first frame", firstFrame);
+            return;
+        }
         diagnostic.setVisibility(View.GONE);
         scheduleFrame();
     }
