@@ -48,6 +48,12 @@ int main() {
     CHECK(std::strcmp(setting_value_text(SettingId::UiScale, state), "130%") == 0);
     apply_setting(SettingId::UiScale, state);
     CHECK(std::strcmp(setting_value_text(SettingId::UiScale, state), "100%") == 0);
+    SettingsUndo undo{};
+    apply_setting_with_undo(SettingId::HighContrast,state,undo);
+    CHECK(!state.prefs.high_contrast&&undo.valid);
+    CHECK(undo_setting(state,undo));
+    CHECK(state.prefs.high_contrast&&!undo.valid);
+    CHECK(!undo_setting(state,undo));
     std::puts("experience settings and controller tests passed");
     return 0;
 }
