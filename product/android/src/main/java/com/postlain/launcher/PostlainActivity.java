@@ -292,6 +292,10 @@ public final class PostlainActivity extends Activity
                     }).setNegativeButton("Cancel",null).show();
                 return;
             }
+            if(command==6){
+                showGamingOverlay();
+                return;
+            }
             if(command==5){
                 if(canNotify())Toast.makeText(this,"POSTLAIN notifications are enabled",Toast.LENGTH_SHORT).show();
                 else requestNotifications();
