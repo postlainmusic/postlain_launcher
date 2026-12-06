@@ -9,6 +9,7 @@ class ModuleRuntime final{
 public:
  ~ModuleRuntime()noexcept;
  [[nodiscard]] plf_status initialize(ApplicationContext&,ModuleManager&)noexcept;
+ [[nodiscard]] plf_status register_downloaded(const ArtifactSpec&)noexcept;
  [[nodiscard]] plf_status activate(const std::string&)noexcept;
  [[nodiscard]] plf_status suspend(const std::string&)noexcept;
  [[nodiscard]] plf_status resume(const std::string&)noexcept;
