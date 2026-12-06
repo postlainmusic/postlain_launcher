@@ -117,7 +117,7 @@ void settings_elements(R& r,std::vector<pfu_element>& e,std::vector<std::string>
     SettingsState state{r.mode,r.a11y};
     state.prefs.high_contrast=r.high_contrast;
     SettingsEntry entries[4]{};
-    settings_entries(Mode::Personal,entries);
+    if(settings_entries(Mode::Personal,entries)!=Status::Ok)return;
     e.push_back(el(90,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,l.margin,.05f*H,usable,40,"Settings"));
     for(uint32_t i=0;i<4;++i){
         const char* names[]={"Mode","UI scale","High contrast","Reduced motion"};
@@ -137,7 +137,7 @@ void settings_elements(R& r,std::vector<pfu_element>& e,std::vector<std::string>
 plf_status apply_settings_item(R& r,size_t index){
     using namespace postlain::product;
     SettingsEntry entries[4]{};
-    settings_entries(Mode::Personal,entries);
+    if(settings_entries(Mode::Personal,entries)!=Status::Ok)return PLF_INTERNAL_ERROR;
     if(index>=4)return PLF_NOT_FOUND;
     SettingsState state{r.mode,r.a11y};
     state.prefs.high_contrast=r.high_contrast;
