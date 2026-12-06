@@ -30,6 +30,7 @@ add_library(postlain_product_application STATIC
     application/distribution_layout.cpp
     application/distribution_runtime.cpp
     application/distribution_transaction.cpp
+    application/visual_semantics.cpp
     application/catalog_manifest.cpp
     application/catalog_canonical.cpp
     application/module_runtime.cpp
@@ -138,6 +139,9 @@ if(BUILD_TESTING)
   add_executable(postlain_product_distribution_transaction_test application/distribution_transaction_test.cpp)
   target_link_libraries(postlain_product_distribution_transaction_test PRIVATE postlain::product_application)
   add_test(NAME postlain_product_distribution_transaction COMMAND postlain_product_distribution_transaction_test)
+  add_executable(postlain_product_phase03_completion_test application/phase03_completion_test.cpp)
+  target_link_libraries(postlain_product_phase03_completion_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_phase03_completion COMMAND postlain_product_phase03_completion_test)
 
   get_property(_postlain_product_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
   foreach(_target IN LISTS _postlain_product_targets)
