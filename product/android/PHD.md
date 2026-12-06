@@ -10,3 +10,5 @@ This preview uses CPU RGBA8 Composition into ANativeWindow, not a Vulkan-present
 
 - Native Navigation Framework provides Home, Library, Technology, and one Universal Hub routes; empty/unconnected source states are explicit, not simulated features.
 - Technology Center contrast control resolves a typed Settings Framework value, applied directly to Composition and retained by Android private preferences. Universal Hub opens Android settings; Library explicitly invokes the Android document picker and opens only the chosen content URI using OS grants. This is not yet a persistent indexed Universal Library.
+
+- Universal Library is now backed by the Product `ContentLibrary`: picker results are added with persistable SAF grants, persisted in private preferences (`library`), listed/paged/removed from the native Library route and reopened through the Home Continue control. Still not an indexed catalog, media player or artwork pipeline. Android arm64 compile/link and device behavior remain NOT RUN.

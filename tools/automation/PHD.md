@@ -15,6 +15,7 @@ Generated project fact blocks in root PHD and Context Index are checked in read-
 - `AUTOMATION_RULES.md`
 - `ci_plan.py`
 - `dependency_guard.py`
+- `product_tracker.py`
 - `repository_intelligence.py`
 <!-- POSTLAIN-INVENTORY:END -->
 

@@ -3,6 +3,10 @@ add_library(postlain_product_application STATIC
     application/host_services.cpp
     application/native_application_host.cpp
     application/experience_session.cpp
+    application/content_library.cpp
+    application/layout.cpp
+    application/recovery.cpp
+    application/readiness.cpp
 )
 add_library(postlain::product_application ALIAS postlain_product_application)
 target_compile_features(postlain_product_application PUBLIC cxx_std_20)
@@ -18,4 +22,10 @@ if(BUILD_TESTING)
   add_executable(postlain_product_bootstrap_test application/bootstrap_test.cpp)
   target_link_libraries(postlain_product_bootstrap_test PRIVATE postlain::product_application postlain::platform postlain::ui)
   add_test(NAME postlain_product_bootstrap COMMAND postlain_product_bootstrap_test)
+  add_executable(postlain_product_shell_test application/shell_test.cpp)
+  target_link_libraries(postlain_product_shell_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_shell COMMAND postlain_product_shell_test)
+  add_executable(postlain_product_recovery_test application/recovery_test.cpp)
+  target_link_libraries(postlain_product_recovery_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_recovery COMMAND postlain_product_recovery_test)
 endif()
