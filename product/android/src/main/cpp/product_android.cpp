@@ -52,7 +52,7 @@ pfu_element el_s(uint64_t k,uint64_t p,uint32_t kind,uint32_t flags,float x,floa
 }
 // Labels are copied by reconcile, but the views must stay valid until then: callers reserve capacity first.
 const std::string& keep(std::vector<std::string>& t,std::string s){t.push_back(std::move(s));return t.back();}
-constexpr uint64_t kKeyUndo=89,kKeySearch=54,kKeySearchResultBase=3000,kKeySettingsList=53,kKeySettings=73,kKeySettingBase=80,kKeyMode=70,kKeyContinue=30,kKeyAdd=63,kKeyMore=64,kKeyOpen=1000,kKeyRemove=2000;
+constexpr uint64_t kKeyUndo=89,kKeySearchResultBase=3000,kKeySettingsList=53,kKeySettings=73,kKeySettingBase=80,kKeyMode=70,kKeyContinue=30,kKeyAdd=63,kKeyMore=64,kKeyOpen=1000,kKeyRemove=2000;
 constexpr uint32_t kFocusable=PXC_VISIBLE|PXC_FOCUSABLE|PXC_ACCESSIBLE;
 postlain::product::Layout current_layout(const R& r){return postlain::product::compute_layout(r.mode==postlain::product::ModePreference::Console?postlain::product::Mode::Console:postlain::product::Mode::Personal,r.w,r.h,r.a11y.ui_scale);}
 void library_elements(R& r,std::vector<pfu_element>& e,std::vector<std::string>& text){
