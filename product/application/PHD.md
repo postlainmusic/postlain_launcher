@@ -1,18 +1,20 @@
 # Native Product Application
-- application_context.hpp: owned Product application context.
-- application_context.cpp: Application Framework bootstrap, snapshot and checked shutdown.
-- bootstrap_test.cpp: bootstrap state and negative-path qualification.
-Uses Application Framework ABI 1.2 without duplicating Platform, Controller or Foundation.
+- `application_context.*`, `host_services.*`, `native_application_host.*`: owned Product bootstrap/context and checked shutdown.
+- `experience_session.*`: owner-thread Application Framework Experience session, borrowed native-surface lifecycle and monotonic generations.
+- `readiness.*`, `recovery.*`: critical readiness gate, bounded diagnostics and user-facing recovery.
+- `content_library.*`, `installed_library.*`, `discovery.*`: bounded explicit Library sources, consented installed-app discovery, metadata/filter/resume contracts and atomic persistence.
+- `layout.*`, `accessibility.*`, `input_mode.*`, `experience_contract.*`, `experience_flow.*`: Personal/Console layout, accessibility, touch/gamepad/keyboard adaptation, boot/onboarding/motion/discovery semantics.
+- `settings_model.*`, `universal_search.*`, `universal_hub.*`, `notification_center.*`: Product settings/search/action/notification models.
+- `gaming.*`, `spaces.*`, `launch_policy.*`, `session_state.*`: Game Hub/Quick Play, media/workspace infrastructure, launch policy and resumable sessions. Owned media playback remains a future Media Module.
+- `module_manager.*`, `module_runtime.*`, `update_policy.*`, `distribution_*.*`, `catalog_*.*`: signed module/update planning, canonical catalog, staging/activation/rollback and Framework lifecycle bridge.
+- `entitlement.*`: Product wrapper over Ecosystem signed trust/lease state. Android performs server-backed identity UX and verifies the original signed lease before native Product unlock.
+- `visual_semantics.*`, `design_tokens.*`, `sonic.*`: theme-neutral semantic visual/audio contracts; final styling is Theme-owned.
+- `*_test.cpp`: host qualification, including foundation/lifecycle stress, Phase 03 completion and Phase 04 entitlement contracts.
 
-- experience_session.hpp/.cpp: owned Application Framework Experience session, borrowed native-surface lifecycle, monotonic generations.
-
-- Product Host destructor performs best-effort checked shutdown without converting failed cleanup into an unconditional process abort.
-
-- Lifecycle admission closes before cleanup; duplicate foreground/background events are idempotent, and accepted Surface generations remain monotonic after rollback.
-
-- content_library.{hpp,cpp}: explicit, bounded (256) user-granted `content://` Library membership with search, Continue Session, versioned escaped serialization and atomic corrupt-input rejection. Removal never touches original content.
-- layout.{hpp,cpp}: pure Personal/Console mode, responsive row/column and pagination computation.
-- shell_test.cpp: CTest `postlain_product_shell` for the above (host-only evidence; not device PASS).
-
-- accessibility.{hpp,cpp}: local accessibility prefs (UI scale 0.85-1.60, reduced motion, contrast), versioned atomic serialization; layout.cpp accepts `ui_scale`.
-- input_mode.{hpp,cpp}: last-input-device tracker (touch/gamepad/keyboard) driving focus visibility and hint style; system keys never switch mode. Not yet wired to Android input/JNI.
+Key invariants:
+- Product Host shutdown is checked and best-effort; cleanup does not unconditionally abort the process.
+- Lifecycle admission closes before cleanup; duplicate foreground/background transitions are idempotent and accepted Surface generations stay monotonic.
+- Library removal never deletes original user content.
+- Input mode is wired through Android/JNI via `nativeInputSource`; physical controller mapping remains device validation, not source completion.
+- Identity/entitlement is fail-closed. No local preference, preview state or UI action may mint authenticated state.
+- Product executable/module distribution remains authenticated and rollback-capable.
