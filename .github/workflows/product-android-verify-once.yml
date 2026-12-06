@@ -26,3 +26,5 @@ jobs:
           sudo apt-get install -y -qq glslang-tools spirv-tools
       - name: Compile Java and link Android native library without APK
         run: gradle -p product/android compileDebugJavaWithJavac externalNativeBuildDebug --build-cache --no-daemon
+
+# Requalify the user-consented product controls in this commit.

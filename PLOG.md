@@ -293,3 +293,6 @@ Observed owner report: previous Product APK immediately exited when opened on TE
 
 ## 2026-12-07 | Product blueprint integration checkpoint
 Corrected duplicate lifecycle transitions, shutdown admission, monotonic Surface generation and Android resize/frame clock/system-key routing. Developer Preview entry no longer persists as activation; added Framework-backed Home/Library/Technology/Universal Hub route transitions with explicit disconnected states. Product functionality and production identity remain incomplete; host CI pending, Android compile and physical validation not claimed. No APK requested.
+
+## 2026-12-07 | Product preview controls
+Host CI #169 passed (run 47656472690); Android Java and native link compile-only verification passed (run 47656573226) for lifecycle/navigation checkpoint. Connected preview Library to user-selected Android content URI, Technology to typed contrast setting and private persistence, and Universal Hub to Android Settings. New changes pending repeat compile qualification; not full indexed Library or production release.

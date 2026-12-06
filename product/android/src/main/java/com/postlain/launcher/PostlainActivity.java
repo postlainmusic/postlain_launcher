@@ -1,6 +1,10 @@
 package com.postlain.launcher;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
+import android.provider.Settings;
+import android.widget.Toast;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -35,7 +39,9 @@ public final class PostlainActivity extends Activity
     private boolean nativeLoaded, resumed, attached, framePending, destroyed, surfaceReady;
     private boolean hasPresentedFrame, faulted;
 
-    private native long nativeCreate(int w,int h,boolean first,int[] error);
+    private native long nativeCreate(int w,int h,boolean first,boolean contrast,int[] error);
+    private native int nativeTakeCommand(long h);
+    private native boolean nativeHighContrast(long h);
     private native int nativeFont(long h,byte[] atlas);
     private native int nativeSurface(long h,Surface s,int w,int he,long generation);
     private native int nativeSurfaceLost(long h);
@@ -72,7 +78,7 @@ public final class PostlainActivity extends Activity
             if(a!=MotionEvent.ACTION_DOWN&&a!=MotionEvent.ACTION_UP&&a!=MotionEvent.ACTION_MOVE)return false;
             int st=nativeTouch(handle,a,e.getX()*renderW/Math.max(1f,surfaceW),
                     e.getY()*renderH/Math.max(1f,surfaceH),e.getEventTime()*1000000L);
-            if(st!=0)fail("touch",st); else persistOnboarding();
+            if(st!=0)fail("touch",st); else handleProductAction();
             return true;
         });
 
@@ -95,7 +101,7 @@ public final class PostlainActivity extends Activity
         if(!nativeLoaded||handle!=0||destroyed)return;
         boolean first=!previewEntered;
         int[] error=new int[2];
-        handle=nativeCreate(renderW,renderH,first,error);
+        handle=nativeCreate(renderW,renderH,first,getPreferences(MODE_PRIVATE).getBoolean("high_contrast",false),error);
         if(handle==0){fail("bootstrap stage "+error[0],error[1]);return;}
         int fs=nativeFont(handle,createFont());
         if(fs!=0)fail("font",fs);
@@ -163,8 +169,33 @@ public final class PostlainActivity extends Activity
         diagnostic.setText("POSTLAIN runtime error\n"+where+" status "+status);
         Log.e(TAG,where+" status "+status);
     }
-    private void persistOnboarding(){
-        if(handle!=0&&!nativeNeedsOnboarding(handle))previewEntered=true;
+    private void handleProductAction(){
+        if(handle==0)return;
+        if(!nativeNeedsOnboarding(handle))previewEntered=true;
+        boolean contrast=nativeHighContrast(handle);
+        if(getPreferences(MODE_PRIVATE).getBoolean("high_contrast",false)!=contrast)
+            getPreferences(MODE_PRIVATE).edit().putBoolean("high_contrast",contrast).apply();
+        int command=nativeTakeCommand(handle);
+        try{
+            if(command==1){
+                Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                pick.setType("*/*");pick.addCategory(Intent.CATEGORY_OPENABLE);
+                pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivityForResult(pick,41);
+            }else if(command==2)startActivity(new Intent(Settings.ACTION_SETTINGS));
+        }catch(RuntimeException ex){Toast.makeText(this,"No compatible Android service",Toast.LENGTH_SHORT).show();}
+    }
+    @Override protected void onActivityResult(int request,int result,Intent data){
+        super.onActivityResult(request,result,data);
+        if(request!=41||result!=RESULT_OK||data==null)return;
+        Uri uri=data.getData();
+        if(uri==null||!"content".equals(uri.getScheme()))return;
+        try{
+            Intent open=new Intent(Intent.ACTION_VIEW);
+            open.setDataAndType(uri,getContentResolver().getType(uri));
+            open.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(open);
+        }catch(RuntimeException ex){Toast.makeText(this,"No compatible file viewer",Toast.LENGTH_SHORT).show();}
     }
 
     @Override public void doFrame(long t){
@@ -221,7 +252,7 @@ public final class PostlainActivity extends Activity
         int a=e.getAction();
         if(a!=KeyEvent.ACTION_DOWN&&a!=KeyEvent.ACTION_UP)return super.dispatchKeyEvent(e);
         int st=nativeKey(handle,e.getKeyCode(),a,e.getEventTime()*1000000L);
-        if(st!=0)fail("key",st); else persistOnboarding();
+        if(st!=0)fail("key",st); else handleProductAction();
         return true;
     }
     @Override protected void onDestroy(){
