@@ -1,0 +1,2 @@
+#include "product/application/discovery.hpp"
+namespace postlain::product {bool AppDiscovery::propose(DiscoveredApp a){if(a.package_name.empty()||a.label.empty()||items_.size()>=kMax)return false;for(const auto&i:items_)if(i.app.package_name==a.package_name)return false;items_.push_back({std::move(a),DiscoveryDecision::Proposed});return true;}bool AppDiscovery::decide(const std::string&p,bool accept)noexcept{for(auto&i:items_)if(i.app.package_name==p){i.decision=accept?DiscoveryDecision::Accepted:DiscoveryDecision::Rejected;return true;}return false;}}
