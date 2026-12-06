@@ -166,7 +166,7 @@ void notification_elements(R&r,std::vector<pfu_element>&e,std::vector<std::strin
  for(size_t i=0;i<count;++i){const auto&n=items[items.size()-1-i];e.push_back(el_s(kKeyNoticeBase+i,1,PXC_COMPONENT_BUTTON,kFocusable,.06f*W,.18f*H+float(i)*.10f*H,.88f*W,.075f*H,keep(text,ascii_label((n.read?"":"New: ")+n.title,label_chars(.88f*W)))));}
  e.push_back(el(62,1,PXC_COMPONENT_BUTTON,kFocusable,.06f*W,.86f*H,.88f*W,.08f*H,"Back to Home"));
 }
-void hub_elements(R&r,std::vector<pfu_element>&e,std::vector<std::string>&text){
+void hub_elements(R&r,std::vector<pfu_element>&e,std::vector<std::string>&){
  using namespace postlain::product;const float W=float(r.w),H=float(r.h);
  HubContext ctx{};ctx.console=r.mode==ModePreference::Console;ctx.notifications=r.notification_capability;ctx.library_writable=true;ctx.technology=true;
  const auto actions=hub_actions(ctx);const char*names[]={"Settings","Search","Notifications","Technology","Switch mode","Add to Library"};
@@ -494,7 +494,7 @@ plf_status drain_activation(R* r){
                     return scene(*r);
                 }
             }
-            for(const auto pair:{std::pair<uint64_t,uint64_t>{kKeyMedia,7},std::pair<uint64_t,uint64_t>{kKeyWorkspace,8}}){
+            for(const auto& pair:{std::pair<uint64_t,uint64_t>{kKeyMedia,7},std::pair<uint64_t,uint64_t>{kKeyWorkspace,8}}){
                 uint64_t node=0;if(r->uapi->node_for_key(r->ui,pair.first,&node)==PLF_OK&&node==event.node){
                     const auto st=r->napi->push(r->nav,pair.second);return st==PLF_OK?scene(*r):st;
                 }
@@ -540,10 +540,10 @@ plf_status drain_activation(R* r){
             }
             uint64_t quick_node=0;
             if(r->uapi->node_for_key(r->ui,kKeyQuickPlay,&quick_node)==PLF_OK&&quick_node==event.node){
-                const auto q=r->games.quick_play(r->lib,r->installed);if(q.installed){r->launch_package=q.installed->package_name;r->installed.mark_opened(q.installed->package_name);r->command=7;return PLF_OK;}if(!q.content)return PLF_NOT_FOUND;open_entry(*r,*q.content);return scene(*r);
+                const auto q=r->games.quick_play(r->lib,r->installed);if(q.installed){r->launch_package=q.installed->package_name;const auto opened=r->installed.mark_opened(q.installed->package_name);if(opened!=PLF_OK)return opened;r->command=7;return PLF_OK;}if(!q.content)return PLF_NOT_FOUND;open_entry(*r,*q.content);return scene(*r);
             }
             const auto game_ids=r->games.games(r->lib);size_t grow=0;
-            for(const auto&app:r->installed.entries()){if(grow==5)break;uint64_t game_node=0;if(r->uapi->node_for_key(r->ui,kKeyGameBase+grow,&game_node)==PLF_OK&&game_node==event.node){r->launch_package=app.package_name;r->installed.mark_opened(app.package_name);r->command=7;return PLF_OK;}++grow;}
+            for(const auto&app:r->installed.entries()){if(grow==5)break;uint64_t game_node=0;if(r->uapi->node_for_key(r->ui,kKeyGameBase+grow,&game_node)==PLF_OK&&game_node==event.node){r->launch_package=app.package_name;const auto opened=r->installed.mark_opened(app.package_name);if(opened!=PLF_OK)return opened;r->command=7;return PLF_OK;}++grow;}
             for(size_t gi=0;gi<game_ids.size()&&grow<5;++gi,++grow){uint64_t game_node=0;if(r->uapi->node_for_key(r->ui,kKeyGameBase+grow,&game_node)==PLF_OK&&game_node==event.node){open_entry(*r,r->lib.entries()[game_ids[gi]]);return scene(*r);}}
             uint64_t mode_node=0;
             if(r->uapi->node_for_key(r->ui,kKeyMode,&mode_node)==PLF_OK&&mode_node==event.node){
