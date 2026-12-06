@@ -1,6 +1,7 @@
 #include "product/application/catalog_json.hpp"
 #include "product/application/catalog_wire.hpp"
 #include <cctype>
+#include <charconv>
 namespace postlain::product {
 namespace {
 struct Cursor{std::string_view s;size_t p=0;void ws(){while(p<s.size()&&std::isspace(static_cast<unsigned char>(s[p])))++p;}bool ch(char c){ws();if(p>=s.size()||s[p]!=c)return false;++p;return true;}};
