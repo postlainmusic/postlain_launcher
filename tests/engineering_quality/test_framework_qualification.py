@@ -124,7 +124,7 @@ class QualificationEngineTests(unittest.TestCase):
         return item, evidence
 
     def commit(self, root, message):
-        subprocess.run(["git", "-C", str(root), "-c", "user.name=POSTLAIN-Test",
+        subprocess.run(["git", "-C", str(root), "-c", "commit.gpgsign=false", "-c", "user.name=POSTLAIN-Test",
                         "-c", "user.email=test@invalid.example", "commit", "-qm", message],
                        check=True)
 

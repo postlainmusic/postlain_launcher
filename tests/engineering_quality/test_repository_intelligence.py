@@ -111,7 +111,7 @@ class RepositoryIntelligenceTests(unittest.TestCase):
             self.fixture(root, {path: 'enum { PLF_ABI_MAJOR = 1, PLF_ABI_MINOR = 0 };\n'})
             subprocess.run(['git', '-C', td, 'init', '-q'], check=True)
             subprocess.run(['git', '-C', td, 'add', '.'], check=True)
-            subprocess.run(['git', '-C', td, '-c', 'user.name=Test', '-c', 'user.email=test@example.com',
+            subprocess.run(['git', '-C', td, '-c', 'commit.gpgsign=false', '-c', 'user.name=Test', '-c', 'user.email=test@example.com',
                             'commit', '-qm', 'baseline'], check=True)
             self.fixture(root, {path: 'enum { PLF_ABI_MAJOR = 1, PLF_ABI_MINOR = 0 };\nint new_function(void);\n'})
             p = self.run_check(root, '--base', 'HEAD')
