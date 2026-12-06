@@ -21,6 +21,8 @@
  <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
  <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>
  <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
+ <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"/>
+ <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
  <application android:label="POSTLAIN" android:theme="@style/PostlainTheme" android:allowBackup="false" android:supportsRtl="true">
   <activity android:name=".PostlainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
    <intent-filter>
