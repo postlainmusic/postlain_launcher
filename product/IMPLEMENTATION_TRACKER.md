@@ -4,7 +4,8 @@ Nguồn tiến độ bền vững giữa các phiên. Nguồn yêu cầu: `docs/
 
 ## Trạng thái
 - `PENDING`: chưa có source hoàn chỉnh.
-- `PARTIAL`: có một phần source nhưng chưa phủ đủ hành vi/contract của yêu cầu.\n- `IMPLEMENTED`: source đã phủ contract khả thi trong phạm vi hiện tại, chưa đủ bằng chứng nghiệm thu kỹ thuật.
+- `PARTIAL`: có một phần source nhưng chưa phủ đủ hành vi/contract của yêu cầu.
+- `IMPLEMENTED`: source đã phủ contract khả thi trong phạm vi hiện tại, chưa đủ bằng chứng nghiệm thu kỹ thuật.
 - `VERIFIED`: tiêu chí nghiệm thu kỹ thuật đạt, có bằng chứng ghi ở cột Evidence (lệnh/CI). Chỉ trạng thái này được tính vào tỷ lệ.
 - `BLOCKED`: bị chặn bởi yếu tố ngoài (OAuth, backend, thanh toán, thiết bị, pháp lý); ghi rõ blocker.
 
