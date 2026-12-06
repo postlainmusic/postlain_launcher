@@ -10,5 +10,5 @@ int main(){
  GamingOverlayPolicy p{};CHECK(p.availability()==OverlayAvailability::Unsupported);
  p.os_overlay_capability=true;CHECK(p.availability()==OverlayAvailability::Available);
  p.protected_content=true;CHECK(p.availability()==OverlayAvailability::Unsupported);
- std::puts("gaming contracts passed");InstalledLibrary installed;if(installed.add("pkg.game","Installed Game")!=PLF_OK)return 8;if(g.total(lib,installed)<1)return 9;return 0;
+ std::puts("gaming contracts passed");InstalledLibrary installed;if(installed.add("pkg.game","Installed Game")!=PLF_OK)return 8;if(hub.total(lib,installed)<1)return 9;return 0;
 }
