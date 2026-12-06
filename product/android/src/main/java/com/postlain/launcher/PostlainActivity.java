@@ -91,6 +91,7 @@ public final class PostlainActivity extends Activity
     private native int nativeTouch(long h,int action,float x,float y,long now);
     private native boolean nativeNeedsOnboarding(long h);
     private native int nativeIdentityVerified(long h);
+    private native int nativeIdentityLocked(long h);
     private native int nativeForeground(long h);
     private native int nativeBackground(long h);
     private native int nativeDestroy(long h);
@@ -300,6 +301,10 @@ public final class PostlainActivity extends Activity
         if(library!=null)getPreferences(MODE_PRIVATE).edit().putString("library",library).apply();
         int command=nativeTakeCommand(handle);
         if(command==8){startIdentitySignIn();return;}
+        if(command==9){refreshIdentityLease();return;}
+        if(command==10){beginIdentityTransfer();return;}
+        if(command==11){receiveIdentityTransfer();return;}
+        if(command==12){signOutIdentity();return;}
         if(command==7){String pkg=nativeTakeLaunchPackage(handle);if(pkg!=null&&!launchInstalledPackage(pkg))Toast.makeText(this,"Game is not launchable",Toast.LENGTH_SHORT).show();return;}
         try{
             if(command==3){
@@ -534,6 +539,7 @@ public final class PostlainActivity extends Activity
             if(st!=0){fail("resume foreground",st);return;}
         }
         startForSurfaceIfReady();
+        if(identityUnlocked)refreshIdentityLeaseOnResume();
         scheduleFrame();
     }
     @Override protected void onPause(){
@@ -674,6 +680,142 @@ public final class PostlainActivity extends Activity
             if(st!=0){identityUnlocked=false;fail("identity gate",st);return;}
         }
         Log.i(TAG,"POSTLAIN ID unlocked by "+source+" signed lease tier="+tier);
+    }
+
+    private void refreshIdentityLeaseOnResume(){
+        byte[] key=identityPublicKey();String kid=BuildConfig.POSTLAIN_IDENTITY_KEY_ID;
+        if(key==null||kid==null||kid.isEmpty()){lockIdentity("trust_not_provisioned");return;}
+        identityIo.execute(()->{
+            try{
+                // First validate the cached lease locally. Network refresh is opportunistic
+                // and must never turn a temporary outage into a logout.
+                identityClient.restoredLease(key,kid);
+                identityClient.refreshLease(key,kid,new PostlainNativeIdentityClient.Result(){
+                    @Override public void success(String tier){Log.i(TAG,"foreground lease refreshed tier="+tier);}
+                    @Override public void error(String reason){Log.i(TAG,"foreground lease refresh deferred");}
+                });
+            }catch(Exception invalid){runOnUiThread(()->lockIdentity("offline_lease_invalid"));}
+        });
+    }
+
+    private void refreshIdentityLease(){
+        if(identityBusy||!identityUnlocked)return;
+        byte[] key=identityPublicKey();String kid=BuildConfig.POSTLAIN_IDENTITY_KEY_ID;
+        if(key==null||kid==null||kid.isEmpty()){lockIdentity("trust_not_provisioned");return;}
+        identityBusy=true;
+        identityClient.refreshLease(key,kid,new PostlainNativeIdentityClient.Result(){
+            @Override public void success(String tier){
+                identityBusy=false;
+                Toast.makeText(PostlainActivity.this,"POSTLAIN ID refreshed: "+tier,Toast.LENGTH_SHORT).show();
+            }
+            @Override public void error(String reason){
+                identityBusy=false;
+                // Network failure does not invalidate a still-valid signed offline lease.
+                identityIo.execute(()->{
+                    try{identityClient.restoredLease(key,kid);runOnUiThread(()->Toast.makeText(
+                        PostlainActivity.this,"Offline lease remains valid",Toast.LENGTH_SHORT).show());}
+                    catch(Exception expired){runOnUiThread(()->lockIdentity("lease_expired_or_revoked"));}
+                });
+            }
+        });
+    }
+
+    private void beginIdentityTransfer(){
+        if(identityBusy||!identityUnlocked)return;
+        EditText target=new EditText(this);target.setSingleLine(true);
+        target.setHint("64-character target device code");
+        new AlertDialog.Builder(this).setTitle("Move POSTLAIN ID")
+            .setMessage("On the new device open Settings > Receive ID and copy its device code here.")
+            .setView(target).setPositiveButton("Create transfer",(d,w)->{
+                String hash=target.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
+                if(!hash.matches("[a-f0-9]{64}")){
+                    Toast.makeText(this,"Invalid target device code",Toast.LENGTH_LONG).show();return;
+                }
+                identityBusy=true;
+                identityClient.beginDeviceTransfer(hash,new PostlainNativeIdentityClient.Result(){
+                    @Override public void success(String token){
+                        identityBusy=false;
+                        String payload="POSTLAIN-ID-TRANSFER:1:android:"+hash+":"+token;
+                        showCopyableTransferPayload(payload);
+                    }
+                    @Override public void error(String reason){identityFailed(reason);}
+                });
+            }).setNegativeButton("Cancel",null).show();
+    }
+
+    private void receiveIdentityTransfer(){
+        if(identityBusy)return;
+        identityIo.execute(()->{
+            try{
+                String code=identityClient.deviceHash();
+                runOnUiThread(()->showReceiveTransferDialog(code));
+            }catch(Exception ex){runOnUiThread(()->identityFailed("device_identity_failed"));}
+        });
+    }
+
+    private void showReceiveTransferDialog(String deviceCode){
+        EditText payload=new EditText(this);payload.setSingleLine(false);
+        payload.setHint("Paste POSTLAIN-ID-TRANSFER payload");
+        new AlertDialog.Builder(this).setTitle("Receive POSTLAIN ID")
+            .setMessage("This device code:\n"+deviceCode+"\n\nCreate the transfer on the old device, then paste its payload below.")
+            .setView(payload).setPositiveButton("Transfer",(d,w)->completeIdentityTransfer(payload.getText().toString().trim(),deviceCode))
+            .setNegativeButton("Cancel",null).show();
+    }
+
+    private void completeIdentityTransfer(String payload,String expectedDevice){
+        String[] parts=payload.split(":",5);
+        if(parts.length!=5||!"POSTLAIN-ID-TRANSFER".equals(parts[0])||!"1".equals(parts[1])||
+           !"android".equals(parts[2])||!expectedDevice.equals(parts[3])||
+           !parts[4].matches("[A-Za-z0-9_-]{32,128}")){
+            Toast.makeText(this,"Invalid or wrong-device transfer payload",Toast.LENGTH_LONG).show();return;
+        }
+        identityBusy=true;
+        identityClient.completeDeviceTransfer(parts[4],new PostlainNativeIdentityClient.Result(){
+            @Override public void success(String ignored){
+                identityBusy=false;
+                lockIdentity("device_transfer_completed");
+                Toast.makeText(PostlainActivity.this,
+                    "Device moved. Sign in with Google once on this device to finish.",Toast.LENGTH_LONG).show();
+            }
+            @Override public void error(String reason){identityFailed(reason);}
+        });
+    }
+
+    private void showCopyableTransferPayload(String payload){
+        EditText value=new EditText(this);value.setText(payload);value.setSelectAllOnFocus(true);value.setSingleLine(false);
+        new AlertDialog.Builder(this).setTitle("Transfer payload")
+            .setMessage("Valid for 10 minutes and only for the target device. Copy this to the new device.")
+            .setView(value).setPositiveButton("Copy",(d,w)->{
+                android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+                if(cm!=null)cm.setPrimaryClip(android.content.ClipData.newPlainText("POSTLAIN ID transfer",payload));
+            }).setNegativeButton("Close",null).show();
+    }
+
+    private void signOutIdentity(){
+        if(identityBusy)return;
+        new AlertDialog.Builder(this).setTitle("Sign out of POSTLAIN ID?")
+            .setMessage("Local session and offline entitlement will be removed from this device.")
+            .setPositiveButton("Sign out",(d,w)->{
+                identityBusy=true;
+                identityClient.signOut(new PostlainNativeIdentityClient.Result(){
+                    @Override public void success(String result){
+                        identityBusy=false;lockIdentity("signed_out");
+                        Toast.makeText(PostlainActivity.this,"Signed out",Toast.LENGTH_SHORT).show();
+                    }
+                    @Override public void error(String reason){
+                        identityBusy=false;identityClient.clearLocalIdentity();lockIdentity("local_logout");
+                    }
+                });
+            }).setNegativeButton("Cancel",null).show();
+    }
+
+    private void lockIdentity(String reason){
+        identityBusy=false;identityUnlocked=false;previewEntered=false;
+        if(handle!=0){
+            int st=nativeIdentityLocked(handle);
+            if(st!=0){fail("identity lock",st);return;}
+        }
+        Log.i(TAG,"POSTLAIN ID locked: "+reason);
     }
 
     private void identityFailed(String reason){
