@@ -10,6 +10,8 @@ plf_status NativeApplicationHost::bootstrap(const plp_adapter_v1& adapter) noexc
     if (status != PLF_OK) return status;
     status = services_.create(context_.borrowed_application());
     if (status != PLF_OK) {
+        const auto cleanup = services_.shutdown();
+        if (cleanup != PLF_OK) return cleanup;
         const auto rollback = context_.shutdown(0);
         return rollback == PLF_OK ? status : rollback;
     }
