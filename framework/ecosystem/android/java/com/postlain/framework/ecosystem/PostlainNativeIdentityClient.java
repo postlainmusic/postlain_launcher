@@ -219,15 +219,25 @@ public final class PostlainNativeIdentityClient {
           .put("transfer_token",transferToken),null);
         if(!response.optBoolean("transferred",false))
           throw new SecurityException("Transfer rejected");
-        store.delete("postlain_native_bearer");
-        store.delete("postlain_native_lease");
-        store.delete("postlain_native_lease_kid");
+        clearLocalIdentity();
         callbackExecutor.execute(()->callback.success("device_transferred_reauthentication_required"));
       } catch(Exception ignored) {
         callbackExecutor.execute(()->callback.error("transfer_complete_failed"));
       }
     });
   }
+  public void clearLocalIdentity() {
+    store.delete("postlain_native_bearer");
+    store.delete("postlain_native_subject");
+    store.delete("postlain_native_lease");
+    store.delete("postlain_native_lease_kid");
+  }
+  public boolean hasLocalIdentity() {
+    try {
+      return store.read("postlain_native_subject")!=null;
+    } catch(Exception ignored) { return false; }
+  }
+
   private String currentBearer() throws Exception {
     byte[] value=store.read("postlain_native_bearer");
     if(value==null)throw new SecurityException("Not authenticated");
@@ -280,10 +290,7 @@ public final class PostlainNativeIdentityClient {
         revoked=response.optBoolean("signed_out",false);
       }catch(Exception ignored){/* remote revocation requires later network retry */}
       finally{
-        store.delete("postlain_native_bearer");
-        store.delete("postlain_native_subject");
-        store.delete("postlain_native_lease");
-        store.delete("postlain_native_lease_kid");
+        clearLocalIdentity();
       }
       final boolean serverRevoked=revoked;
       callbackExecutor.execute(()->callback.success(
