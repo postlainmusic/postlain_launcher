@@ -5,6 +5,11 @@
 - Presentation is direct CPU RGBA8 lock/unlockAndPost; never simultaneously draw Android Canvas onto the same Surface.
 - Clamp render resolution by display aspect to bound CPU/RAM. UI input coordinates must scale with render dimensions.
 - Provide visible error state and Android log for startup, attach, frame and lifecycle failures; never silently close.
-- Developer Preview entry is session-local and never persisted as identity activation. Production entry requires verified POSTLAIN ID; no fake sign-in or root.
-- External file access is explicitly initiated by the user through Android's document picker; do not request broad storage access or automatically scan.
+- Production entry requires verified POSTLAIN ID and a locally verified server-signed entitlement lease; no Guest bypass, fake sign-in, root or client-minted identity.
+- Android capability policy is broad but consent-bound: the Product may declare and orchestrate the user-grantable permission/special-access envelope required for deep device configuration, including runtime permissions, All Files, overlay, unknown-app install, battery optimization exemption, Usage Access and exact-alarm access when supported. Android Settings/system UI remains authoritative.
+- Permission possession is capability only. It must not itself start microphone/location/media collection, background surveillance, file scanning or another sensitive feature. Feature/module code must still have an approved purpose and use the least data necessary.
+- A denied permission remains visibly incomplete. Permission bootstrap must not spin or repeatedly force prompts; retry is explicit user action and the Product may continue with unavailable capabilities where safe.
+- Signature, privileged, device-owner and system-only permissions unavailable to a normal APK must be reported unavailable, never simulated or bypassed.
+- User-selected external documents continue to use SAF grants where that is the correct scoped mechanism. Broad storage access must never be used to scan protected/user data automatically or touch POSTLAIN Games without an explicit approved feature.
 - Visual contrast is resolved through Settings Framework and persisted as a local preference only; no identity or entitlement value may use this preference mechanism.
+- Physical-device behavior is reported separately from CI/build qualification.
