@@ -84,6 +84,10 @@ struct Runtime {
   std::unique_ptr<uint8_t[]> font;
   uint64_t font_bytes=0;
   pxc_bitmap_font font_info{};
+  std::unique_ptr<uint8_t[]> fallback_font;
+  std::unique_ptr<uint32_t[]> fallback_codepoints;
+  uint64_t fallback_font_bytes=0;
+  pxc_glyph_atlas fallback_info{};
   FrameData frame{};
   uint64_t frames_drawn=0,frames_submitted=0,frames_failed=0;
   uint64_t last_present_ns=0,frames_throttled=0;
@@ -162,6 +166,7 @@ void visual_transform(const Runtime&,uint32_t,uint32_t,float&,float&,float&);
 plf_status texture_set(Runtime&,const pxc_texture*);
 plf_status texture_remove(Runtime&,uint64_t);
 plf_status font_set(Runtime&,const pxc_bitmap_font*);
+plf_status glyph_atlas_set(Runtime&,const pxc_glyph_atlas*);
 plf_status text_set(Runtime&,uint64_t,const char*,size_t);
 plf_status layout(Runtime&);
 plf_status render(Runtime&,pxc_frame*);

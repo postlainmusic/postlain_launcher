@@ -45,7 +45,7 @@ std::string ascii_label(const std::string& in,size_t max_chars){
     if(in.size()>out.size()&&out.size()>=3)out.replace(out.size()-3,3,"...");
     return out;
 }
-size_t label_chars(float width){return width>40.f?size_t(width/12.f)-1:3;}
+size_t label_chars(float width){return width>64.f?size_t(width/24.f)-1:3;}
 pfu_element el_s(uint64_t k,uint64_t p,uint32_t kind,uint32_t flags,float x,float y,float w,float h,const std::string& l){
     auto e=el(k,p,kind,flags,x,y,w,h,"");e.label={l.data(),l.size()};return e;
 }
@@ -117,7 +117,7 @@ void settings_elements(R& r,std::vector<pfu_element>& e,std::vector<std::string>
     SettingsState state{r.mode,r.a11y};
     state.prefs.high_contrast=r.high_contrast;
     SettingsEntry entries[4]{};
-    settings_entries(Mode::Personal,entries);
+    if(settings_entries(Mode::Personal,entries)!=4u)return;
     e.push_back(el(90,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,l.margin,.05f*H,usable,40,"Settings"));
     for(uint32_t i=0;i<4;++i){
         const char* names[]={"Mode","UI scale","High contrast","Reduced motion"};
@@ -137,7 +137,7 @@ void settings_elements(R& r,std::vector<pfu_element>& e,std::vector<std::string>
 plf_status apply_settings_item(R& r,size_t index){
     using namespace postlain::product;
     SettingsEntry entries[4]{};
-    settings_entries(Mode::Personal,entries);
+    if(settings_entries(Mode::Personal,entries)!=4u)return PLF_INTERNAL_ERROR;
     if(index>=4)return PLF_NOT_FOUND;
     SettingsState state{r.mode,r.a11y};
     state.prefs.high_contrast=r.high_contrast;
@@ -186,7 +186,7 @@ plf_status scene(R&r){if(!r.comp)return PLF_INVALID_STATE;if(!r.ui){r.uapi=pfu_g
                 e.push_back(el_s(72,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.06f*W,console?.95f*H:.92f*H,.88f*W,console?.04f*H:.06f*H,keep(text,postlain::product::tip_text(r.shown_tip))));
         }else r.shown_tip=postlain::product::Tip::None;
     }
-    s=r.uapi->reconcile(r.ui,e.data(),uint32_t(e.size()));r.scene=s==PLF_OK;if(s==PLF_OK){uint64_t n=0;pfn_snapshot route{};route.struct_size=sizeof(route);(void)r.napi->snapshot(r.nav,&route);uint64_t k=r.first?4:(route.current_route==2?kKeyAdd:route.current_route==5?kKeySettingBase:route.current_route!=1?62:(console?20:50));if(r.uapi->node_for_key(r.ui,k,&n)==PLF_OK)(void)pxc_get_api(PXC_ABI_MAJOR,PXC_ABI_MINOR)->focus_set(r.comp,n);}return s;}
+    s=r.uapi->reconcile(r.ui,e.data(),uint32_t(e.size()));r.scene=s==PLF_OK;if(s==PLF_OK){uint64_t n=0;pfn_snapshot route{};route.struct_size=sizeof(route);(void)r.napi->snapshot(r.nav,&route);uint64_t k=r.first?4:(route.current_route==2?kKeyAdd:route.current_route==5?kKeySettingBase:route.current_route!=1?62:(console?20:50));if(r.uapi->node_for_key(r.ui,k,&n)==PLF_OK){const auto* api=pxc_get_api(PXC_ABI_MAJOR,PXC_ABI_MINOR);(void)api->focus_set(r.comp,n);const uint32_t duration=postlain::product::motion_duration_ms(postlain::product::MotionKind::Focus,r.a11y);pxc_node node{};node.struct_size=sizeof(node);if(api->node_get(r.comp,n,&node)==PLF_OK){if(duration==0){if(node.opacity!=1.f){node.opacity=1.f;(void)api->node_upsert(r.comp,&node);}}else{node.opacity=.72f;if(api->node_upsert(r.comp,&node)==PLF_OK){pxc_motion motion{};motion.struct_size=sizeof(motion);motion.node=n;motion.property=PXC_PROPERTY_OPACITY;motion.easing=PXC_EASE_CUBIC;motion.duration_ns=uint64_t(duration)*1000000ull;motion.destination=1.f;(void)api->motion_start(r.comp,&motion);}}}}}return s;}
 plf_status kill(R*r){if(!r)return PLF_OK;if(r->window){const auto status=r->host.surface_destroyed();if(status!=PLF_OK)return status;ANativeWindow_release(r->window);r->window=nullptr;}if(r->ui&&r->uapi){const auto status=r->uapi->destroy_checked(&r->ui);if(status!=PLF_OK)return status;}if(r->settings){const auto ss=r->sapi->destroy_checked(&r->settings);if(ss!=PLF_OK)return ss;}if(r->nav){const auto ns=r->napi->destroy_checked(&r->nav);if(ns!=PLF_OK)return ns;}const auto status=r->host.shutdown(100);if(status!=PLF_OK)return status;delete r;return PLF_OK;}
 }
 extern "C" JNIEXPORT jlong JNICALL Java_com_postlain_launcher_PostlainActivity_nativeCreate(
@@ -247,6 +247,18 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_postlain_launcher_PostlainActivity_n
         jint fields[2]={0,0};env->SetIntArrayRegion(report,0,2,fields);
     }
     return reinterpret_cast<jlong>(r);
+}
+extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeUnicodeFont(JNIEnv* env,jobject,jlong h,jintArray codepoints,jbyteArray glyphs,jint gw,jint gh,jint columns){
+    auto* r=reinterpret_cast<R*>(h);if(!r||!r->comp||!codepoints||!glyphs||gw<=0||gh<=0||columns<=0)return PLF_INVALID_ARGUMENT;
+    const jsize count=env->GetArrayLength(codepoints);if(count<=0||count>256)return PLF_INVALID_ARGUMENT;
+    const uint64_t rows=(static_cast<uint64_t>(count)+static_cast<uint32_t>(columns)-1u)/static_cast<uint32_t>(columns);
+    const uint64_t expected=static_cast<uint64_t>(columns)*static_cast<uint32_t>(gw)*rows*static_cast<uint32_t>(gh);
+    if(expected>INT32_MAX||env->GetArrayLength(glyphs)!=static_cast<jsize>(expected))return PLF_INVALID_ARGUMENT;
+    std::vector<jint> cps(static_cast<size_t>(count));env->GetIntArrayRegion(codepoints,0,count,cps.data());if(env->ExceptionCheck())return PLF_INTERNAL_ERROR;
+    std::vector<uint32_t> native_cps(static_cast<size_t>(count));for(jsize i=0;i<count;++i)native_cps[static_cast<size_t>(i)]=static_cast<uint32_t>(cps[static_cast<size_t>(i)]);
+    std::vector<jbyte> alpha(static_cast<size_t>(expected));env->GetByteArrayRegion(glyphs,0,static_cast<jsize>(expected),alpha.data());if(env->ExceptionCheck())return PLF_INTERNAL_ERROR;
+    pxc_glyph_atlas atlas{};atlas.struct_size=sizeof(atlas);atlas.glyph_width=static_cast<uint32_t>(gw);atlas.glyph_height=static_cast<uint32_t>(gh);atlas.columns=static_cast<uint32_t>(columns);atlas.glyph_count=static_cast<uint32_t>(count);atlas.stride_bytes=static_cast<uint32_t>(columns*gw);atlas.codepoints=native_cps.data();atlas.alpha8=reinterpret_cast<const uint8_t*>(alpha.data());
+    const auto* api=pxc_get_api(PXC_ABI_MAJOR,PXC_ABI_MINOR);return api&&api->glyph_atlas_set?api->glyph_atlas_set(r->comp,&atlas):PLF_INCOMPATIBLE_SERVICE;
 }
 extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeSurface(JNIEnv* env,jobject,jlong h,jobject surf,jint w,jint he,jlong gen){
     auto* r=reinterpret_cast<R*>(h);
@@ -465,13 +477,13 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_postlain_launcher_PostlainActivit
 }
 extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeFont(JNIEnv* env,jobject,jlong h,jbyteArray glyphs){
     auto* r=reinterpret_cast<R*>(h);
-    if(!r||!r->comp||!glyphs||env->GetArrayLength(glyphs)!=23040)return PLF_INVALID_ARGUMENT;
+    if(!r||!r->comp||!glyphs||env->GetArrayLength(glyphs)!=92160)return PLF_INVALID_ARGUMENT;
     jbyte* raw=env->GetByteArrayElements(glyphs,nullptr);
     if(!raw)return PLF_OUT_OF_MEMORY;
     pxc_bitmap_font atlas{};
     atlas.struct_size=sizeof(atlas);
-    atlas.glyph_width=12;atlas.glyph_height=20;atlas.columns=16;
-    atlas.first_codepoint=32;atlas.glyph_count=96;atlas.stride_bytes=192;
+    atlas.glyph_width=24;atlas.glyph_height=40;atlas.columns=16;
+    atlas.first_codepoint=32;atlas.glyph_count=96;atlas.stride_bytes=384;
     atlas.alpha8=reinterpret_cast<const uint8_t*>(raw);
     const auto status=pxc_get_api(PXC_ABI_MAJOR,PXC_ABI_MINOR)->font_set(r->comp,&atlas);
     env->ReleaseByteArrayElements(glyphs,raw,JNI_ABORT);
@@ -570,6 +582,8 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
     (void)r->input.observe(in);
     return family_changed&&r->comp&&r->ui?scene(*r):PLF_OK;
 }
+extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeTipSeen(JNIEnv*,jobject,jlong h){auto* r=reinterpret_cast<R*>(h);return r?static_cast<jint>(r->tip_seen):0;}
+extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeSetTipSeen(JNIEnv*,jobject,jlong h,jint seen){auto* r=reinterpret_cast<R*>(h);if(!r||seen<0)return PLF_INVALID_ARGUMENT;constexpr uint32_t kKnown=(1u<<static_cast<uint32_t>(postlain::product::Tip::ConsoleFocus))|(1u<<static_cast<uint32_t>(postlain::product::Tip::PersonalSwitch))|(1u<<static_cast<uint32_t>(postlain::product::Tip::LibraryAdd));if((static_cast<uint32_t>(seen)&~kKnown)!=0)return PLF_INVALID_ARGUMENT;r->tip_seen=static_cast<uint32_t>(seen);return r->comp&&r->ui?scene(*r):PLF_OK;}
 extern "C" JNIEXPORT jboolean JNICALL Java_com_postlain_launcher_PostlainActivity_nativeTakeHaptic(JNIEnv*,jobject,jlong h){
     auto* r=reinterpret_cast<R*>(h);
     if(!r)return JNI_FALSE;

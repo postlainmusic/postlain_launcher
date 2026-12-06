@@ -58,6 +58,7 @@ public final class PostlainActivity extends Activity
     private native int nativeTakeCommand(long h);
     private native boolean nativeHighContrast(long h);
     private native int nativeFont(long h,byte[] atlas);
+    private native int nativeUnicodeFont(long h,int[] codepoints,byte[] atlas,int glyphWidth,int glyphHeight,int columns);
     private native int nativeSurface(long h,Surface s,int w,int he,long generation);
     private native int nativeSurfaceLost(long h);
     private native int nativeFrame(long h,long now);
@@ -76,6 +77,8 @@ public final class PostlainActivity extends Activity
     private native int nativeSetMode(long h,int mode);
     private native int nativeInputSource(long h,int source,String name);
     private native boolean nativeTakeHaptic(long h);
+    private native int nativeTipSeen(long h);
+    private native int nativeSetTipSeen(long h,int seen);
     private native short[] nativeBootChime(long h);
     private native String nativeAccessibility(long h);
     private native int nativeSetAccessibility(long h,String text);
@@ -134,7 +137,10 @@ public final class PostlainActivity extends Activity
                 getPreferences(MODE_PRIVATE).getString("library",null),error);
         if(handle==0){fail("bootstrap stage "+error[0],error[1]);return;}
         int fs=nativeFont(handle,createFont());
-        if(fs!=0)fail("font",fs);
+        if(fs!=0){fail("font",fs);return;}
+        int[] unicodeCodepoints=vietnameseCodepoints();
+        fs=nativeUnicodeFont(handle,unicodeCodepoints,createUnicodeFont(unicodeCodepoints),24,40,8);
+        if(fs!=0){fail("unicode font",fs);return;}
         int ms=nativeSetMode(handle,getPreferences(MODE_PRIVATE).getInt("mode",0));
         if(ms!=0){fail("mode",ms);return;}
         String a11y=getPreferences(MODE_PRIVATE).getString("a11y",null);
@@ -142,6 +148,8 @@ public final class PostlainActivity extends Activity
             int as=nativeSetAccessibility(handle,a11y);
             if(as!=0)Log.w(TAG,"stored accessibility ignored: "+as);
         }
+        int tipStatus=nativeSetTipSeen(handle,getPreferences(MODE_PRIVATE).getInt("tip_seen",0));
+        if(tipStatus!=0)Log.w(TAG,"stored discovery state ignored: "+tipStatus);
         applyOrientation();
         if(first)playChime();
         if(nativeLibraryRejected(handle)){
@@ -185,10 +193,10 @@ public final class PostlainActivity extends Activity
             if(st!=0){fail("destroy for resize",st);return;}
             handle=0;
         }
-        // Clamp the longer dimension to 640 pixels and preserve device aspect.
-        final float scale=Math.min(1f,640f/Math.max(w,h));
-        renderW=Math.max(1,Math.round(w*scale));
-        renderH=Math.max(1,Math.round(h*scale));
+        // Phase 02 renders at the Surface's native pixel dimensions. The previous
+        // 640px preview buffer was scaled by SurfaceFlinger and made text/icons soft.
+        renderW=Math.max(1,w);
+        renderH=Math.max(1,h);
         hasPresentedFrame=false;
         faulted=false;
         diagnostic.setText("POSTLAIN Developer Preview\nPreparing "+renderW+"x"+renderH);
@@ -243,6 +251,9 @@ public final class PostlainActivity extends Activity
         if(a11y!=null&&!a11y.equals(getPreferences(MODE_PRIVATE).getString("a11y",null)))
             getPreferences(MODE_PRIVATE).edit().putString("a11y",a11y).apply();
         if(nativeTakeHaptic(handle))pulse();
+        int tipSeen=nativeTipSeen(handle);
+        if(getPreferences(MODE_PRIVATE).getInt("tip_seen",0)!=tipSeen)
+            getPreferences(MODE_PRIVATE).edit().putInt("tip_seen",tipSeen).apply();
         if(!nativeNeedsOnboarding(handle))previewEntered=true;
         boolean contrast=nativeHighContrast(handle);
         if(getPreferences(MODE_PRIVATE).getBoolean("high_contrast",false)!=contrast)
@@ -421,13 +432,31 @@ public final class PostlainActivity extends Activity
         else attached=false;
     }
 
-    private static byte[] createFont(){
-        final int cw=12,ch=20,cols=16,rows=6;
+    private static int[] vietnameseCodepoints(){
+        // Vietnamese precomposed letters plus combining marks commonly emitted by input methods.
+        String chars="ÀÁẠẢÃÂẦẤẬẨẪĂẰẮẶẲẴÈÉẸẺẼÊỀẾỆỂỄÌÍỊỈĨÒÓỌỎÕÔỒỐỘỔỖƠỜỚỢỞỠÙÚỤỦŨƯỪỨỰỬỮỲÝỴỶỸĐàáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ";
+        return chars.codePoints().distinct().toArray();
+    }
+    private static byte[] createUnicodeFont(int[] codepoints){
+        final int cw=24,ch=40,cols=8,rows=(codepoints.length+cols-1)/cols;
         Bitmap b=Bitmap.createBitmap(cw*cols,ch*rows,Bitmap.Config.ARGB_8888);
         try{
-            Canvas c=new Canvas(b); Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG);
-            p.setTypeface(Typeface.MONOSPACE);p.setTextSize(16f);p.setColor(Color.WHITE);
-            for(int code=32;code<128;++code){int i=code-32;c.drawText(String.valueOf((char)code),(i%cols)*cw+1f,(i/cols)*ch+16f,p);}
+            Canvas canvas=new Canvas(b);Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG|Paint.LINEAR_TEXT_FLAG);
+            p.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));p.setTextSize(32f);p.setColor(Color.WHITE);
+            for(int n=0;n<codepoints.length;++n)canvas.drawText(new String(Character.toChars(codepoints[n])),(n%cols)*cw+2f,(n/cols)*ch+32f,p);
+            int[] px=new int[b.getWidth()*b.getHeight()];byte[] alpha=new byte[px.length];
+            b.getPixels(px,0,b.getWidth(),0,0,b.getWidth(),b.getHeight());
+            for(int n=0;n<px.length;++n)alpha[n]=(byte)(px[n]>>>24);return alpha;
+        }finally{b.recycle();}
+    }
+
+    private static byte[] createFont(){
+        final int cw=24,ch=40,cols=16,rows=6;
+        Bitmap b=Bitmap.createBitmap(cw*cols,ch*rows,Bitmap.Config.ARGB_8888);
+        try{
+            Canvas c=new Canvas(b); Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG|Paint.LINEAR_TEXT_FLAG);
+            p.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));p.setTextSize(32f);p.setColor(Color.WHITE);
+            for(int code=32;code<128;++code){int i=code-32;c.drawText(String.valueOf((char)code),(i%cols)*cw+2f,(i/cols)*ch+32f,p);}
             int[] px=new int[b.getWidth()*b.getHeight()];byte[] a=new byte[px.length];
             b.getPixels(px,0,b.getWidth(),0,0,b.getWidth(),b.getHeight());
             for(int i=0;i<px.length;++i)a[i]=(byte)(px[i]>>>24);

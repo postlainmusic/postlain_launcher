@@ -153,8 +153,47 @@ plf_status font_set(Runtime& r,const pxc_bitmap_font* font){
   ++r.scene_revision;r.frame.composed=false;
   return PLF_OK;
 }
+namespace {
+bool valid_utf8_text(const char* text,size_t length){
+  const auto* p=reinterpret_cast<const uint8_t*>(text);size_t i=0;
+  while(i<length){uint32_t c=p[i++];if(c<0x80u)continue;
+    unsigned need=0;uint32_t cp=0,min=0;
+    if(c>=0xc2u&&c<=0xdfu){need=1;cp=c&0x1fu;min=0x80u;}
+    else if(c>=0xe0u&&c<=0xefu){need=2;cp=c&0x0fu;min=0x800u;}
+    else if(c>=0xf0u&&c<=0xf4u){need=3;cp=c&0x07u;min=0x10000u;}
+    else return false;
+    if(i+need>length)return false;
+    for(unsigned k=0;k<need;++k){const uint8_t tail=p[i++];if((tail&0xc0u)!=0x80u)return false;cp=(cp<<6)|(tail&0x3fu);}
+    if(cp<min||cp>0x10ffffu||(cp>=0xd800u&&cp<=0xdfffu))return false;
+  }return true;
+}
+}
+plf_status glyph_atlas_set(Runtime& r,const pxc_glyph_atlas* atlas){
+  if(!atlas||atlas->struct_size!=sizeof(*atlas)||atlas->reserved[0]||atlas->reserved[1]||
+     !atlas->alpha8||!atlas->codepoints||!atlas->glyph_width||!atlas->glyph_height||
+     !atlas->columns||!atlas->glyph_count||atlas->glyph_count>256||atlas->columns>256||
+     atlas->glyph_width>128||atlas->glyph_height>128||
+     static_cast<uint64_t>(atlas->columns)*atlas->glyph_width>atlas->stride_bytes)return PLF_INVALID_ARGUMENT;
+  for(uint32_t i=0;i<atlas->glyph_count;++i){const uint32_t cp=atlas->codepoints[i];
+    if(cp>0x10ffffu||(cp>=0xd800u&&cp<=0xdfffu))return PLF_INVALID_ARGUMENT;
+    for(uint32_t j=0;j<i;++j)if(atlas->codepoints[j]==cp)return PLF_INVALID_ARGUMENT;
+  }
+  const uint64_t rows=(atlas->glyph_count+atlas->columns-1u)/atlas->columns;
+  const uint64_t row_bytes=static_cast<uint64_t>(atlas->columns)*atlas->glyph_width;
+  const uint64_t bytes=row_bytes*rows*atlas->glyph_height;
+  const uint64_t base=r.owned-r.fallback_font_bytes;
+  if(bytes>4ull*1024*1024||base>r.limit||bytes>r.limit-base)return PLF_OUT_OF_MEMORY;
+  auto pixels=std::unique_ptr<uint8_t[]>(new(std::nothrow) uint8_t[static_cast<size_t>(bytes)]);
+  auto cps=std::unique_ptr<uint32_t[]>(new(std::nothrow) uint32_t[atlas->glyph_count]);
+  if(!pixels||!cps)return PLF_OUT_OF_MEMORY;
+  for(uint64_t y=0;y<rows*atlas->glyph_height;++y)std::memcpy(pixels.get()+y*row_bytes,atlas->alpha8+y*atlas->stride_bytes,static_cast<size_t>(row_bytes));
+  std::memcpy(cps.get(),atlas->codepoints,atlas->glyph_count*sizeof(uint32_t));
+  r.fallback_font=std::move(pixels);r.fallback_codepoints=std::move(cps);r.fallback_font_bytes=bytes;
+  r.fallback_info=*atlas;r.fallback_info.alpha8=nullptr;r.fallback_info.codepoints=nullptr;r.fallback_info.stride_bytes=static_cast<uint32_t>(row_bytes);
+  r.owned=base+bytes;++r.scene_revision;r.frame.composed=false;return PLF_OK;
+}
 plf_status text_set(Runtime& r,uint64_t id,const char* text,size_t length){
-  if(!text || length>127)return PLF_INVALID_ARGUMENT;
+  if(!text || length>127 || !valid_utf8_text(text,length))return PLF_INVALID_ARGUMENT;
   auto* node=lookup(r,id);
   if(!node)return PLF_NOT_FOUND;
   if(node->desc.kind!=PXC_NODE_TEXT && node->desc.kind!=PXC_NODE_BUTTON)

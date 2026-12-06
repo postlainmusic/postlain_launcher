@@ -146,18 +146,17 @@ void draw_text(Runtime& r,const Node& n){
       else c=cp;
     }else if(c>=0x80u)c='?';
     if(c=='\n'){x=n.world.x;y+=font.glyph_height*scale;continue;}
-    if(c<font.first_codepoint||c>=font.first_codepoint+font.glyph_count){
-      if('?' >=font.first_codepoint &&
-         '?' <font.first_codepoint+font.glyph_count)c='?';
-      else {x+=font.glyph_width*scale;continue;}
-    }
-    const uint32_t index=c-font.first_codepoint;
-    const uint32_t atlas_x=(index%font.columns)*font.glyph_width;
-    const uint32_t atlas_y=(index/font.columns)*font.glyph_height;
-    for(uint32_t gy=0;gy<font.glyph_height;++gy){
-      for(uint32_t gx=0;gx<font.glyph_width;++gx){
+    const uint8_t* glyph_pixels=r.font.get();uint32_t glyph_stride=row_width;
+    uint32_t glyph_width=font.glyph_width,glyph_height=font.glyph_height,index=UINT32_MAX,columns=font.columns;
+    if(c>=font.first_codepoint&&c<font.first_codepoint+font.glyph_count)index=c-font.first_codepoint;
+    else if(r.fallback_font&&r.fallback_codepoints){for(uint32_t i=0;i<r.fallback_info.glyph_count;++i)if(r.fallback_codepoints[i]==c){index=i;glyph_pixels=r.fallback_font.get();glyph_stride=r.fallback_info.stride_bytes;glyph_width=r.fallback_info.glyph_width;glyph_height=r.fallback_info.glyph_height;columns=r.fallback_info.columns;break;}}
+    if(index==UINT32_MAX){if('?' >=font.first_codepoint&&'?' <font.first_codepoint+font.glyph_count)index='?'-font.first_codepoint;else{x+=font.glyph_width*scale;continue;}}
+    const uint32_t atlas_x=(index%columns)*glyph_width;
+    const uint32_t atlas_y=(index/columns)*glyph_height;
+    for(uint32_t gy=0;gy<glyph_height;++gy){
+      for(uint32_t gx=0;gx<glyph_width;++gx){
         const float opacity=static_cast<float>(
-          r.font[static_cast<size_t>(atlas_y+gy)*row_width+atlas_x+gx])/255.f;
+          glyph_pixels[static_cast<size_t>(atlas_y+gy)*glyph_stride+atlas_x+gx])/255.f;
         if(opacity<=0)continue;
         const int px=static_cast<int>(x+gx*scale);
         const int py=static_cast<int>(y+gy*scale);
