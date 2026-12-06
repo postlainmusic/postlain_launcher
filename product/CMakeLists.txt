@@ -20,6 +20,8 @@ add_library(postlain_product_application STATIC
     application/spaces.cpp
     application/update_policy.cpp
     application/entitlement.cpp
+    application/session_state.cpp
+    application/notification_center.cpp
 )
 add_library(postlain::product_application ALIAS postlain_product_application)
 target_compile_features(postlain_product_application PUBLIC cxx_std_20)
@@ -68,4 +70,10 @@ if(BUILD_TESTING)
   add_executable(postlain_product_update_policy_test application/update_policy_test.cpp)
   target_link_libraries(postlain_product_update_policy_test PRIVATE postlain::product_application)
   add_test(NAME postlain_product_update_policy COMMAND postlain_product_update_policy_test)
+  add_executable(postlain_product_session_state_test application/session_state_test.cpp)
+  target_link_libraries(postlain_product_session_state_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_session_state COMMAND postlain_product_session_state_test)
+  add_executable(postlain_product_notification_center_test application/notification_center_test.cpp)
+  target_link_libraries(postlain_product_notification_center_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_notification_center COMMAND postlain_product_notification_center_test)
 endif()
