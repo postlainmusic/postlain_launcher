@@ -34,6 +34,7 @@ add_library(postlain_product_application STATIC
     application/catalog_canonical.cpp
     application/module_runtime.cpp
     application/catalog_wire.cpp
+    application/catalog_json.cpp
     application/technology_bridge.cpp
 )
 add_library(postlain::product_application ALIAS postlain_product_application)
@@ -131,6 +132,9 @@ if(BUILD_TESTING)
   add_executable(postlain_product_catalog_wire_test application/catalog_wire_test.cpp)
   target_link_libraries(postlain_product_catalog_wire_test PRIVATE postlain::product_application)
   add_test(NAME postlain_product_catalog_wire COMMAND postlain_product_catalog_wire_test)
+  add_executable(postlain_product_catalog_json_test application/catalog_json_test.cpp)
+  target_link_libraries(postlain_product_catalog_json_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_catalog_json COMMAND postlain_product_catalog_json_test)
   add_executable(postlain_product_distribution_transaction_test application/distribution_transaction_test.cpp)
   target_link_libraries(postlain_product_distribution_transaction_test PRIVATE postlain::product_application)
   add_test(NAME postlain_product_distribution_transaction COMMAND postlain_product_distribution_transaction_test)
