@@ -31,6 +31,12 @@ void apply_setting(SettingId id, SettingsState& state) noexcept {
     }
 }
 
+void apply_setting_with_undo(SettingId id, SettingsState& state, SettingsUndo& undo) noexcept {
+    undo.previous=state;undo.valid=true;apply_setting(id,state);
+}
+bool undo_setting(SettingsState& state, SettingsUndo& undo) noexcept {
+    if(!undo.valid)return false;state=undo.previous;undo.valid=false;return true;
+}
 const char* setting_value_text(SettingId id, const SettingsState& state) noexcept {
     switch (id) {
     case SettingId::Mode: return state.mode == ModePreference::Console ? "Console" : "Personal";
