@@ -131,9 +131,70 @@ public final class PostlainNativeIdentityClient {
     byte[] subject=store.read("postlain_native_subject");
     if(token==null||subject==null)throw new SecurityException("Not signed in");
     JSONObject lease=call("lease",null,new String(token,StandardCharsets.US_ASCII));
-    return PostlainSignedLease.verify(lease.getString("lease"),pinnedSpki,kid,
+    String signed=lease.getString("lease");
+    PostlainSignedLease.Claims claims=PostlainSignedLease.verify(signed,pinnedSpki,kid,
       new String(subject,StandardCharsets.UTF_8),deviceHash(),"android",
       System.currentTimeMillis()/1000L);
+    store.write("postlain_native_lease",signed.getBytes(StandardCharsets.US_ASCII));
+    store.write("postlain_native_lease_kid",kid.getBytes(StandardCharsets.US_ASCII));
+    return claims;
+  }
+  public PostlainSignedLease.Claims restoredLease(byte[] pinnedSpki,String kid)
+      throws Exception {
+    byte[] signed=store.read("postlain_native_lease");
+    byte[] storedKid=store.read("postlain_native_lease_kid");
+    byte[] subject=store.read("postlain_native_subject");
+    if(signed==null||storedKid==null||subject==null)throw new SecurityException("No offline lease");
+    if(!kid.equals(new String(storedKid,StandardCharsets.US_ASCII)))
+      throw new SecurityException("Lease key rotated");
+    return PostlainSignedLease.verify(new String(signed,StandardCharsets.US_ASCII),
+      pinnedSpki,kid,new String(subject,StandardCharsets.UTF_8),deviceHash(),
+      "android",System.currentTimeMillis()/1000L);
+  }
+  public void refreshLease(byte[] pinnedSpki,String kid,Result callback) {
+    if(callback==null)throw new IllegalArgumentException();
+    worker.execute(()->{
+      try {
+        PostlainSignedLease.Claims claims=verifiedLease(pinnedSpki,kid);
+        callbackExecutor.execute(()->callback.success(claims.tier));
+      } catch(Exception ignored) {
+        callbackExecutor.execute(()->callback.error("lease_refresh_failed"));
+      }
+    });
+  }
+  public void beginDeviceTransfer(String targetDeviceHash,Result callback) {
+    if(callback==null||targetDeviceHash==null||
+       !targetDeviceHash.matches("[a-f0-9]{64}"))throw new IllegalArgumentException();
+    worker.execute(()->{
+      try {
+        JSONObject response=call("transfer/start",new JSONObject()
+          .put("platform","android").put("to_device_hash",targetDeviceHash),currentBearer());
+        String token=response.getString("transfer_token");
+        if(!token.matches("[A-Za-z0-9_-]{32,128}"))throw new SecurityException("Transfer");
+        callbackExecutor.execute(()->callback.success(token));
+      } catch(Exception ignored) {
+        callbackExecutor.execute(()->callback.error("transfer_start_failed"));
+      }
+    });
+  }
+  public void completeDeviceTransfer(String transferToken,Result callback) {
+    if(callback==null||transferToken==null||
+       !transferToken.matches("[A-Za-z0-9_-]{32,128}"))throw new IllegalArgumentException();
+    worker.execute(()->{
+      try {
+        JSONObject response=call("transfer/complete",new JSONObject()
+          .put("platform","android").put("device_hash",deviceHash())
+          .put("transfer_token",transferToken),null);
+        if(!response.optBoolean("transferred",false))
+          throw new SecurityException("Transfer rejected");
+        store.delete("postlain_native_bearer");
+        store.delete("postlain_native_lease");
+        store.delete("postlain_native_lease_kid");
+        callbackExecutor.execute(()->callback.success("device_transferred_reauthentication_required"));
+      } catch(Exception ignored) {
+        callbackExecutor.execute(()->callback.error("transfer_complete_failed"));
+      }
+    });
   }
   private String currentBearer() throws Exception {
     byte[] value=store.read("postlain_native_bearer");
@@ -189,6 +250,8 @@ public final class PostlainNativeIdentityClient {
       finally{
         store.delete("postlain_native_bearer");
         store.delete("postlain_native_subject");
+        store.delete("postlain_native_lease");
+        store.delete("postlain_native_lease_kid");
       }
       final boolean serverRevoked=revoked;
       callbackExecutor.execute(()->callback.success(
