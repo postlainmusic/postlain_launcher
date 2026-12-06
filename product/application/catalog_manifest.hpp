@@ -11,7 +11,7 @@ struct CatalogEntry{
  uint32_t channel=0;
  uint64_t capabilities=0,protected_brand_id=0;
  std::string issuer;
- std::vector<uint8_t> signed_payload;
+ std::vector<uint8_t> signed_payload; // canonical bytes passed to trust verifier\n std::vector<uint8_t> signature;      // detached signature carried by transport/provider
 };
 class CatalogManifest final{
  static constexpr size_t kMax=PFED_MAX_PACKAGES;
