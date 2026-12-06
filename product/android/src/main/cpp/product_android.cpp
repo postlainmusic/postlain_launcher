@@ -149,7 +149,7 @@ void space_elements(R& r,std::vector<pfu_element>& e,std::vector<std::string>& t
 }
 void technology_elements(R&r,std::vector<pfu_element>&e,std::vector<std::string>&text){
  const float W=float(r.w),H=float(r.h);plp_device_info d{};d.struct_size=sizeof(d);TechnologySnapshot snap{};
- const auto*api=plp_get_api(PLP_ABI_MAJOR,PLP_ABI_MINOR);if(api&&r.host.context().borrowed_platform()&&api->device_info(r.host.context().borrowed_platform(),&d)==PLF_OK)snap=postlain::product::technology_from(d,nullptr,false);
+ if(r.host.context().device_info(d)==PLF_OK)snap=postlain::product::technology_from(d,nullptr,false);
  e.push_back(el(200,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.06f*W,.06f*H,.88f*W,52,"Technology Center"));
  const auto avail=[](postlain::product::MetricAvailability a){return a==postlain::product::MetricAvailability::Available?"Available":"Unknown";};
  e.push_back(el_s(201,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.06f*W,.20f*H,.88f*W,40,keep(text,std::string("CPU: ")+avail(snap.cpu))));
