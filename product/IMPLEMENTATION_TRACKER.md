@@ -43,8 +43,8 @@ Xem mục cuối file.
 | PX-09 | Motion, animation, transition, reduced motion (MB 27.6) | PENDING | PX-06 | - | - |
 | PX-10 | Procedural Sonic Engine (MB 27.8) | PENDING | PX-06 | - | - |
 | PX-11 | Haptic (MB 23) | PENDING | PF-02 | - | - |
-| PX-12 | Accessibility: contrast, scale, reduced motion, parity (MB 28.13) | IMPLEMENTED | PF-04 | product_android.cpp (high contrast) | Còn scale, reduced motion |
-| PX-13 | Input-mode adaptation touch/gamepad/keyboard (MB 21) | PENDING | PX-08 | - | - |
+| PX-12 | Accessibility: contrast, scale, reduced motion, parity (MB 28.13) | IMPLEMENTED | PF-04 | product_android.cpp (high contrast); application/accessibility.{hpp,cpp}, layout.cpp (ui_scale) | Host test postlain_product_shell (g++ độc lập đã chạy); chưa nối Java/JNI/Settings |
+| PX-13 | Input-mode adaptation touch/gamepad/keyboard (MB 21) | IMPLEMENTED | PX-08 | application/input_mode.{hpp,cpp} | Host test postlain_product_shell; chưa nối input Android |
 | PX-14 | Intelligent Discovery tips (MB 28.14) | PENDING | PX-02 | - | - |
 | PF-13 | Original metallic P asset bảo toàn (MB 23) | PENDING | - | assets/branding/appicon.png | Chưa dùng trong render |
 | PT-01 | Universal Library: nguồn được cấp phép, thêm/xóa, không quét (MB 25.5) | IMPLEMENTED | PF-07 | content_library.cpp, product_android.cpp | CTest host; Android CI chưa |
@@ -71,4 +71,4 @@ Xem mục cuối file.
 ## Checkpoint
 - Đã hoàn thành: truy xuất Blueprint, tracker, phân loại 3 lỗi engineering quality (môi trường: `commit.gpgsign` trong sandbox; 36/36 OK khi tắt ký), PF-06/PF-10/PF-12 source + host test, thư viện nội dung và layout.
 - Đang thực hiện: PF-09 — chờ Android CI. Workflow tạm cần owner bấm "Approve and run" (run bị `action_required`); không tự duyệt được.
-- Tiếp theo: PX-12 (UI scale, reduced motion) → PT-11 (settings registry) → PT-12 (search) → PT-16 (lease).
+- Tiếp theo: nối PX-12/PX-13 vào Java/JNI + Settings → PT-11 (settings registry) → PT-12 (search) → PT-16 (lease).
