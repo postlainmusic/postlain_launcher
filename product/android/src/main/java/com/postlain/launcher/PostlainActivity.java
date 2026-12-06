@@ -35,6 +35,10 @@ import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.util.Log;
+import android.util.Base64;
+import com.postlain.framework.ecosystem.PostlainNativeIdentityClient;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import android.view.Choreographer;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -67,6 +71,8 @@ public final class PostlainActivity extends Activity
     private boolean nativeLoaded, resumed, attached, framePending, destroyed, surfaceReady;
     private boolean hasPresentedFrame, faulted;
     private int healthyFrames;
+    private ExecutorService identityIo;
+    private PostlainNativeIdentityClient identityClient;
 
     private native long nativeCreate(int w,int h,boolean first,boolean contrast,String library,int[] error);
     private native int nativeLibraryAdd(long h,String uri,String title,String mime);
@@ -123,6 +129,9 @@ public final class PostlainActivity extends Activity
         diagnostic.setText("POSTLAIN Developer Preview\nStarting native experience...");
         root.addView(diagnostic,new FrameLayout.LayoutParams(-1,-2));
         setContentView(root);
+        identityIo=Executors.newSingleThreadExecutor();
+        identityClient=new PostlainNativeIdentityClient(this,identityIo,getMainExecutor());
+        restoreIdentityLease();
 
         if(!hasAllFilesAccess())diagnostic.postDelayed(this::ensureLauncherdataAccess,350);
         else if(!LauncherdataStore.ensureLayout())Log.w(TAG,"launcherdata layout unavailable");
@@ -559,12 +568,34 @@ public final class PostlainActivity extends Activity
             if(st!=0)Log.e(TAG,"destroy failed; native ownership retained "+st);
             else handle=0;
         }
+        if(identityIo!=null)identityIo.shutdownNow();
         super.onDestroy();
     }
     private void voidDetach(){
         int st=nativeSurfaceLost(handle);
         if(st!=0)Log.w(TAG,"destroy detach "+st);
         else attached=false;
+    }
+
+    private byte[] identityPublicKey(){
+        String encoded=BuildConfig.POSTLAIN_IDENTITY_PUBLIC_KEY;
+        if(encoded==null||encoded.isEmpty())return null;
+        try{return Base64.decode(encoded,Base64.DEFAULT);}
+        catch(IllegalArgumentException ex){return null;}
+    }
+    private void restoreIdentityLease(){
+        byte[] key=identityPublicKey();
+        String kid=BuildConfig.POSTLAIN_IDENTITY_KEY_ID;
+        if(key==null||kid==null||kid.isEmpty())return; // production trust not provisioned
+        identityIo.execute(()->{
+            try{
+                com.postlain.framework.ecosystem.PostlainSignedLease.Claims claims=
+                    identityClient.restoredLease(key,kid);
+                Log.i(TAG,"restored verified entitlement tier="+claims.tier);
+            }catch(Exception ex){
+                Log.i(TAG,"no valid offline entitlement");
+            }
+        });
     }
 
     private static int[] vietnameseCodepoints(){
