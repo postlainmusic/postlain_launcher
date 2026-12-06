@@ -2,6 +2,7 @@
 #include "platform/adapters/android/postlain_android_adapter.h"
 #include "framework/ui/abi/postlain_ui.h"
 #include <cstdio>
+#include <cstddef>
 
 using postlain::product::NativeApplicationHost;
 #define CHECK(x) do { if (!(x)) { std::fprintf(stderr,"FAIL %s line %d\n",#x,__LINE__); return 1; } } while(false)
@@ -55,7 +56,7 @@ int main() {
     CHECK(ui_api->node_for_key(ui,3,&select)==PLF_OK);
     const auto* composer_api=pxc_get_api(PXC_ABI_MAJOR,PXC_ABI_MINOR);
     CHECK(composer_api->focus_set(compositor,select)==PLF_OK);
-    CHECK(ui_api->destroy_checked(&ui)==PLF_OK);
+    // Keep the UI reconciled while qualifying a real rendered frame.
     ple_surface surface{};
     surface.struct_size = sizeof(surface);
     surface.width = 320; surface.height = 180;
@@ -63,6 +64,23 @@ int main() {
     surface.native_surface = &state;
     CHECK(host.surface_created(surface) == PLF_OK);
     CHECK(host.experience().attached());
+    pxc_frame frame{};
+    CHECK(host.experience().render(16666667ull,frame)==PLF_OK);
+    CHECK(frame.rgba8!=nullptr);
+    CHECK(frame.width==320 && frame.height==180);
+    CHECK(frame.stride_bytes>=frame.width*4u);
+    bool varied=false;
+    const unsigned char* origin=frame.rgba8;
+    for(unsigned y=0;y<frame.height && !varied;++y){
+        const unsigned char* row=frame.rgba8+size_t(y)*frame.stride_bytes;
+        for(unsigned x=0;x<frame.width;++x){
+            const unsigned char* p=row+size_t(x)*4u;
+            if(p[0]!=origin[0]||p[1]!=origin[1]||p[2]!=origin[2]){
+                varied=true; break;
+            }
+        }
+    }
+    CHECK(varied && "first frame must contain nonuniform UI pixels");
     CHECK(host.surface_destroyed() == PLF_OK);
     CHECK(host.surface_destroyed() == PLF_OK);
     CHECK(host.surface_created(surface) != PLF_OK);
@@ -72,6 +90,7 @@ int main() {
     CHECK(host.enter_background() == PLF_OK);
     CHECK(host.suspend() == PLF_OK);
     CHECK(host.resume() == PLF_OK);
+    CHECK(ui_api->destroy_checked(&ui)==PLF_OK);
     CHECK(host.shutdown(50) == PLF_OK);
     CHECK(!host.experience().valid());
     CHECK(!host.ready());
