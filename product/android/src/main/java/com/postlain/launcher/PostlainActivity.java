@@ -289,6 +289,11 @@ public final class PostlainActivity extends Activity
                     }).setNegativeButton("Cancel",null).show();
                 return;
             }
+            if(command==5){
+                if(canNotify())Toast.makeText(this,"POSTLAIN notifications are enabled",Toast.LENGTH_SHORT).show();
+                else requestNotifications();
+                return;
+            }
             if(command==1){
                 Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);
                 pick.setType("*/*");pick.addCategory(Intent.CATEGORY_OPENABLE);
