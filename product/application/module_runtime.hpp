@@ -3,6 +3,7 @@
 #include "framework/module/abi/postlain_module_framework.h"
 #include "product/application/application_context.hpp"
 #include "product/application/module_manager.hpp"
+#include "product/application/distribution_runtime.hpp"
 namespace postlain::product {
 class ModuleRuntime final{
  const pfm_api_v1* api_=nullptr;pfm_registry* registry_=nullptr;ModuleManager* manager_=nullptr;
