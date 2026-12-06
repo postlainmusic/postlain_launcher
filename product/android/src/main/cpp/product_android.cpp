@@ -461,6 +461,18 @@ plf_status drain_activation(R* r){
                     return scene(*r);
                 }
             }
+            for(const auto pair:{std::pair<uint64_t,uint64_t>{kKeyMedia,7},std::pair<uint64_t,uint64_t>{kKeyWorkspace,8}}){
+                uint64_t node=0;if(r->uapi->node_for_key(r->ui,pair.first,&node)==PLF_OK&&node==event.node){
+                    const auto st=r->napi->push(r->nav,pair.second);return st==PLF_OK?scene(*r):st;
+                }
+            }
+            pfn_snapshot active_route{};active_route.struct_size=sizeof(active_route);
+            if(r->napi->snapshot(r->nav,&active_route)==PLF_OK&&(active_route.current_route==7||active_route.current_route==8)){
+                std::vector<size_t> ids;
+                if(active_route.current_route==7){auto v=r->media.entries(r->lib,postlain::product::MediaSpace::Cinema);auto a=r->media.entries(r->lib,postlain::product::MediaSpace::Music);ids=std::move(v);ids.insert(ids.end(),a.begin(),a.end());}
+                else ids=r->workspace.documents(r->lib);
+                for(size_t si=0;si<std::min<size_t>(ids.size(),6);++si){uint64_t node=0;if(r->uapi->node_for_key(r->ui,kKeySpaceBase+si,&node)==PLF_OK&&node==event.node){open_entry(*r,r->lib.entries()[ids[si]]);return scene(*r);}}
+            }
             uint64_t game_hub_node=0;
             if(r->uapi->node_for_key(r->ui,kKeyGameHub,&game_hub_node)==PLF_OK&&game_hub_node==event.node){
                 const auto st=r->napi->push(r->nav,6);return st==PLF_OK?scene(*r):st;
