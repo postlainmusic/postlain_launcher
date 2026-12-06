@@ -31,6 +31,7 @@ add_library(postlain_product_application STATIC
     application/distribution_runtime.cpp
     application/catalog_manifest.cpp
     application/catalog_canonical.cpp
+    application/module_runtime.cpp
 )
 add_library(postlain::product_application ALIAS postlain_product_application)
 target_compile_features(postlain_product_application PUBLIC cxx_std_20)
