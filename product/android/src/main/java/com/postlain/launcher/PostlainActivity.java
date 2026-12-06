@@ -74,6 +74,8 @@ public final class PostlainActivity extends Activity
     private int healthyFrames;
     private ExecutorService identityIo;
     private PostlainNativeIdentityClient identityClient;
+    private PostlainPermissionCenter permissionCenter;
+    private boolean permissionBootstrap;
 
     private native long nativeCreate(int w,int h,boolean first,boolean contrast,String library,int[] error);
     private native int nativeLibraryAdd(long h,String uri,String title,String mime);
@@ -134,9 +136,11 @@ public final class PostlainActivity extends Activity
         setContentView(root);
         identityIo=Executors.newSingleThreadExecutor();
         identityClient=new PostlainNativeIdentityClient(this,identityIo,getMainExecutor());
+        permissionCenter=new PostlainPermissionCenter(this);
         restoreIdentityLease();
 
-        if(!hasAllFilesAccess())diagnostic.postDelayed(this::ensureLauncherdataAccess,350);
+        diagnostic.postDelayed(this::beginPermissionBootstrap,350);
+        if(!hasAllFilesAccess())diagnostic.postDelayed(this::ensureLauncherdataAccess,650);
         else if(!LauncherdataStore.ensureLayout())Log.w(TAG,"launcherdata layout unavailable");
         surface.setOnTouchListener((v,e)->{
             if(!resumed||faulted||!attached||handle==0)return false;
@@ -371,6 +375,32 @@ public final class PostlainActivity extends Activity
         if(handle==0)return;
         setRequestedOrientation(nativeMode(handle)==1?ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE:ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
     }
+    private void beginPermissionBootstrap(){
+        if(destroyed||permissionCenter==null||permissionBootstrap)return;
+        permissionBootstrap=true;
+        Log.i(TAG,"permission bootstrap: "+permissionCenter.status());
+        if(!permissionCenter.requestRuntime())requestNextPermissionSpecial();
+    }
+    private void requestNextPermissionSpecial(){
+        if(permissionCenter==null)return;
+        Log.i(TAG,"permission state: "+permissionCenter.status());
+        if(permissionCenter.complete()){
+            permissionBootstrap=false;
+            Toast.makeText(this,"POSTLAIN Android permissions configured",Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if(!permissionCenter.requestNextSpecial()){
+            permissionBootstrap=false;
+            Log.w(TAG,"permission configuration incomplete: "+permissionCenter.status());
+        }
+    }
+    @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
+        super.onRequestPermissionsResult(request,permissions,results);
+        if(request==PostlainPermissionCenter.RUNTIME_REQUEST){
+            Log.i(TAG,"runtime permission result: "+permissionCenter.status());
+            diagnostic.postDelayed(this::requestNextPermissionSpecial,200);
+        }
+    }
     private boolean canNotify(){
         return Build.VERSION.SDK_INT<33||checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED;
     }
@@ -532,6 +562,8 @@ public final class PostlainActivity extends Activity
     }
     @Override protected void onResume(){
         super.onResume(); resumed=true;
+        if(permissionBootstrap&&permissionCenter!=null)
+            diagnostic.postDelayed(this::requestNextPermissionSpecial,250);
         if(hasAllFilesAccess()&&!LauncherdataStore.ensureLayout())Log.w(TAG,"launcherdata layout unavailable");
         if(handle!=0){nativeOverlayCapability(handle,canGamingOverlay());nativeNotificationCapability(handle,Build.VERSION.SDK_INT<33||canNotify());}
         if(attached&&handle!=0&&!faulted){
