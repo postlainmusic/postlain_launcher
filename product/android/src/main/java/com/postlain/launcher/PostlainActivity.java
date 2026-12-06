@@ -395,6 +395,16 @@ public final class PostlainActivity extends Activity
         chime=null;
     }
 
+    private void requestLauncherdataTree(){
+        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION|Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+        startActivityForResult(i,REQUEST_LAUNCHERDATA_TREE);
+    }
+    private Uri launcherdataTree(){
+        String s=getPreferences(MODE_PRIVATE).getString(PREF_LAUNCHERDATA_TREE,null);
+        if(s==null||s.isEmpty())return null;
+        try{return Uri.parse(s);}catch(Exception e){return null;}
+    }
     private void discoverLaunchableApps(){
         Intent launcher=new Intent(Intent.ACTION_MAIN);launcher.addCategory(Intent.CATEGORY_LAUNCHER);
         java.util.List<ResolveInfo> apps=getPackageManager().queryIntentActivities(launcher,0);
