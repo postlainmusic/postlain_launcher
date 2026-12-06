@@ -185,7 +185,7 @@ public final class PostlainActivity extends Activity
     }
     @Override protected void onDestroy(){
         destroyed=true; stopFrames();
-        if(attached&&handle!=0){(voidDetach());}
+        if(attached&&handle!=0){ voidDetach(); }
         if(handle!=0){
             int st=nativeDestroy(handle);
             if(st!=0)Log.w(TAG,"destroy "+st);
