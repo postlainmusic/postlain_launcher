@@ -434,7 +434,7 @@ public final class PostlainActivity extends Activity
 
     private static int[] vietnameseCodepoints(){
         // Vietnamese precomposed letters plus combining marks commonly emitted by input methods.
-        String chars="ÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚĂĐĨŨƠàáâãèéêìíòóôõùúăđĩũơƯĂẠẢẤẦẨẪẬẮẰẲẴẶẸẺẼỀỀẾỂỄỆỈỊỌỎỎỎỎỎỐỒỔỖỘỚỜỞỠỢỤỦỨỪỬỮỰỲỴỶỸỳỵỷỹư";
+        String chars="ÀÁẠẢÃÂẦẤẬẨẪĂẰẮẶẲẴÈÉẸẺẼÊỀẾỆỂỄÌÍỊỈĨÒÓỌỎÕÔỒỐỘỔỖƠỜỚỢỞỠÙÚỤỦŨƯỪỨỰỬỮỲÝỴỶỸĐàáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ";
         return chars.codePoints().distinct().toArray();
     }
     private static byte[] createUnicodeFont(int[] codepoints){
