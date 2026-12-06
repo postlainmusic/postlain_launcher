@@ -74,9 +74,7 @@ void library_elements(R& r,std::vector<pfu_element>& e,std::vector<std::string>&
     text.clear();text.reserve(l.per_page()+6);
     const float usable=W-2*l.margin;
     e.push_back(el(60,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,l.margin,.05f*H,usable,40,"Universal Library"));
-    const std::string status=all.empty()?"No content yet. Add a file; nothing is scanned automatically.":
-        (r.search_query.empty()?std::to_string(all.size())+" item(s), page "+std::to_string(pg.page+1)+"/"+std::to_string(pg.pages):
-        std::to_string(unified.size())+" result(s) for "+r.search_query);
+    const std::string status=searching?(unified.empty()?"No results for "+r.search_query:std::to_string(unified.size())+" result(s) for "+r.search_query):(all.empty()?"No content yet. Add a file; nothing is scanned automatically.":std::to_string(all.size())+" item(s), page "+std::to_string(pg.page+1)+"/"+std::to_string(pg.pages));
     e.push_back(el_s(61,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,l.margin,.13f*H,usable,32,keep(text,ascii_label(status,label_chars(usable)))));
     const float bw=usable/3.f-6.f,by=.18f*H,bh=std::max(34.f,.07f*H);
     e.push_back(el(kKeyAdd,1,PXC_COMPONENT_BUTTON,kFocusable,l.margin,by,bw,bh,"Add file"));
@@ -215,7 +213,7 @@ plf_status controller_intent(R& r,postlain::product::ControllerAction action){
     }else{
         if(route.current_route!=2)return PLF_NOT_FOUND;
         const Layout l=current_layout(r);
-        const Page pg=paginate(r.lib.search(r.search_query).size(),l.per_page(),r.page);
+        const auto count=r.search_query.empty()?r.lib.search(r.search_query).size():r.search.query(r.search_query,r.lib,r.mode==ModePreference::Console?Mode::Console:Mode::Personal).size();const Page pg=paginate(count,l.per_page(),r.page);
         if(action==ControllerAction::ShoulderLeft)r.page=pg.page>0?pg.page-1:0;
         else if(action==ControllerAction::ShoulderRight)r.page=std::min(pg.page+1,pg.pages-1);
         else if(action==ControllerAction::TriggerLeft)r.page=0;
