@@ -1,0 +1,2 @@
+#include "product/application/catalog_wire.hpp"
+int main(){using namespace postlain::product;std::string s="POSTLAIN-CATALOG-WIRE-V1\nid=x\nissuer=postlain\nobject_key=a/b\ntarget_directory=Themes\nversion=2\nbyte_size=10\ndigest=9\nminimum_abi=1\nkind=0\nchannel=1\ncapabilities=0\nprotected_brand_id=0\nsignature=abc\n";CatalogEntry e;if(decode_catalog_record(s,e)!=PLF_OK)return 1;if(e.artifact.id!="x"||e.artifact.version!=2||e.channel!=1)return 2;CatalogEntry keep=e;if(decode_catalog_record("bad",e)==PLF_OK)return 3;return e.artifact.id==keep.artifact.id?0:4;}
