@@ -2,6 +2,7 @@ package com.postlain.launcher;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.net.Uri;
 import android.provider.OpenableColumns;
@@ -40,6 +41,7 @@ public final class PostlainActivity extends Activity
     private int surfaceW, surfaceH, renderW=640, renderH=360;
     private boolean nativeLoaded, resumed, attached, framePending, destroyed, surfaceReady;
     private boolean hasPresentedFrame, faulted;
+    private int healthyFrames;
 
     private native long nativeCreate(int w,int h,boolean first,boolean contrast,String library,int[] error);
     private native int nativeLibraryAdd(long h,String uri,String title,String mime);
@@ -57,6 +59,11 @@ public final class PostlainActivity extends Activity
     private native int nativeForeground(long h);
     private native int nativeBackground(long h);
     private native int nativeDestroy(long h);
+    private native int nativeRecover(int component,int status);
+    private native void nativeRecovered(int component);
+    private native String nativeRecoveryMessage(int component,int action);
+    private native String nativeDiagnostics();
+    private native boolean nativeLibraryRejected(long h);
 
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
@@ -111,6 +118,11 @@ public final class PostlainActivity extends Activity
         if(handle==0){fail("bootstrap stage "+error[0],error[1]);return;}
         int fs=nativeFont(handle,createFont());
         if(fs!=0)fail("font",fs);
+        if(nativeLibraryRejected(handle)){
+            SharedPreferences prefs=getPreferences(MODE_PRIVATE);
+            if(!prefs.contains("library_backup"))prefs.edit().putString("library_backup",prefs.getString("library","")).apply();
+            Toast.makeText(this,nativeRecoveryMessage(5,1),Toast.LENGTH_LONG).show();
+        }
     }
 
     private void startForSurfaceIfReady(){
@@ -167,13 +179,32 @@ public final class PostlainActivity extends Activity
         if(framePending)Choreographer.getInstance().removeFrameCallback(this);
         framePending=false;
     }
+    private static int componentFor(String where){
+        if(where.startsWith("bootstrap"))return 0;
+        if(where.startsWith("surface")||where.contains("foreground")||where.contains("background"))return 2;
+        if(where.contains("frame"))return 3;
+        if(where.equals("touch")||where.equals("key"))return 4;
+        return 1;
+    }
+    // Bounded recovery policy lives in native RecoveryManager; Java only executes its decision.
     private void fail(String where,int status){
         faulted=true;
         hasPresentedFrame=false;
+        healthyFrames=0;
         stopFrames();
-        diagnostic.setVisibility(View.VISIBLE);
-        diagnostic.setText("POSTLAIN runtime error\n"+where+" status "+status);
         Log.e(TAG,where+" status "+status);
+        int component=componentFor(where);
+        int action=nativeLoaded?nativeRecover(component,status):3;
+        if(action==0&&!destroyed&&surfaceW>0&&surfaceH>0){
+            diagnostic.setText(nativeRecoveryMessage(component,0));
+            diagnostic.setVisibility(View.VISIBLE);
+            diagnostic.post(()->{if(!destroyed)restartForDimensions(surfaceW,surfaceH);});
+            return;
+        }
+        diagnostic.setVisibility(View.VISIBLE);
+        String detail=nativeLoaded?nativeDiagnostics():"";
+        diagnostic.setText(nativeLoaded?nativeRecoveryMessage(component,action)+"\n\n"+where+" status "+status+"\n"+detail
+                :"POSTLAIN runtime error\n"+where+" status "+status);
     }
     private void handleProductAction(){
         if(handle==0)return;
@@ -241,6 +272,7 @@ public final class PostlainActivity extends Activity
         lastFrameTime=Math.max(t,lastFrameTime+1);
         int st=nativeFrame(handle,lastFrameTime);
         if(st!=0){fail("frame",st);return;}
+        if(++healthyFrames==60){nativeRecovered(2);nativeRecovered(3);}
         scheduleFrame();
     }
     @Override public void surfaceCreated(SurfaceHolder h){ /* Await nonzero surfaceChanged. */ }

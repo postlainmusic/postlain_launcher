@@ -25,13 +25,13 @@ Xem mục cuối file.
 | PF-03 | Resource/Memory/Thread bounded, không thread ẩn (MB 24, 29.3) | IMPLEMENTED | PF-01 | product/application/*, ContentLibrary bounded 256 | Chưa có stress test |
 | PF-04 | State, Navigation, Configuration (MB 28.2) | IMPLEMENTED | PF-01 | product/android/src/main/cpp/product_android.cpp (pfn routes) | - |
 | PF-05 | Device Adaptation: Personal/Console, responsive (MB 28.1) | IMPLEMENTED | PF-04 | product/application/layout.cpp | CTest postlain_product_shell (host) |
-| PF-06 | Error recovery, fault isolation, diagnostics (MB 28.15, 11) | PENDING | PF-01 | - | - |
+| PF-06 | Error recovery, fault isolation, diagnostics (MB 28.15, 11) | IMPLEMENTED | PF-01 | product/application/recovery.{hpp,cpp}, PostlainActivity.fail() | CTest postlain_product_recovery (host); Java/JNI cần Android CI |
 | PF-07 | Persistence cục bộ có version, rollback dữ liệu hỏng (MB 08) | IMPLEMENTED | PF-01 | product/application/content_library.cpp | CTest postlain_product_shell (host); Android prefs chưa CI |
 | PF-08 | Security/privacy: SAF, không quét, least privilege (MB 07, ECO 2) | IMPLEMENTED | - | content_library.cpp (chỉ content://), PostlainActivity.java | CTest host; chưa security review |
 | PF-09 | Integrated Qualification (CI host + Android) | PENDING | - | - | - |
-| PF-10 | Readiness gate: boot vào Home chỉ khi thành phần critical sẵn sàng (MB 26.2-3) | PENDING | PF-01 | - | - |
+| PF-10 | Readiness gate: boot vào Home chỉ khi thành phần critical sẵn sàng (MB 26.2-3) | IMPLEMENTED | PF-01 | product/application/readiness.{hpp,cpp}, nativeFrame gate | CTest postlain_product_recovery (host); Android CI chưa |
 | PF-11 | Activity Orchestration/Seamless Activity Transition (MB 25.7, 26.15) | PENDING | PF-02 | framework/activity | - |
-| PF-12 | Intelligent Recovery Experience (MB 28.15) | PENDING | PF-06 | - | - |
+| PF-12 | Intelligent Recovery Experience (MB 28.15) | IMPLEMENTED | PF-06 | recovery.cpp user_message, PostlainActivity.fail(), library_backup | Thông điệp thường dân + diagnostics riêng; chưa kiểm trên thiết bị |
 | PX-01 | Signature Boot + Splash (ECO 2, MB 26.2) | PENDING | PF-10 | - | Cần asset P gốc, âm thanh gốc |
 | PX-02 | Intelligent Onboarding, có skip (MB 26.1) | IMPLEMENTED | PF-07 | product_android.cpp (màn Explore preview, không persisted) | Chưa đủ: capability detection, personalization |
 | PX-03 | POSTLAIN ID bắt buộc ở lần dùng đầu + kích hoạt (ECO 6) | BLOCKED | PF-07 | - | Blocker: OAuth/backend/email provider chưa có; không giả xác thực |
@@ -69,6 +69,6 @@ Xem mục cuối file.
 | PT-20 | Commerce/POSTCOIN/LOSTPAIN (ECO 7-8) | BLOCKED | PT-16 | - | Cấm giao dịch tài chính khi chưa cấp quyền |
 
 ## Checkpoint
-- Đã hoàn thành: truy xuất Blueprint, tracker khởi tạo, phân loại 3 lỗi engineering quality (môi trường: `commit.gpgsign`), thư viện nội dung và layout.
-- Đang thực hiện: workflow CI tạm và các mô-đun Foundation (PF-06, PF-10).
-- Tiếp theo: PF-06 → PF-10 → PF-09 (CI Android) → PX-12 → PT-11.
+- Đã hoàn thành: truy xuất Blueprint, tracker, phân loại 3 lỗi engineering quality (môi trường: `commit.gpgsign` trong sandbox; 36/36 OK khi tắt ký), PF-06/PF-10/PF-12 source + host test, thư viện nội dung và layout.
+- Đang thực hiện: PF-09 — chờ Android CI. Workflow tạm cần owner bấm "Approve and run" (run bị `action_required`); không tự duyệt được.
+- Tiếp theo: PX-12 (UI scale, reduced motion) → PT-11 (settings registry) → PT-12 (search) → PT-16 (lease).

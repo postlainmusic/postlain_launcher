@@ -1,6 +1,7 @@
 name: POSTLAIN Product Qualification Temporary
 # Temporary branch-only qualification for PR #27; remove before merge.
 on:
+  workflow_dispatch:
   push:
     branches: [feat/product-layer-complete]
     paths:

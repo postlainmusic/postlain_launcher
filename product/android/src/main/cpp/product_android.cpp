@@ -13,12 +13,16 @@
 #include "product/application/native_application_host.hpp"
 #include "product/application/content_library.hpp"
 #include "product/application/layout.hpp"
+#include "product/application/readiness.hpp"
+#include "product/application/recovery.hpp"
 #include <string>
 #include "framework/ui/abi/postlain_ui.h"
 #include "framework/navigation/abi/postlain_navigation.h"
 #include "framework/settings/abi/postlain_settings.h"
 namespace {
-struct R{plp_android_state as{};plp_adapter_v1 adapter{};postlain::product::NativeApplicationHost host{};pxc_runtime* comp=nullptr;pfu_session* ui=nullptr;const pfu_api_v1* uapi=nullptr;uint32_t w=0,h=0;bool first=false,scene=false;ANativeWindow* window=nullptr;pfn_navigation* nav=nullptr;const pfn_api_v1* napi=nullptr;pfs_settings* settings=nullptr;const pfs_api_v1* sapi=nullptr;int command=0;bool high_contrast=false;postlain::product::ContentLibrary lib{};size_t page=0;std::string open_uri{};bool lib_dirty=false;};
+struct R{plp_android_state as{};plp_adapter_v1 adapter{};postlain::product::NativeApplicationHost host{};pxc_runtime* comp=nullptr;pfu_session* ui=nullptr;const pfu_api_v1* uapi=nullptr;uint32_t w=0,h=0;bool first=false,scene=false;ANativeWindow* window=nullptr;pfn_navigation* nav=nullptr;const pfn_api_v1* napi=nullptr;pfs_settings* settings=nullptr;const pfs_api_v1* sapi=nullptr;int command=0;bool high_contrast=false;postlain::product::ContentLibrary lib{};size_t page=0;std::string open_uri{};bool lib_dirty=false;bool lib_rejected=false;postlain::product::ReadinessGate gate{};};
+// Owner-thread only (Activity main thread); survives session recreation so retry streaks are bounded.
+postlain::product::RecoveryManager g_recovery;
 plf_string_view sv(const char*s){return{s,std::strlen(s)};}
 pfu_element el(uint64_t k,uint64_t p,uint32_t kind,uint32_t flags,float x,float y,float w,float h,const char*l){pfu_element e{};e.struct_size=sizeof(e);e.key=k;e.parent_key=p;e.kind=kind;e.flags=flags;e.x=x;e.y=y;e.width=w;e.height=h;e.label=sv(l);e.style_id=1;return e;}
 
@@ -116,8 +120,11 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_postlain_launcher_PostlainActivity_n
     if(saved){
         const char* chars=env->GetStringUTFChars(saved,nullptr);
         if(chars){
-            if(r->lib.deserialize(chars)!=PLF_OK)
+            if(r->lib.deserialize(chars)!=PLF_OK){
+                r->lib_rejected=true;
+                (void)g_recovery.report(postlain::product::Component::Library,PLF_INVALID_ARGUMENT);
                 __android_log_print(ANDROID_LOG_WARN,"POSTLAIN-BOOT","stored library rejected; starting empty");
+            }
             env->ReleaseStringUTFChars(saved,chars);
         }
     }
@@ -126,8 +133,10 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_postlain_launcher_PostlainActivity_n
     if(status!=PLF_OK){write(2,status);kill(r);return 0;}
     status=plp_android_adapter_make(&r->as,&r->adapter);
     if(status!=PLF_OK){write(3,status);kill(r);return 0;}
+    r->gate.begin(0);
     status=r->host.bootstrap(r->adapter);
     if(status!=PLF_OK){write(4,status);kill(r);return 0;}
+    r->gate.mark(postlain::product::Critical::Bootstrap);
     pfa_experience_config c{};
     c.struct_size=sizeof(c);c.event_capacity=128;
     c.width=r->w;c.height=r->h;
@@ -138,9 +147,13 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_postlain_launcher_PostlainActivity_n
     if(status!=PLF_OK){write(5,status);kill(r);return 0;}
     status=r->host.experience().borrow_composition(r->comp);
     if(status!=PLF_OK){write(6,status);kill(r);return 0;}
+    r->gate.mark(postlain::product::Critical::Experience);
     status=initialize_settings(*r,contrast==JNI_TRUE);
+    if(status==PLF_OK)r->gate.mark(postlain::product::Critical::Settings);
     if(status==PLF_OK)status=initialize_navigation(*r);
+    if(status==PLF_OK)r->gate.mark(postlain::product::Critical::Navigation);
     if(status==PLF_OK)status=scene(*r);
+    if(status==PLF_OK)r->gate.mark(postlain::product::Critical::Scene);
     if(status!=PLF_OK){write(7,status);kill(r);return 0;}
     if(report&&env->GetArrayLength(report)>=2){
         jint fields[2]={0,0};env->SetIntArrayRegion(report,0,2,fields);
@@ -164,6 +177,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
     const auto status=r->host.surface_created(lease);
     if(status!=PLF_OK){if(r->host.experience().attached())r->window=win;else ANativeWindow_release(win);return status;}
     r->window=win; // retain until detach has completed
+    r->gate.mark(postlain::product::Critical::Surface);
     return PLF_OK;
 }
 extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeSurfaceLost(JNIEnv*,jobject,jlong h){
@@ -171,12 +185,12 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
     if(!r)return PLF_INVALID_ARGUMENT;
     if(!r->window)return PLF_OK;
     const auto status=r->host.surface_destroyed();
-    if(status==PLF_OK){ANativeWindow_release(r->window);r->window=nullptr;}
+    if(status==PLF_OK){ANativeWindow_release(r->window);r->window=nullptr;r->gate.clear(postlain::product::Critical::Surface);}
     return status;
 }
 extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeFrame(JNIEnv*,jobject,jlong h,jlong now){
     auto* r=reinterpret_cast<R*>(h);
-    if(!r||!r->scene||!r->window)return PLF_INVALID_STATE;
+    if(!r||!r->scene||!r->window||!r->gate.ready())return PLF_INVALID_STATE;
     pxc_frame f{};
     const auto status=r->host.experience().render(uint64_t(now),f);
     if(status!=PLF_OK)return status;
@@ -338,6 +352,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
     atlas.alpha8=reinterpret_cast<const uint8_t*>(raw);
     const auto status=pxc_get_api(PXC_ABI_MAJOR,PXC_ABI_MINOR)->font_set(r->comp,&atlas);
     env->ReleaseByteArrayElements(glyphs,raw,JNI_ABORT);
+    if(status==PLF_OK)r->gate.mark(postlain::product::Critical::Font);
     return status;
 }
 extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeForeground(JNIEnv*,jobject,jlong h){auto*r=reinterpret_cast<R*>(h);return r?r->host.enter_foreground():PLF_INVALID_ARGUMENT;}
@@ -380,4 +395,23 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_postlain_launcher_PostlainActivity
     if(!r||r->open_uri.empty())return nullptr;
     std::string uri;uri.swap(r->open_uri);
     return env->NewStringUTF(uri.c_str());
+}
+
+extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeRecover(JNIEnv*,jobject,jint component,jint status){
+    if(component<0||component>=int(postlain::product::Component::Count))return int(postlain::product::RecoveryAction::Stop);
+    return int(g_recovery.report(postlain::product::Component(component),plf_status(status)));
+}
+extern "C" JNIEXPORT void JNICALL Java_com_postlain_launcher_PostlainActivity_nativeRecovered(JNIEnv*,jobject,jint component){
+    if(component>=0&&component<int(postlain::product::Component::Count))g_recovery.succeeded(postlain::product::Component(component));
+}
+extern "C" JNIEXPORT jstring JNICALL Java_com_postlain_launcher_PostlainActivity_nativeRecoveryMessage(JNIEnv* env,jobject,jint component,jint action){
+    const auto c=component>=0&&component<int(postlain::product::Component::Count)?postlain::product::Component(component):postlain::product::Component::Bootstrap;
+    return env->NewStringUTF(postlain::product::RecoveryManager::user_message(c,postlain::product::RecoveryAction(action)));
+}
+extern "C" JNIEXPORT jstring JNICALL Java_com_postlain_launcher_PostlainActivity_nativeDiagnostics(JNIEnv* env,jobject){
+    const std::string d=g_recovery.diagnostics();
+    return env->NewStringUTF(d.c_str());
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_com_postlain_launcher_PostlainActivity_nativeLibraryRejected(JNIEnv*,jobject,jlong h){
+    auto* r=reinterpret_cast<R*>(h);return r&&r->lib_rejected?JNI_TRUE:JNI_FALSE;
 }
