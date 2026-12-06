@@ -174,6 +174,7 @@ public final class PostlainActivity extends Activity
         if(tipStatus!=0)Log.w(TAG,"stored discovery state ignored: "+tipStatus);
         nativeOverlayCapability(handle,canGamingOverlay());
         nativeNotificationCapability(handle,Build.VERSION.SDK_INT<33||canNotify());
+        for(InstalledAppStore.Entry e:InstalledAppStore.load(this))nativeInstalledAdd(handle,e.pkg,e.label);
         applyOrientation();
         if(first)playChime();
         if(nativeLibraryRejected(handle)){
@@ -208,7 +209,6 @@ public final class PostlainActivity extends Activity
     private void restartForDimensions(int w,int h){
         stopFrames();
         if(handle!=0){
-            for(InstalledAppStore.Entry e:InstalledAppStore.load(this))nativeInstalledAdd(handle,e.pkg,e.label);
             int st=nativeSurfaceLost(handle);
             if(st!=0){fail("surface detach for resize",st);return;}
             attached=false;
