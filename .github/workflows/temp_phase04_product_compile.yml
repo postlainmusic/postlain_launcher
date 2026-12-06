@@ -1,0 +1,32 @@
+name: POSTLAIN Phase 04 Product Compile Temporary
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'product/android/**'
+      - 'framework/ecosystem/android/**'
+      - '.github/workflows/temp_phase04_product_compile.yml'
+jobs:
+  product-compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-read-only: false
+      - name: Install Android native toolchain
+        shell: bash
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'ndk;27.2.12479018' 'cmake;3.22.1'
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq glslang-tools spirv-tools
+      - name: Compile Product without APK release claim
+        run: gradle -p product/android compileDebugJavaWithJavac --build-cache --no-daemon
