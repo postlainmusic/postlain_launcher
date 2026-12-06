@@ -51,6 +51,7 @@ export function nativeEnv(env) {
   typeof env.POSTLAIN_NATIVE_GOOGLE_CLIENT_ID==="string"&&
   env.POSTLAIN_NATIVE_GOOGLE_CLIENT_ID.endsWith(".apps.googleusercontent.com"));
 }
+export const nativeGoogleClientId=env=>env.POSTLAIN_NATIVE_GOOGLE_CLIENT_ID;
 export function ensureHost(request) {
  const url=new URL(request.url);
  return url.protocol==="https:"&&url.host==="postlain.com";
