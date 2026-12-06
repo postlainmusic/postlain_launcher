@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.Manifest;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.os.Build;
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -394,6 +395,20 @@ public final class PostlainActivity extends Activity
         chime=null;
     }
 
+    private void discoverLaunchableApps(){
+        Intent launcher=new Intent(Intent.ACTION_MAIN);launcher.addCategory(Intent.CATEGORY_LAUNCHER);
+        java.util.List<ResolveInfo> apps=getPackageManager().queryIntentActivities(launcher,0);
+        if(apps==null||apps.isEmpty()){Toast.makeText(this,"No launchable apps are visible",Toast.LENGTH_SHORT).show();return;}
+        java.util.ArrayList<ResolveInfo> safe=new java.util.ArrayList<>();
+        java.util.ArrayList<String> labels=new java.util.ArrayList<>();
+        for(ResolveInfo ri:apps){if(ri.activityInfo==null||ri.activityInfo.packageName.equals(getPackageName()))continue;safe.add(ri);CharSequence l=ri.loadLabel(getPackageManager());labels.add(l==null?ri.activityInfo.packageName:l.toString());}
+        new AlertDialog.Builder(this).setTitle("Add installed app").setItems(labels.toArray(new String[0]),(d,which)->{
+            ResolveInfo ri=safe.get(which);String pkg=ri.activityInfo.packageName;
+            Toast.makeText(this,"Selected "+labels.get(which)+" ("+pkg+")",Toast.LENGTH_SHORT).show();
+            // Selection is intentionally not persisted as a content:// entry: installed apps use a package target,
+            // and require the native installed-app Library contract before admission.
+        }).setNegativeButton("Cancel",null).show();
+    }
     private String displayName(Uri uri){
         try(Cursor c=getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){
             if(c!=null&&c.moveToFirst()){
