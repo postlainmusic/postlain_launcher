@@ -83,6 +83,27 @@ export async function getNativeProfile({request,env}) {
      device_platform:user.platform,server_time:now()});
  }catch(_){return unavailable();}
 }
+export async function enrollNativeUsername({request,env}) {
+ if(!ready(request,env))return unavailable();
+ try{
+  const user=await session(request,env);
+  if(!user)return fail("not_authenticated",401);
+  const b=await body(request,512);
+  const username=typeof b.username==="string"?b.username.trim():"";
+  if(!/^[A-Za-z0-9_]{3,24}$/.test(username))return fail("invalid_username");
+  const db=env.POSTLAIN_ID_DB,ts=now();
+  const changed=await db.prepare("UPDATE users SET username=?,updated_at=? "+
+    "WHERE id=? AND username IS NULL AND NOT EXISTS ("+
+    "SELECT 1 FROM users WHERE lower(username)=lower(?) AND id<>?)")
+    .bind(username,ts,user.user_id,username,user.user_id).run();
+  if(changed.meta?.changes===1)return json({username,immutable:true});
+  const current=await db.prepare("SELECT username FROM users WHERE id=?")
+    .bind(user.user_id).first();
+  if(current?.username)return fail("username_already_set",409);
+  return fail("username_unavailable",409);
+ }catch(_){return unavailable();}
+}
+
 export async function nativeLogout({request,env}) {
  if(!ready(request,env))return unavailable();
  try{
