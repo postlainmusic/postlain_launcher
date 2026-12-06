@@ -61,7 +61,7 @@ import com.google.zxing.qrcode.QRCodeWriter;
  * one native session per Activity lifetime, Surface attach/detach is independent
  * from session ownership, and the render loop performs no synchronous disk I/O.
  */
-public final class PostlainActivity extends Activity
+public final class PostlainActivity extends androidx.activity.ComponentActivity
         implements SurfaceHolder.Callback, Choreographer.FrameCallback {
     private static final String TAG="POSTLAIN-Product";
     private static final int NOTIFICATION_PERMISSION_REQUEST=42;
