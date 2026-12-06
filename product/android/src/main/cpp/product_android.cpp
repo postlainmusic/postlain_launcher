@@ -59,7 +59,7 @@ pfu_element el_s(uint64_t k,uint64_t p,uint32_t kind,uint32_t flags,float x,floa
 }
 // Labels are copied by reconcile, but the views must stay valid until then: callers reserve capacity first.
 const std::string& keep(std::vector<std::string>& t,std::string s){t.push_back(std::move(s));return t.back();}
-constexpr uint64_t kKeyOverlay=36,kKeyNotifications=35,kKeyGameHub=31,kKeyMedia=33,kKeyWorkspace=34,kKeySpaceBase=5000,kKeyQuickPlay=32,kKeyGameBase=4000,kKeyUndo=89,kKeySearchResultBase=3000,kKeySettingsList=53,kKeySettings=73,kKeySettingBase=80,kKeyMode=70,kKeyContinue=30,kKeyAdd=63,kKeyMore=64,kKeyOpen=1000,kKeyRemove=2000;
+constexpr uint64_t kKeyHubBase=6000,kKeyOverlay=36,kKeyNotifications=35,kKeyGameHub=31,kKeyMedia=33,kKeyWorkspace=34,kKeySpaceBase=5000,kKeyQuickPlay=32,kKeyGameBase=4000,kKeyUndo=89,kKeySearchResultBase=3000,kKeySettingsList=53,kKeySettings=73,kKeySettingBase=80,kKeyMode=70,kKeyContinue=30,kKeyAdd=63,kKeyMore=64,kKeyOpen=1000,kKeyRemove=2000;
 constexpr uint32_t kFocusable=PXC_VISIBLE|PXC_FOCUSABLE|PXC_ACCESSIBLE;
 postlain::product::Layout current_layout(const R& r){return postlain::product::compute_layout(r.mode==postlain::product::ModePreference::Console?postlain::product::Mode::Console:postlain::product::Mode::Personal,r.w,r.h,r.a11y.ui_scale);}
 void library_elements(R& r,std::vector<pfu_element>& e,std::vector<std::string>& text){
@@ -154,7 +154,7 @@ void settings_elements(R& r,std::vector<pfu_element>& e,std::vector<std::string>
     SettingsState state{r.mode,r.a11y};
     state.prefs.high_contrast=r.high_contrast;
     SettingsEntry entries[4]{};
-    if(settings_entries(Mode::Personal,entries)!=4u)return;
+    if(settings_entries(console?Mode::Console:Mode::Personal,entries)!=4u)return;
     e.push_back(el(90,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,l.margin,.05f*H,usable,40,"Settings"));
     for(uint32_t i=0;i<4;++i){
         const char* names[]={"Mode","UI scale","High contrast","Reduced motion"};
@@ -175,7 +175,7 @@ void settings_elements(R& r,std::vector<pfu_element>& e,std::vector<std::string>
 plf_status apply_settings_item(R& r,size_t index){
     using namespace postlain::product;
     SettingsEntry entries[4]{};
-    if(settings_entries(Mode::Personal,entries)!=4u)return PLF_INTERNAL_ERROR;
+    if(settings_entries(r.mode==ModePreference::Console?Mode::Console:Mode::Personal,entries)!=4u)return PLF_INTERNAL_ERROR;
     if(index>=4)return PLF_NOT_FOUND;
     SettingsState state{r.mode,r.a11y};
     state.prefs.high_contrast=r.high_contrast;
