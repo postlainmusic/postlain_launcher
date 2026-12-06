@@ -1,4 +1,5 @@
 #include "product/application/module_runtime.hpp"
+#include "product/application/distribution_runtime.hpp"
 namespace postlain::product {
 static plf_string_view sv(const std::string&s){return{s.data(),s.size()};}
 ModuleRuntime::~ModuleRuntime()noexcept{(void)shutdown();}
@@ -7,12 +8,14 @@ plf_status ModuleRuntime::register_downloaded(const ArtifactSpec&s)noexcept{
  if(!api_||!registry_||!manager_||s.kind!=ArtifactKind::Executable||s.id.empty()||!s.version)return PLF_INVALID_ARGUMENT;
  pfm_manifest manifest{};manifest.struct_size=sizeof(manifest);manifest.kind=PFM_EXTENSION;
  manifest.descriptor.struct_size=sizeof(manifest.descriptor);manifest.descriptor.module_id=sv(s.id);
- manifest.descriptor.module_version={static_cast<uint32_t>(s.version>>32),static_cast<uint32_t>(s.version&0xffffffffu),0};
+ manifest.descriptor.module_version.major=static_cast<uint32_t>(s.version>>32);
+ manifest.descriptor.module_version.minor=static_cast<uint32_t>(s.version&0xffffffffu);
  manifest.descriptor.contract_major=PLM_CONTRACT_MAJOR;manifest.descriptor.contract_minor=PLM_CONTRACT_MINOR;manifest.descriptor.required_capabilities=0;
  auto st=api_->register_module(registry_,&manifest);if(st!=PLF_OK)return st;
  if(!manager_->upsert({s.id,s.version,ModuleState::Installed,false})){(void)api_->unregister_module(registry_,sv(s.id));return PLF_QUEUE_FULL;}
  return PLF_OK;
 }
+plf_status ModuleRuntime::unregister_downloaded(const std::string&id)noexcept{if(!api_||!registry_||!manager_||id.empty())return PLF_INVALID_ARGUMENT;auto st=api_->unregister_module(registry_,sv(id));if(st!=PLF_OK)return st;return manager_->erase(id)?PLF_OK:PLF_INVALID_STATE;}
 plf_status ModuleRuntime::activate(const std::string&id)noexcept{if(!api_||!registry_||!manager_)return PLF_INVALID_STATE;auto s=api_->activate(registry_,sv(id));const auto state=s==PLF_OK?ModuleState::Active:ModuleState::Failed;if(!manager_->transition(id,state)){if(s==PLF_OK)return PLF_INVALID_STATE;return s;}return s;}
 plf_status ModuleRuntime::suspend(const std::string&id)noexcept{if(!api_||!registry_||!manager_)return PLF_INVALID_STATE;auto s=api_->suspend(registry_,sv(id));if(s==PLF_OK&&!manager_->transition(id,ModuleState::Suspended))return PLF_INVALID_STATE;return s;}
 plf_status ModuleRuntime::resume(const std::string&id)noexcept{if(!api_||!registry_||!manager_)return PLF_INVALID_STATE;auto s=api_->resume(registry_,sv(id));if(s==PLF_OK&&!manager_->transition(id,ModuleState::Active))return PLF_INVALID_STATE;return s;}
