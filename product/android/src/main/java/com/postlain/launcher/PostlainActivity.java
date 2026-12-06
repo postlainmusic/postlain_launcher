@@ -120,6 +120,8 @@ public final class PostlainActivity extends Activity
         root.addView(diagnostic,new FrameLayout.LayoutParams(-1,-2));
         setContentView(root);
 
+        if(!hasAllFilesAccess())diagnostic.postDelayed(this::ensureLauncherdataAccess,350);
+        else if(!LauncherdataStore.ensureLayout())Log.w(TAG,"launcherdata layout unavailable");
         surface.setOnTouchListener((v,e)->{
             if(!resumed||faulted||!attached||handle==0)return false;
             stopChime();
@@ -492,6 +494,7 @@ public final class PostlainActivity extends Activity
     }
     @Override protected void onResume(){
         super.onResume(); resumed=true;
+        if(hasAllFilesAccess()&&!LauncherdataStore.ensureLayout())Log.w(TAG,"launcherdata layout unavailable");
         if(attached&&handle!=0&&!faulted){
             int st=nativeForeground(handle);
             if(st!=0){fail("resume foreground",st);return;}
