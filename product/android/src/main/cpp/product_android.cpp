@@ -115,15 +115,20 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
                      buffer.width>=static_cast<int32_t>(f.width) &&
                      buffer.height>=static_cast<int32_t>(f.height) &&
                      buffer.stride>=static_cast<int32_t>(f.width);
-    if(valid){
-        auto* dst=static_cast<uint8_t*>(buffer.bits);
-        const size_t pitch=size_t(buffer.stride)*4u;
-        for(uint32_t y=0;y<f.height;++y)
-            std::memcpy(dst+size_t(y)*pitch,
-                        f.rgba8+size_t(y)*f.stride_bytes,size_t(f.width)*4u);
+    if(!valid){
+        __android_log_print(ANDROID_LOG_ERROR,"POSTLAIN-BOOT",
+                            "surface buffer mismatch: format=%d size=%dx%d stride=%d expected=%ux%u",
+                            buffer.format,buffer.width,buffer.height,buffer.stride,f.width,f.height);
+        (void)ANativeWindow_unlockAndPost(r->window);
+        return PLF_INVALID_STATE;
     }
+    auto* dst=static_cast<uint8_t*>(buffer.bits);
+    const size_t pitch=size_t(buffer.stride)*4u;
+    for(uint32_t y=0;y<f.height;++y)
+        std::memcpy(dst+size_t(y)*pitch,
+                    f.rgba8+size_t(y)*f.stride_bytes,size_t(f.width)*4u);
     const int posted=ANativeWindow_unlockAndPost(r->window);
-    return valid&&posted==0?static_cast<jint>(PLF_OK):static_cast<jint>(PLF_INVALID_STATE);
+    return posted==0?static_cast<jint>(PLF_OK):static_cast<jint>(PLF_INVALID_STATE);
 }
 namespace {
 plf_status drain_activation(R* r){
