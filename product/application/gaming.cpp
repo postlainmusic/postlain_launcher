@@ -16,6 +16,8 @@ const LibraryEntry* GameHub::quick_play(const ContentLibrary& lib) const noexcep
     for(auto it=lib.entries().rbegin();it!=lib.entries().rend();++it)if(it->kind==ContentKind::Game)return &*it;
     return nullptr;
 }
+size_t GameHub::total(const ContentLibrary&lib,const InstalledLibrary&installed)const noexcept{return games(lib).size()+installed.entries().size();}
+QuickGame GameHub::quick_play(const ContentLibrary&lib,const InstalledLibrary&installed)const noexcept{const auto*c=quick_play(lib);const auto*i=installed.continue_game();if(i&&(!c||i->opened_seq>=c->opened_seq))return{GameSource::InstalledPackage,nullptr,i};return c?QuickGame{GameSource::GrantedContent,c,nullptr}:QuickGame{};}
 const LibraryEntry* GameHub::at(const ContentLibrary& lib,size_t ordinal) const noexcept {
     const auto ids=games(lib);return ordinal<ids.size()?&lib.entries()[ids[ordinal]]:nullptr;
 }
