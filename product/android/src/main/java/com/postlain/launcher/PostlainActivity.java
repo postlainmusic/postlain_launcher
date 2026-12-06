@@ -137,7 +137,7 @@ public final class PostlainActivity extends Activity
         renderW=Math.max(1,Math.round(w*scale));
         renderH=Math.max(1,Math.round(h*scale));
         hasPresentedFrame=false;
-        diagnostic.setText("POSTLAIN Developer Preview\\nPreparing "+renderW+"x"+renderH);
+        diagnostic.setText("POSTLAIN Developer Preview\nPreparing "+renderW+"x"+renderH);
         diagnostic.setVisibility(View.VISIBLE);
         startForSurfaceIfReady();
     }
