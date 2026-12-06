@@ -60,7 +60,7 @@ pfu_element el_s(uint64_t k,uint64_t p,uint32_t kind,uint32_t flags,float x,floa
 }
 // Labels are copied by reconcile, but the views must stay valid until then: callers reserve capacity first.
 const std::string& keep(std::vector<std::string>& t,std::string s){t.push_back(std::move(s));return t.back();}
-constexpr uint64_t kKeyNoticeBase=7000,kKeyHubBase=6000,kKeyOverlay=36,kKeyNotifications=35,kKeyGameHub=31,kKeyMedia=33,kKeyWorkspace=34,kKeySpaceBase=5000,kKeyQuickPlay=32,kKeyGameBase=4000,kKeyUndo=89,kKeySearchResultBase=3000,kKeySettingsList=53,kKeySettings=73,kKeySettingBase=80,kKeyMode=70,kKeyContinue=30,kKeyAdd=63,kKeyMore=64,kKeyOpen=1000,kKeyRemove=2000;
+constexpr uint64_t kKeyNoticeBase=7000,kKeyHubBase=6000,kKeyOverlay=36,kKeyNotifications=35,kKeyGameHub=31,kKeyMedia=33,kKeyWorkspace=34,kKeySpaceBase=5000,kKeyQuickPlay=32,kKeyGameBase=4000,kKeyUndo=89,kKeyIdentityRefresh=94,kKeyIdentityTransfer=95,kKeyIdentityReceive=96,kKeyIdentitySignOut=97,kKeySearchResultBase=3000,kKeySettingsList=53,kKeySettings=73,kKeySettingBase=80,kKeyMode=70,kKeyContinue=30,kKeyAdd=63,kKeyMore=64,kKeyOpen=1000,kKeyRemove=2000;
 constexpr uint32_t kFocusable=PXC_VISIBLE|PXC_FOCUSABLE|PXC_ACCESSIBLE;
 postlain::product::Layout current_layout(const R& r){return postlain::product::compute_layout(r.mode==postlain::product::ModePreference::Console?postlain::product::Mode::Console:postlain::product::Mode::Personal,r.w,r.h,r.a11y.ui_scale);}
 void library_elements(R& r,std::vector<pfu_element>& e,std::vector<std::string>& text){
@@ -194,8 +194,13 @@ void settings_elements(R& r,std::vector<pfu_element>& e,std::vector<std::string>
             e.push_back(el_s(kKeySettingBase+i,1,PXC_COMPONENT_BUTTON,kFocusable,.08f*W,y,.84f*W,.09f*H,keep(text,std::string(names[i])+": "+setting_value_text(entries[i].id,state))));
         }
     }
-    if(r.settings_undo.valid)e.push_back(el(kKeyUndo,1,PXC_COMPONENT_BUTTON,kFocusable,.08f*W,.76f*H,.40f*W,.09f*H,"Undo last change"));
-    e.push_back(el(62,1,PXC_COMPONENT_BUTTON,kFocusable,r.settings_undo.valid?.52f*W:.08f*W,.80f*H,r.settings_undo.valid?.40f*W:.84f*W,.09f*H,"Back to Home"));
+    if(r.settings_undo.valid)e.push_back(el(kKeyUndo,1,PXC_COMPONENT_BUTTON,kFocusable,.08f*W,.74f*H,.40f*W,.07f*H,"Undo last change"));
+    const float iy=r.settings_undo.valid?.82f*H:.74f*H;
+    e.push_back(el(kKeyIdentityRefresh,1,PXC_COMPONENT_BUTTON,kFocusable,.08f*W,iy,.20f*W,.07f*H,"Refresh ID"));
+    e.push_back(el(kKeyIdentityTransfer,1,PXC_COMPONENT_BUTTON,kFocusable,.30f*W,iy,.20f*W,.07f*H,"Move device"));
+    e.push_back(el(kKeyIdentityReceive,1,PXC_COMPONENT_BUTTON,kFocusable,.52f*W,iy,.20f*W,.07f*H,"Receive ID"));
+    e.push_back(el(kKeyIdentitySignOut,1,PXC_COMPONENT_BUTTON,kFocusable,.74f*W,iy,.18f*W,.07f*H,"Sign out"));
+    e.push_back(el(62,1,PXC_COMPONENT_BUTTON,kFocusable,.08f*W,.91f*H,.84f*W,.06f*H,"Back to Home"));
 }
 
 // Applies one Settings item to the native state. Mode persists via the Java orientation path;
@@ -555,6 +560,14 @@ plf_status drain_activation(R* r){
                 if(r->search_query.empty()){r->command=4;return PLF_OK;}
                 r->search_query.clear();r->page=0;return scene(*r);
             }
+            pfn_snapshot identity_route{};identity_route.struct_size=sizeof(identity_route);
+            if(r->napi->snapshot(r->nav,&identity_route)==PLF_OK&&identity_route.current_route==5){
+                uint64_t n=0;
+                if(r->uapi->node_for_key(r->ui,kKeyIdentityRefresh,&n)==PLF_OK&&n==event.node){r->command=9;return PLF_OK;}
+                if(r->uapi->node_for_key(r->ui,kKeyIdentityTransfer,&n)==PLF_OK&&n==event.node){r->command=10;return PLF_OK;}
+                if(r->uapi->node_for_key(r->ui,kKeyIdentityReceive,&n)==PLF_OK&&n==event.node){r->command=11;return PLF_OK;}
+                if(r->uapi->node_for_key(r->ui,kKeyIdentitySignOut,&n)==PLF_OK&&n==event.node){r->command=12;return PLF_OK;}
+            }
             const auto search_status=activate_search_result(*r,event.node);
             if(search_status!=PLF_NOT_FOUND)return search_status;
             const auto lib_status=handle_library_action(*r,event.node);
@@ -631,6 +644,14 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
 extern "C" JNIEXPORT jboolean JNICALL Java_com_postlain_launcher_PostlainActivity_nativeNeedsOnboarding(JNIEnv*,jobject,jlong h){
     auto* r=reinterpret_cast<R*>(h);
     return r&&r->first?JNI_TRUE:JNI_FALSE;
+}
+extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeIdentityLocked(JNIEnv*,jobject,jlong h){
+    auto* r=reinterpret_cast<R*>(h);
+    if(!r||!r->comp)return PLF_INVALID_ARGUMENT;
+    r->first=true;
+    r->identity_attempted=false;
+    r->command=0;
+    return scene(*r);
 }
 extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeIdentityVerified(JNIEnv*,jobject,jlong h){
     auto* r=reinterpret_cast<R*>(h);
