@@ -38,7 +38,7 @@ add_library(postlain_product_application STATIC
 add_library(postlain::product_application ALIAS postlain_product_application)
 target_compile_features(postlain_product_application PUBLIC cxx_std_20)
 target_include_directories(postlain_product_application PUBLIC "${PROJECT_SOURCE_DIR}")
-target_link_libraries(postlain_product_application PUBLIC postlain::application postlain::module postlain::activity)
+target_link_libraries(postlain_product_application PUBLIC postlain::application postlain::module postlain::activity postlain::ecosystem_trust postlain::ecosystem_distribution)
 if(MSVC)
   target_compile_options(postlain_product_application PRIVATE /W4 /permissive-)
 else()
