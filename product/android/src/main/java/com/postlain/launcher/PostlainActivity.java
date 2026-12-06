@@ -1,6 +1,7 @@
 package com.postlain.launcher;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
@@ -32,6 +33,7 @@ import android.view.SurfaceView;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.TextView;
+import android.widget.EditText;
 
 /**
  * POSTLAIN Android product host.
@@ -56,6 +58,7 @@ public final class PostlainActivity extends Activity
     private native String nativeTakeLibrary(long h);
     private native String nativeTakeOpenUri(long h);
     private native int nativeTakeCommand(long h);
+    private native int nativeSearch(long h,String query);
     private native boolean nativeHighContrast(long h);
     private native int nativeFont(long h,byte[] atlas);
     private native int nativeUnicodeFont(long h,int[] codepoints,byte[] atlas,int glyphWidth,int glyphHeight,int columns);
@@ -265,6 +268,17 @@ public final class PostlainActivity extends Activity
             if(command==3){
                 String target=nativeTakeOpenUri(handle);
                 if(target!=null)openContent(Uri.parse(target));
+                return;
+            }
+            if(command==4){
+                EditText input=new EditText(this);
+                input.setSingleLine(true);input.setHint("Search Library, settings and actions");
+                new AlertDialog.Builder(this).setTitle("Search POSTLAIN").setView(input)
+                    .setPositiveButton("Search",(d,w)->{
+                        if(handle==0)return;
+                        int st=nativeSearch(handle,input.getText().toString());
+                        if(st!=0)fail("search",st);else handleProductAction();
+                    }).setNegativeButton("Cancel",null).show();
                 return;
             }
             if(command==1){
