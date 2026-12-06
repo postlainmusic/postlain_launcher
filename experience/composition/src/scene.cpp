@@ -168,6 +168,30 @@ bool valid_utf8_text(const char* text,size_t length){
   }return true;
 }
 }
+plf_status glyph_atlas_set(Runtime& r,const pxc_glyph_atlas* atlas){
+  if(!atlas||atlas->struct_size!=sizeof(*atlas)||atlas->reserved[0]||atlas->reserved[1]||
+     !atlas->alpha8||!atlas->codepoints||!atlas->glyph_width||!atlas->glyph_height||
+     !atlas->columns||!atlas->glyph_count||atlas->glyph_count>256||atlas->columns>256||
+     atlas->glyph_width>128||atlas->glyph_height>128||
+     static_cast<uint64_t>(atlas->columns)*atlas->glyph_width>atlas->stride_bytes)return PLF_INVALID_ARGUMENT;
+  for(uint32_t i=0;i<atlas->glyph_count;++i){const uint32_t cp=atlas->codepoints[i];
+    if(cp>0x10ffffu||(cp>=0xd800u&&cp<=0xdfffu))return PLF_INVALID_ARGUMENT;
+    for(uint32_t j=0;j<i;++j)if(atlas->codepoints[j]==cp)return PLF_INVALID_ARGUMENT;
+  }
+  const uint64_t rows=(atlas->glyph_count+atlas->columns-1u)/atlas->columns;
+  const uint64_t row_bytes=static_cast<uint64_t>(atlas->columns)*atlas->glyph_width;
+  const uint64_t bytes=row_bytes*rows*atlas->glyph_height;
+  const uint64_t base=r.owned-r.fallback_font_bytes;
+  if(bytes>4ull*1024*1024||base>r.limit||bytes>r.limit-base)return PLF_OUT_OF_MEMORY;
+  auto pixels=std::unique_ptr<uint8_t[]>(new(std::nothrow) uint8_t[static_cast<size_t>(bytes)]);
+  auto cps=std::unique_ptr<uint32_t[]>(new(std::nothrow) uint32_t[atlas->glyph_count]);
+  if(!pixels||!cps)return PLF_OUT_OF_MEMORY;
+  for(uint64_t y=0;y<rows*atlas->glyph_height;++y)std::memcpy(pixels.get()+y*row_bytes,atlas->alpha8+y*atlas->stride_bytes,static_cast<size_t>(row_bytes));
+  std::memcpy(cps.get(),atlas->codepoints,atlas->glyph_count*sizeof(uint32_t));
+  r.fallback_font=std::move(pixels);r.fallback_codepoints=std::move(cps);r.fallback_font_bytes=bytes;
+  r.fallback_info=*atlas;r.fallback_info.alpha8=nullptr;r.fallback_info.codepoints=nullptr;r.fallback_info.stride_bytes=static_cast<uint32_t>(row_bytes);
+  r.owned=base+bytes;++r.scene_revision;r.frame.composed=false;return PLF_OK;
+}
 plf_status text_set(Runtime& r,uint64_t id,const char* text,size_t length){
   if(!text || length>127 || !valid_utf8_text(text,length))return PLF_INVALID_ARGUMENT;
   auto* node=lookup(r,id);
