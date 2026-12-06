@@ -129,7 +129,8 @@ public final class PostlainActivity extends Activity
             attached=false;
         }
         if(handle!=0){
-            nativeDestroy(handle);
+            int st=nativeDestroy(handle);
+            if(st!=0){fail("destroy for resize",st);return;}
             handle=0;
         }
         // Clamp the longer dimension to 640 pixels and preserve device aspect.
@@ -182,7 +183,7 @@ public final class PostlainActivity extends Activity
         stopFrames();
         if(attached&&handle!=0){
             int st=nativeSurfaceLost(handle);
-            if(st!=0)Log.w(TAG,"surface detach "+st);
+            if(st!=0){fail("surface detach",st);return;}
         }
         attached=false;
         surfaceReady=false;
