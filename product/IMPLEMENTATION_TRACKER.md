@@ -52,7 +52,7 @@ Xem mục cuối file.
 | PT-03 | Continue Session / resume (MB 25.5, 28.12) | IMPLEMENTED | PT-01 | content_library.cpp | Host test; chưa lưu vị trí phát |
 | PT-04 | Gaming Experience / Game Hub (MB 28.7) | IMPLEMENTED | PT-01 | gaming.cpp, product_android.cpp | Authorized Library games only; host qualification pending |
 | PT-05 | Intelligent Game Launch / Quick Play (MB 26.6) | IMPLEMENTED | PT-04 | gaming.cpp, product_android.cpp | Recent-game Quick Play + Android authorized URI launch; qualification pending |
-| PT-06 | Adaptive Gaming Overlay (MB 26.7) | PENDING | PT-04 | gaming.hpp | Capability/protected-content policy implemented; actual overlay remains OS/anti-cheat gated |
+| PT-06 | Adaptive Gaming Overlay (MB 26.7) | IMPLEMENTED | PT-04 | gaming.hpp, product_android.cpp, PostlainActivity.java | Explicit user-controlled Android overlay permission + Product capability/protected-content gate; unsupported contexts fail closed; device validation pending |
 | PT-07 | POSTLAIN MEDIA (Cinema + Music) (MB 26.8) | IMPLEMENTED | PT-01 | spaces.cpp, product_android.cpp | Authorized video/audio catalog + Android handler activation; internal Media3 player not claimed; qualification pending |
 | PT-08 | Productivity Workspace (MB 26.12) | IMPLEMENTED | PT-01 | spaces.cpp, product_android.cpp | Authorized document workspace + recent model + Android activation; qualification pending |
 | PT-09 | Technology Center (MB 25.3) | IMPLEMENTED | PF-04 | product_android.cpp (high contrast) | Còn rất ít điều khiển |
