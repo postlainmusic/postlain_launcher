@@ -148,7 +148,7 @@ void space_elements(R& r,std::vector<pfu_element>& e,std::vector<std::string>& t
     e.push_back(el(62,1,PXC_COMPONENT_BUTTON,kFocusable,.06f*W,.86f*H,.88f*W,.08f*H,"Back to Home"));
 }
 void technology_elements(R&r,std::vector<pfu_element>&e,std::vector<std::string>&text){
- const float W=float(r.w),H=float(r.h);plp_device_info d{};d.struct_size=sizeof(d);TechnologySnapshot snap{};
+ const float W=float(r.w),H=float(r.h);plp_device_info d{};d.struct_size=sizeof(d);postlain::product::TechnologySnapshot snap{};
  if(r.host.context().device_info(d)==PLF_OK)snap=postlain::product::technology_from(d,nullptr,false);
  e.push_back(el(200,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.06f*W,.06f*H,.88f*W,52,"Technology Center"));
  const auto avail=[](postlain::product::MetricAvailability a){return a==postlain::product::MetricAvailability::Available?"Available":"Unknown";};
