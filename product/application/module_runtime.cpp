@@ -8,7 +8,7 @@ plf_status ModuleRuntime::register_downloaded(const ArtifactSpec&s)noexcept{
  pfm_manifest manifest{};manifest.struct_size=sizeof(manifest);manifest.kind=PFM_EXTENSION;
  manifest.descriptor.struct_size=sizeof(manifest.descriptor);manifest.descriptor.module_id=sv(s.id);
  manifest.descriptor.module_version={static_cast<uint32_t>(s.version>>32),static_cast<uint32_t>(s.version&0xffffffffu),0};
- manifest.descriptor.contract_major=PLM_CONTRACT_MAJOR;manifest.descriptor.contract_minor=PLM_CONTRACT_MINOR;
+ manifest.descriptor.contract_major=PLM_CONTRACT_MAJOR;manifest.descriptor.contract_minor=PLM_CONTRACT_MINOR;manifest.descriptor.required_capabilities=0;
  auto st=api_->register_module(registry_,&manifest);if(st!=PLF_OK)return st;
  if(!manager_->upsert({s.id,s.version,ModuleState::Installed,false})){(void)api_->unregister_module(registry_,sv(s.id));return PLF_QUEUE_FULL;}
  return PLF_OK;
