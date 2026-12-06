@@ -583,7 +583,10 @@ plf_status drain_activation(R* r){
                 if(!r->boot.accepts_enter())return PLF_OK;
                 r->haptic_pending=true;
                 r->identity_attempted=true;
-                if(r->identity.authenticate()==PLF_OK)r->first=false;
+                // Android owns the asynchronous Credential Manager/backend flow.
+                // Native access remains locked until Java returns a locally verified
+                // signed entitlement lease through nativeIdentityVerified().
+                r->command=8;
                 return scene(*r);
             }
         }
@@ -628,6 +631,15 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
 extern "C" JNIEXPORT jboolean JNICALL Java_com_postlain_launcher_PostlainActivity_nativeNeedsOnboarding(JNIEnv*,jobject,jlong h){
     auto* r=reinterpret_cast<R*>(h);
     return r&&r->first?JNI_TRUE:JNI_FALSE;
+}
+extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeIdentityVerified(JNIEnv*,jobject,jlong h){
+    auto* r=reinterpret_cast<R*>(h);
+    if(!r||!r->comp)return PLF_INVALID_ARGUMENT;
+    // This JNI boundary is called only after PostlainSignedLease verifies the
+    // server signature, subject, device, platform and expiry on Android.
+    r->first=false;
+    r->identity_attempted=true;
+    return scene(*r);
 }
 extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeFont(JNIEnv* env,jobject,jlong h,jbyteArray glyphs){
     auto* r=reinterpret_cast<R*>(h);
