@@ -29,7 +29,7 @@
 #include "framework/navigation/abi/postlain_navigation.h"
 #include "framework/settings/abi/postlain_settings.h"
 namespace {
-struct R{plp_android_state as{};plp_adapter_v1 adapter{};postlain::product::NativeApplicationHost host{};pxc_runtime* comp=nullptr;pfu_session* ui=nullptr;const pfu_api_v1* uapi=nullptr;uint32_t w=0,h=0;bool first=false,scene=false;ANativeWindow* window=nullptr;pfn_navigation* nav=nullptr;const pfn_api_v1* napi=nullptr;pfs_settings* settings=nullptr;const pfs_api_v1* sapi=nullptr;int command=0;bool high_contrast=false;postlain::product::ContentLibrary lib{};size_t page=0;std::string open_uri{};bool lib_dirty=false;bool lib_rejected=false;postlain::product::ReadinessGate gate{};postlain::product::ModePreference mode=postlain::product::ModePreference::Personal;postlain::product::ControllerFamily family=postlain::product::ControllerFamily::Generic;postlain::product::InputModeTracker input{};postlain::product::UnconfiguredIdentityProvider identity_provider{};postlain::product::IdentityGate identity{identity_provider};bool identity_attempted=false;bool haptic_pending=false;postlain::product::AccessibilityPrefs a11y{};postlain::product::BootPresentation boot{};bool boot_started=false;uint32_t tip_seen=0;postlain::product::Tip shown_tip=postlain::product::Tip::None;std::string search_query{};postlain::product::UniversalSearch search{};};
+struct R{plp_android_state as{};plp_adapter_v1 adapter{};postlain::product::NativeApplicationHost host{};pxc_runtime* comp=nullptr;pfu_session* ui=nullptr;const pfu_api_v1* uapi=nullptr;uint32_t w=0,h=0;bool first=false,scene=false;ANativeWindow* window=nullptr;pfn_navigation* nav=nullptr;const pfn_api_v1* napi=nullptr;pfs_settings* settings=nullptr;const pfs_api_v1* sapi=nullptr;int command=0;bool high_contrast=false;postlain::product::ContentLibrary lib{};size_t page=0;std::string open_uri{};bool lib_dirty=false;bool lib_rejected=false;postlain::product::ReadinessGate gate{};postlain::product::ModePreference mode=postlain::product::ModePreference::Personal;postlain::product::ControllerFamily family=postlain::product::ControllerFamily::Generic;postlain::product::InputModeTracker input{};postlain::product::UnconfiguredIdentityProvider identity_provider{};postlain::product::IdentityGate identity{identity_provider};bool identity_attempted=false;bool haptic_pending=false;postlain::product::AccessibilityPrefs a11y{};postlain::product::BootPresentation boot{};bool boot_started=false;uint32_t tip_seen=0;postlain::product::Tip shown_tip=postlain::product::Tip::None;std::string search_query{};postlain::product::UniversalSearch search{};postlain::product::SettingsUndo settings_undo{};};
 // Owner-thread only (Activity main thread); survives session recreation so retry streaks are bounded.
 postlain::product::RecoveryManager g_recovery;
 plf_string_view sv(const char*s){return{s,std::strlen(s)};}
@@ -52,7 +52,7 @@ pfu_element el_s(uint64_t k,uint64_t p,uint32_t kind,uint32_t flags,float x,floa
 }
 // Labels are copied by reconcile, but the views must stay valid until then: callers reserve capacity first.
 const std::string& keep(std::vector<std::string>& t,std::string s){t.push_back(std::move(s));return t.back();}
-constexpr uint64_t kKeySearch=54,kKeySearchResultBase=3000,kKeySettingsList=53,kKeySettings=73,kKeySettingBase=80,kKeyMode=70,kKeyContinue=30,kKeyAdd=63,kKeyMore=64,kKeyOpen=1000,kKeyRemove=2000;
+constexpr uint64_t kKeyUndo=89,kKeySearch=54,kKeySearchResultBase=3000,kKeySettingsList=53,kKeySettings=73,kKeySettingBase=80,kKeyMode=70,kKeyContinue=30,kKeyAdd=63,kKeyMore=64,kKeyOpen=1000,kKeyRemove=2000;
 constexpr uint32_t kFocusable=PXC_VISIBLE|PXC_FOCUSABLE|PXC_ACCESSIBLE;
 postlain::product::Layout current_layout(const R& r){return postlain::product::compute_layout(r.mode==postlain::product::ModePreference::Console?postlain::product::Mode::Console:postlain::product::Mode::Personal,r.w,r.h,r.a11y.ui_scale);}
 void library_elements(R& r,std::vector<pfu_element>& e,std::vector<std::string>& text){
@@ -140,7 +140,8 @@ void settings_elements(R& r,std::vector<pfu_element>& e,std::vector<std::string>
             e.push_back(el_s(kKeySettingBase+i,1,PXC_COMPONENT_BUTTON,kFocusable,.08f*W,y,.84f*W,.09f*H,keep(text,std::string(names[i])+": "+setting_value_text(entries[i].id,state))));
         }
     }
-    e.push_back(el(62,1,PXC_COMPONENT_BUTTON,kFocusable,.08f*W,.80f*H,.84f*W,.09f*H,"Back to Home"));
+    if(r.settings_undo.valid)e.push_back(el(kKeyUndo,1,PXC_COMPONENT_BUTTON,kFocusable,.08f*W,.76f*H,.40f*W,.09f*H,"Undo last change"));
+    e.push_back(el(62,1,PXC_COMPONENT_BUTTON,kFocusable,r.settings_undo.valid?.52f*W:.08f*W,.80f*H,r.settings_undo.valid?.40f*W:.84f*W,.09f*H,"Back to Home"));
 }
 
 // Applies one Settings item to the native state. Mode persists via the Java orientation path;
@@ -152,7 +153,7 @@ plf_status apply_settings_item(R& r,size_t index){
     if(index>=4)return PLF_NOT_FOUND;
     SettingsState state{r.mode,r.a11y};
     state.prefs.high_contrast=r.high_contrast;
-    apply_setting(entries[index].id,state);
+    apply_setting_with_undo(entries[index].id,state,r.settings_undo);
     r.mode=state.mode;
     r.a11y=state.prefs;
     r.a11y.high_contrast=false;
@@ -415,6 +416,15 @@ plf_status drain_activation(R* r){
         if(!r->first&&event.kind==PXC_ACTION_ACTIVATE){
             r->haptic_pending=true;
             if(r->shown_tip!=postlain::product::Tip::None)r->tip_seen=postlain::product::mark_seen(r->tip_seen,r->shown_tip);
+            uint64_t undo_node=0;
+            if(r->settings_undo.valid&&r->uapi->node_for_key(r->ui,kKeyUndo,&undo_node)==PLF_OK&&undo_node==event.node){
+                postlain::product::SettingsState state{r->mode,r->a11y};state.prefs.high_contrast=r->high_contrast;
+                if(!postlain::product::undo_setting(state,r->settings_undo))return PLF_NOT_FOUND;
+                const bool contrast_changed=state.prefs.high_contrast!=r->high_contrast;
+                r->mode=state.mode;r->a11y=state.prefs;r->a11y.high_contrast=false;
+                if(contrast_changed){const auto st=contrast_setting(*r,state.prefs.high_contrast);if(st!=PLF_OK)return st;}
+                r->haptic_pending=true;return scene(*r);
+            }
             for(uint64_t i=0;i<4;++i){
                 uint64_t item_node=0;
                 if(r->uapi->node_for_key(r->ui,kKeySettingBase+i,&item_node)==PLF_OK&&item_node==event.node)
