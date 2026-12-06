@@ -39,4 +39,9 @@ size_t render_boot_chime(int16_t* out, size_t capacity, uint32_t sample_rate) no
     }
     return count;
 }
+size_t render_sonic_cue(SonicCue cue,int16_t*out,size_t cap,uint32_t rate,bool quiet)noexcept{
+ if(!out||!rate||quiet)return 0;if(cue==SonicCue::Boot)return render_boot_chime(out,cap,rate);
+ const double duration=cue==SonicCue::Warning?0.22:0.12;const double hz=cue==SonicCue::Confirm?880.0:(cue==SonicCue::Back?440.0:330.0);
+ const size_t n=std::min(cap,static_cast<size_t>(duration*rate));for(size_t i=0;i<n;++i){const double t=static_cast<double>(i)/rate;const double env=std::max(0.0,1.0-t/duration);out[i]=static_cast<int16_t>(std::lround(std::sin(2.0*kPi*hz*t)*env*0.20*32767.0));}return n;
+}
 } // namespace postlain::product
