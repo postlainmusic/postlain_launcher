@@ -115,6 +115,15 @@ plf_status ContentLibrary::mark_opened(std::string_view uri) noexcept {
     return PLF_NOT_FOUND;
 }
 
+plf_status ContentLibrary::set_metadata(std::string_view uri,std::string_view platform,std::string_view collection,std::string_view artwork_uri,std::string_view launch_target) noexcept {
+    if(platform.size()>64||collection.size()>64||launch_target.size()>256||!printable(platform)||!printable(collection)||!printable(launch_target))return PLF_INVALID_ARGUMENT;
+    if(!artwork_uri.empty()&&!valid_uri(artwork_uri))return PLF_INVALID_ARGUMENT;
+    for(auto& e:entries_)if(e.uri==uri){try{e.platform.assign(platform);e.collection.assign(collection);e.artwork_uri.assign(artwork_uri);e.launch_target.assign(launch_target);}catch(const std::bad_alloc&){return PLF_OUT_OF_MEMORY;}return PLF_OK;}return PLF_NOT_FOUND;
+}
+plf_status ContentLibrary::set_resume_position(std::string_view uri,uint64_t position_ms) noexcept {
+    for(auto& e:entries_)if(e.uri==uri){e.resume_position_ms=position_ms;return PLF_OK;}return PLF_NOT_FOUND;
+}
+
 std::vector<size_t> ContentLibrary::search(std::string_view query) const noexcept {
     std::vector<size_t> result;
     try {
@@ -126,6 +135,9 @@ std::vector<size_t> ContentLibrary::search(std::string_view query) const noexcep
         result.clear();
     }
     return result;
+}
+std::vector<size_t> ContentLibrary::filter(ContentKind kind,std::string_view platform,std::string_view collection) const noexcept {
+    std::vector<size_t> out;try{out.reserve(entries_.size());for(size_t i=entries_.size();i-->0;){const auto&e=entries_[i];if(e.kind!=kind)continue;if(!platform.empty()&&e.platform!=platform)continue;if(!collection.empty()&&e.collection!=collection)continue;out.push_back(i);}}catch(const std::bad_alloc&){out.clear();}return out;
 }
 
 const LibraryEntry* ContentLibrary::continue_entry() const noexcept {
