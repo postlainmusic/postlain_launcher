@@ -7,6 +7,8 @@ add_library(postlain_product_application STATIC
     application/layout.cpp
     application/recovery.cpp
     application/readiness.cpp
+    application/accessibility.cpp
+    application/input_mode.cpp
 )
 add_library(postlain::product_application ALIAS postlain_product_application)
 target_compile_features(postlain_product_application PUBLIC cxx_std_20)

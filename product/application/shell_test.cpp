@@ -1,5 +1,8 @@
 #include "product/application/content_library.hpp"
+#include "product/application/accessibility.hpp"
+#include "product/application/input_mode.hpp"
 #include "product/application/layout.hpp"
+#include <cmath>
 #include <cstdio>
 
 using namespace postlain::product;
@@ -57,6 +60,36 @@ int main() {
     CHECK(land.top + land.rows * land.row_height <= 360.0f);
     CHECK(port.top + port.rows * port.row_height <= 640.0f);
     CHECK(compute_layout(0, 0).per_page() >= 1);
+
+    const Layout big = compute_layout(640, 360, 1.6f);
+    CHECK(big.columns == 1 && big.row_height > land.row_height && big.rows >= 1);
+    CHECK(big.top + big.rows * big.row_height <= 360.0f);
+    CHECK(compute_layout(640, 360, 1.0f).row_height == land.row_height);
+
+    AccessibilityPrefs prefs;
+    prefs.ui_scale = 9.0f;
+    prefs.reduced_motion = true;
+    CHECK(clamp_ui_scale(prefs.ui_scale) == AccessibilityPrefs::kMaxScale);
+    CHECK(clamp_ui_scale(0.0f) == AccessibilityPrefs::kMinScale && clamp_ui_scale(NAN) == 1.0f);
+    CHECK(motion_scale(prefs) == 0.0f && motion_scale({}) == 1.0f);
+    AccessibilityPrefs back;
+    CHECK(deserialize(serialize(prefs), back) == PLF_OK);
+    CHECK(back.ui_scale == AccessibilityPrefs::kMaxScale && back.reduced_motion && !back.high_contrast);
+    AccessibilityPrefs untouched = back;
+    CHECK(deserialize("PACC1\nabc\t1\t0\n", untouched) == PLF_INVALID_ARGUMENT);
+    CHECK(deserialize("PACC1\n1.0\t2\t0\n", untouched) == PLF_INVALID_ARGUMENT);
+    CHECK(deserialize("BAD\n1.0\t1\t0\n", untouched) == PLF_INVALID_ARGUMENT);
+    CHECK(deserialize("PACC1\n1.0\t1\t0", untouched) == PLF_INVALID_ARGUMENT);
+    CHECK(untouched.ui_scale == back.ui_scale && untouched.reduced_motion);
+
+    InputModeTracker input;
+    CHECK(input.mode() == InputMode::Touch && !input.focus_visible());
+    CHECK(input.observe(InputSource::Gamepad) && input.focus_visible());
+    CHECK(input.hint_style() == HintStyle::Gamepad);
+    CHECK(!input.observe(InputSource::System) && input.mode() == InputMode::Gamepad);
+    CHECK(!input.observe(InputSource::Gamepad));
+    CHECK(input.observe(InputSource::Keyboard) && input.hint_style() == HintStyle::Keyboard);
+    CHECK(input.observe(InputSource::Touch) && input.hint_style() == HintStyle::None);
 
     Page p = paginate(10, 4, 0);
     CHECK(p.first == 0 && p.count == 4 && p.pages == 3);
