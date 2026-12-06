@@ -102,7 +102,8 @@ plf_status NativeApplicationHost::shutdown(uint32_t timeout_ms) noexcept {
         auto status = experience_.destroy();
         if (status != PLF_OK) return status;
     }
-    if (!ready_ && !context_.borrowed_application()) return PLF_OK;
+    // A failed bootstrap can leave partially owned services even without a ready context.
+    // Always attempt their checked teardown before returning success.
     auto status = services_.shutdown();
     if (status != PLF_OK) return status;
     status = context_.shutdown(timeout_ms);
