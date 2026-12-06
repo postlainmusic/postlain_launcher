@@ -2,7 +2,7 @@ name: POSTLAIN Temporary Signed Product APK
 
 on:
   push:
-    branches: [feat/product-phase03]
+    branches: [main]
 
 permissions:
   contents: read
