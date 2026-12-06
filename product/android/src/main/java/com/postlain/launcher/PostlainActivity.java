@@ -32,7 +32,7 @@ public final class PostlainActivity extends Activity
     private long handle, generation;
     private int surfaceW, surfaceH, renderW=640, renderH=360;
     private boolean nativeLoaded, resumed, attached, framePending, destroyed, surfaceReady;
-    private boolean hasPresentedFrame;
+    private boolean hasPresentedFrame, faulted;
 
     private native long nativeCreate(int w,int h,boolean first,int[] error);
     private native int nativeFont(long h,byte[] atlas);
@@ -66,7 +66,7 @@ public final class PostlainActivity extends Activity
         setContentView(root);
 
         surface.setOnTouchListener((v,e)->{
-            if(!attached||handle==0)return false;
+            if(!resumed||faulted||!attached||handle==0)return false;
             int a=e.getActionMasked();
             if(a!=MotionEvent.ACTION_DOWN&&a!=MotionEvent.ACTION_UP&&a!=MotionEvent.ACTION_MOVE)return false;
             int st=nativeTouch(handle,a,e.getX()*renderW/Math.max(1f,surfaceW),
@@ -101,7 +101,7 @@ public final class PostlainActivity extends Activity
     }
 
     private void startForSurfaceIfReady(){
-        if(!nativeLoaded||!surfaceReady||surface==null||destroyed)return;
+        if(!nativeLoaded||!surfaceReady||surface==null||destroyed||faulted)return;
         Surface actual=surface.getHolder().getSurface();
         if(actual==null||!actual.isValid()||surfaceW<=0||surfaceH<=0)return;
         if(handle==0)createSession();
@@ -123,7 +123,7 @@ public final class PostlainActivity extends Activity
 
     private void restartForDimensions(int w,int h){
         stopFrames();
-        if(attached&&handle!=0){
+        if(handle!=0){
             int st=nativeSurfaceLost(handle);
             if(st!=0){fail("surface detach for resize",st);return;}
             attached=false;
@@ -138,13 +138,14 @@ public final class PostlainActivity extends Activity
         renderW=Math.max(1,Math.round(w*scale));
         renderH=Math.max(1,Math.round(h*scale));
         hasPresentedFrame=false;
+        faulted=false;
         diagnostic.setText("POSTLAIN Developer Preview\nPreparing "+renderW+"x"+renderH);
         diagnostic.setVisibility(View.VISIBLE);
         startForSurfaceIfReady();
     }
 
     private void scheduleFrame(){
-        if(resumed&&attached&&handle!=0&&!framePending&&!destroyed){
+        if(resumed&&attached&&handle!=0&&!framePending&&!destroyed&&!faulted){
             framePending=true; Choreographer.getInstance().postFrameCallback(this);
         }
     }
@@ -153,6 +154,8 @@ public final class PostlainActivity extends Activity
         framePending=false;
     }
     private void fail(String where,int status){
+        faulted=true;
+        hasPresentedFrame=false;
         stopFrames();
         diagnostic.setVisibility(View.VISIBLE);
         diagnostic.setText("POSTLAIN runtime error\n"+where+" status "+status);
@@ -180,6 +183,8 @@ public final class PostlainActivity extends Activity
         else startForSurfaceIfReady();
     }
     @Override public void surfaceDestroyed(SurfaceHolder h){
+        surfaceReady=false;
+        hasPresentedFrame=false;
         stopFrames();
         if(attached&&handle!=0){
             int st=nativeSurfaceLost(handle);
@@ -207,7 +212,7 @@ public final class PostlainActivity extends Activity
         super.onPause();
     }
     @Override public boolean dispatchKeyEvent(KeyEvent e){
-        if(!attached||handle==0)return super.dispatchKeyEvent(e);
+        if(!resumed||faulted||!attached||handle==0)return super.dispatchKeyEvent(e);
         int a=e.getAction();
         if(a!=KeyEvent.ACTION_DOWN&&a!=KeyEvent.ACTION_UP)return super.dispatchKeyEvent(e);
         int st=nativeKey(handle,e.getKeyCode(),a,e.getEventTime()*1000000L);
@@ -219,15 +224,15 @@ public final class PostlainActivity extends Activity
         if(attached&&handle!=0){ voidDetach(); }
         if(handle!=0){
             int st=nativeDestroy(handle);
-            if(st!=0)Log.w(TAG,"destroy "+st);
-            handle=0;
+            if(st!=0)Log.e(TAG,"destroy failed; native ownership retained "+st);
+            else handle=0;
         }
         super.onDestroy();
     }
     private void voidDetach(){
         int st=nativeSurfaceLost(handle);
         if(st!=0)Log.w(TAG,"destroy detach "+st);
-        attached=false;
+        else attached=false;
     }
 
     private static byte[] createFont(){
