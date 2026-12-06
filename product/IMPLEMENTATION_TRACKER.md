@@ -61,8 +61,8 @@ Xem mục cuối file.
 | PT-12 | Universal Search nội dung+settings+actions (MB 28.10) | IMPLEMENTED | PT-02, PT-11 | universal_search.cpp, product_android.cpp, PostlainActivity.java | Bounded content/settings/action search + Android query input + activation; qualification pending |
 | PT-13 | Smart Notifications (MB 28.11) | IMPLEMENTED | PF-11 | PostlainActivity.java, AndroidManifest.xml | Explicit user-triggered Android 13+ permission path + permission-aware local delivery; device validation pending |
 | PT-14 | Module Management và Update (MB 25.4) | IMPLEMENTED | PF-01 | framework/module, update_policy.cpp, ecosystem_distribution | Reuses Controller module registry and signed Distribution trust boundary; real signed catalog/provider required for production packages |
-| PT-15 | Update channels Stable/Beta/Experimental (MB 30.4) | PENDING | PT-14 | - | Cần backend phát hành |
-| PT-16 | Offline entitlement lease (ECO 6) | PENDING | PF-07 | - | Chữ ký server: BLOCKED một phần |
+| PT-15 | Update channels Stable/Beta/Experimental (MB 30.4) | IMPLEMENTED | PT-14 | update_policy.cpp | Local channel selection/filter + signed install planning; release backend remains external deployment dependency |
+| PT-16 | Offline entitlement lease (ECO 6) | BLOCKED | PF-07 | entitlement.cpp, ecosystem_trust | Client accepts only provider-verified session/entitlement and Framework expiry/revocation; production issuance/crypto/secure-storage provider requires real backend/platform integration |
 | PT-17 | Continuity (phone-as-controller, handoff) (MB 25.9) | BLOCKED | PT-16 | - | Cần mạng/backend, thiết bị thứ hai |
 | PT-18 | Adaptive Sharing (MB 25.10) | BLOCKED | PT-16 | - | Cần backend identity |
 | PT-19 | Creator Intelligence add-on (MB 26.11) | BLOCKED | PT-07 | - | Add-on thương mại chưa định phạm vi |
