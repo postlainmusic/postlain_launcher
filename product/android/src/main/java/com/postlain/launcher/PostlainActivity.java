@@ -437,9 +437,8 @@ public final class PostlainActivity extends Activity
         for(ResolveInfo ri:apps){if(ri.activityInfo==null||ri.activityInfo.packageName.equals(getPackageName()))continue;safe.add(ri);CharSequence l=ri.loadLabel(getPackageManager());labels.add(l==null?ri.activityInfo.packageName:l.toString());}
         new AlertDialog.Builder(this).setTitle("Add installed app").setItems(labels.toArray(new String[0]),(d,which)->{
             ResolveInfo ri=safe.get(which);String pkg=ri.activityInfo.packageName;
-            Toast.makeText(this,"Selected "+labels.get(which)+" ("+pkg+")",Toast.LENGTH_SHORT).show();
-            // Selection is intentionally not persisted as a content:// entry: installed apps use a package target,
-            // and require the native installed-app Library contract before admission.
+            if(InstalledAppStore.add(this,pkg,labels.get(which)))Toast.makeText(this,"Added "+labels.get(which),Toast.LENGTH_SHORT).show();
+            else Toast.makeText(this,"Could not add app",Toast.LENGTH_SHORT).show();
         }).setNegativeButton("Cancel",null).show();
     }
     private String displayName(Uri uri){
