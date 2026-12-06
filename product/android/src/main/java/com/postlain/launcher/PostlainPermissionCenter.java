@@ -2,6 +2,8 @@ package com.postlain.launcher;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlarmManager;
+import android.app.AppOpsManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -65,6 +67,18 @@ final class PostlainPermissionCenter {
   boolean installPackages(){
     return Build.VERSION.SDK_INT<26||activity.getPackageManager().canRequestPackageInstalls();
   }
+  boolean usageAccess(){
+    AppOpsManager ops=(AppOpsManager)activity.getSystemService(Context.APP_OPS_SERVICE);
+    if(ops==null)return false;
+    int mode=ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS,
+      android.os.Process.myUid(),activity.getPackageName());
+    return mode==AppOpsManager.MODE_ALLOWED;
+  }
+  boolean exactAlarms(){
+    if(Build.VERSION.SDK_INT<31)return true;
+    AlarmManager am=(AlarmManager)activity.getSystemService(Context.ALARM_SERVICE);
+    return am!=null&&am.canScheduleExactAlarms();
+  }
   boolean batteryUnrestricted(){
     if(Build.VERSION.SDK_INT<23)return true;
     PowerManager pm=(PowerManager)activity.getSystemService(Context.POWER_SERVICE);
@@ -73,8 +87,8 @@ final class PostlainPermissionCenter {
 
   /** Opens at most one special-access system surface. Call again after onResume. */
   boolean requestNextSpecial(){
-    for(int n=0;n<4;n++){
-      int which=(specialCursor++)%4;
+    for(int n=0;n<6;n++){
+      int which=(specialCursor++)%6;
       Intent i=null;
       if(which==0&&!allFiles()&&Build.VERSION.SDK_INT>=30)
         i=new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,packageUri());
@@ -84,6 +98,10 @@ final class PostlainPermissionCenter {
         i=new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,packageUri());
       else if(which==3&&!batteryUnrestricted()&&Build.VERSION.SDK_INT>=23)
         i=new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,packageUri());
+      else if(which==4&&!usageAccess())
+        i=new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS);
+      else if(which==5&&!exactAlarms()&&Build.VERSION.SDK_INT>=31)
+        i=new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,packageUri());
       if(i!=null){
         try{activity.startActivityForResult(i,SPECIAL_REQUEST);return true;}
         catch(RuntimeException ignored){}
@@ -93,12 +111,13 @@ final class PostlainPermissionCenter {
   }
 
   boolean complete(){
-    return missingRuntime().length==0&&allFiles()&&overlay()&&installPackages()&&batteryUnrestricted();
+    return missingRuntime().length==0&&allFiles()&&overlay()&&installPackages()&&batteryUnrestricted()&&usageAccess()&&exactAlarms();
   }
   String status(){
     return "runtime="+(missingRuntime().length==0?"GRANTED":"MISSING("+missingRuntime().length+")")+
       ", all_files="+state(allFiles())+", overlay="+state(overlay())+
       ", install_packages="+state(installPackages())+", battery_unrestricted="+state(batteryUnrestricted())+
+      ", usage_access="+state(usageAccess())+", exact_alarms="+state(exactAlarms())+
       ", system_privileged=UNAVAILABLE_TO_NORMAL_APK";
   }
   private Uri packageUri(){return Uri.parse("package:"+activity.getPackageName());}
