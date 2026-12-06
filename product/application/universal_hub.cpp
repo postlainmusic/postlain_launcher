@@ -1,0 +1,2 @@
+#include "product/application/universal_hub.hpp"
+namespace postlain::product {std::vector<HubAction> hub_actions(const HubContext&c){std::vector<HubAction> o;o.reserve(6);o.push_back(HubAction::Settings);o.push_back(HubAction::Search);if(c.notifications)o.push_back(HubAction::Notifications);if(c.technology)o.push_back(HubAction::Technology);o.push_back(HubAction::ModeSwitch);if(c.library_writable)o.push_back(HubAction::AddLibrary);return o;}}
