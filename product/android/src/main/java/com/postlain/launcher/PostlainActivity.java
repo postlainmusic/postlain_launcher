@@ -2,6 +2,12 @@ package com.postlain.launcher;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
@@ -44,6 +50,8 @@ import android.widget.EditText;
 public final class PostlainActivity extends Activity
         implements SurfaceHolder.Callback, Choreographer.FrameCallback {
     private static final String TAG="POSTLAIN-Product";
+    private static final int NOTIFICATION_PERMISSION_REQUEST=42;
+    private static final String NOTIFICATION_CHANNEL="postlain_events";
     private SurfaceView surface;
     private TextView diagnostic;
     private long handle, generation, lastFrameTime;
@@ -311,6 +319,20 @@ public final class PostlainActivity extends Activity
     private void applyOrientation(){
         if(handle==0)return;
         setRequestedOrientation(nativeMode(handle)==1?ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE:ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+    }
+    private boolean canNotify(){
+        return Build.VERSION.SDK_INT<33||checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED;
+    }
+    private void requestNotifications(){
+        if(Build.VERSION.SDK_INT>=33&&!canNotify())requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},NOTIFICATION_PERMISSION_REQUEST);
+    }
+    private boolean notifyLocal(int id,String title,String text){
+        if(!canNotify()||id<=0||title==null||text==null)return false;
+        NotificationManager nm=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);if(nm==null)return false;
+        if(Build.VERSION.SDK_INT>=26)nm.createNotificationChannel(new NotificationChannel(NOTIFICATION_CHANNEL,"POSTLAIN events",NotificationManager.IMPORTANCE_DEFAULT));
+        Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,NOTIFICATION_CHANNEL):new Notification.Builder(this);
+        b.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(text).setAutoCancel(true);
+        nm.notify(id,b.build());return true;
     }
     private void pulse(){
         Vibrator v=(Vibrator)getSystemService(VIBRATOR_SERVICE);
