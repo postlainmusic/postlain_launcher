@@ -53,14 +53,14 @@ Xem mục cuối file.
 | PT-04 | Gaming Experience / Game Hub (MB 28.7) | IMPLEMENTED | PT-01 | gaming.cpp, product_android.cpp | Authorized Library games only; host qualification pending |
 | PT-05 | Intelligent Game Launch / Quick Play (MB 26.6) | IMPLEMENTED | PT-04 | gaming.cpp, product_android.cpp | Recent-game Quick Play + Android authorized URI launch; qualification pending |
 | PT-06 | Adaptive Gaming Overlay (MB 26.7) | PENDING | PT-04 | gaming.hpp | Capability/protected-content policy implemented; actual overlay remains OS/anti-cheat gated |
-| PT-07 | POSTLAIN MEDIA (Cinema + Music) (MB 26.8) | PENDING | PT-01 | - | Cần pipeline Media3 |
-| PT-08 | Productivity Workspace (MB 26.12) | PENDING | PT-01 | - | - |
+| PT-07 | POSTLAIN MEDIA (Cinema + Music) (MB 26.8) | IMPLEMENTED | PT-01 | spaces.cpp, product_android.cpp | Authorized video/audio catalog + Android handler activation; internal Media3 player not claimed; qualification pending |
+| PT-08 | Productivity Workspace (MB 26.12) | IMPLEMENTED | PT-01 | spaces.cpp, product_android.cpp | Authorized document workspace + recent model + Android activation; qualification pending |
 | PT-09 | Technology Center (MB 25.3) | IMPLEMENTED | PF-04 | product_android.cpp (high contrast) | Còn rất ít điều khiển |
 | PT-10 | Universal Hub (MB 28.5) | IMPLEMENTED | PF-04 | product_android.cpp (mở Android settings) | Chưa là overlay |
 | PT-11 | Intelligent Settings: registry, search, profile, undo (MB 28.6) | IMPLEMENTED | PF-07 | framework/settings, settings_model.cpp, product_android.cpp | Shared Personal/Console model, persisted profile values, one-step bounded undo; qualification pending |
 | PT-12 | Universal Search nội dung+settings+actions (MB 28.10) | IMPLEMENTED | PT-02, PT-11 | universal_search.cpp, product_android.cpp, PostlainActivity.java | Bounded content/settings/action search + Android query input + activation; qualification pending |
-| PT-13 | Smart Notifications (MB 28.11) | PENDING | PF-11 | - | Cần quyền thông báo |
-| PT-14 | Module Management và Update (MB 25.4) | PENDING | PF-01 | framework/module | Cần manifest ký |
+| PT-13 | Smart Notifications (MB 28.11) | IMPLEMENTED | PF-11 | PostlainActivity.java, AndroidManifest.xml | Explicit user-triggered Android 13+ permission path + permission-aware local delivery; device validation pending |
+| PT-14 | Module Management và Update (MB 25.4) | IMPLEMENTED | PF-01 | framework/module, update_policy.cpp, ecosystem_distribution | Reuses Controller module registry and signed Distribution trust boundary; real signed catalog/provider required for production packages |
 | PT-15 | Update channels Stable/Beta/Experimental (MB 30.4) | PENDING | PT-14 | - | Cần backend phát hành |
 | PT-16 | Offline entitlement lease (ECO 6) | PENDING | PF-07 | - | Chữ ký server: BLOCKED một phần |
 | PT-17 | Continuity (phone-as-controller, handoff) (MB 25.9) | BLOCKED | PT-16 | - | Cần mạng/backend, thiết bị thứ hai |
