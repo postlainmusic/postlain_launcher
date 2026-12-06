@@ -102,6 +102,8 @@ public final class PostlainActivity extends Activity
     private native int nativeSetAccessibility(long h,String text);
     private native int nativeOverlayCapability(long h,boolean available);
     private native int nativeNotificationCapability(long h,boolean available);
+    private native int nativeInstalledAdd(long h,String pkg,String label);
+    private native String nativeTakeLaunchPackage(long h);
 
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
@@ -447,6 +449,20 @@ public final class PostlainActivity extends Activity
             else Toast.makeText(this,"Could not add app",Toast.LENGTH_SHORT).show();
         }).setNegativeButton("Cancel",null).show();
     }
+    private boolean launchInstalledPackage(String pkg){
+        if(pkg==null||pkg.isEmpty())return false;
+        try{
+            Intent launch=getPackageManager().getLaunchIntentForPackage(pkg);
+            if(launch==null)return false;
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(launch);
+            return true;
+        }catch(RuntimeException ex){
+            Log.w(TAG,"package launch failed: "+pkg,ex);
+            return false;
+        }
+    }
+
     private String displayName(Uri uri){
         try(Cursor c=getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){
             if(c!=null&&c.moveToFirst()){
