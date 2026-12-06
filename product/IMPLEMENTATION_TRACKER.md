@@ -21,8 +21,8 @@ Xem mục cuối file.
 | ID | Yêu cầu (nguồn) | Status | Depends | Source | Evidence / Blocker |
 |---|---|---|---|---|---|
 | PF-01 | Application Bootstrap, Context, Host Services (directive A) | IMPLEMENTED | - | product/application/{application_context,host_services,native_application_host}.cpp | CTest postlain_product_bootstrap (host) |
-| PF-02 | Lifecycle, Session, Surface, Frame (MB 24, ANDROID_PRODUCT_RULES) | IMPLEMENTED | PF-01 | product/application/experience_session.cpp, product/android/src/main/cpp/product_android.cpp | Cần Android CI + lifecycle stress |
-| PF-03 | Resource/Memory/Thread bounded, không thread ẩn (MB 24, 29.3) | IMPLEMENTED | PF-01 | product/application/*, ContentLibrary bounded 256 | Chưa có stress test |
+| PF-02 | Lifecycle, Session, Surface, Frame (MB 24, ANDROID_PRODUCT_RULES) | IMPLEMENTED | PF-01 | product/application/experience_session.cpp, product/android/src/main/cpp/product_android.cpp | CTest postlain_product_lifecycle_stress (host, 8×200 chu kỳ surface/suspend/resume PASS, 26 ms); Android CI chưa |
+| PF-03 | Resource/Memory/Thread bounded, không thread ẩn (MB 24, 29.3) | IMPLEMENTED | PF-01 | product/application/*, ContentLibrary bounded 256 | CTest postlain_product_lifecycle_stress + bootstrap 32 vòng (host); chưa sanitizer |
 | PF-04 | State, Navigation, Configuration (MB 28.2) | IMPLEMENTED | PF-01 | product/android/src/main/cpp/product_android.cpp (pfn routes) | - |
 | PF-05 | Device Adaptation: Personal/Console, responsive (MB 28.1) | IMPLEMENTED | PF-04 | product/application/layout.cpp | CTest postlain_product_shell (host) |
 | PF-06 | Error recovery, fault isolation, diagnostics (MB 28.15, 11) | IMPLEMENTED | PF-01 | product/application/recovery.{hpp,cpp}, PostlainActivity.fail() | CTest postlain_product_recovery (host); Java/JNI cần Android CI |
@@ -72,3 +72,4 @@ Xem mục cuối file.
 - Đã hoàn thành: truy xuất Blueprint, tracker, phân loại 3 lỗi engineering quality (môi trường: `commit.gpgsign` trong sandbox; 36/36 OK khi tắt ký), PF-06/PF-10/PF-12 source + host test, thư viện nội dung và layout.
 - Đang thực hiện: PF-09 — chờ Android CI. Workflow tạm cần owner bấm "Approve and run" (run bị `action_required`); không tự duyệt được.
 - Tiếp theo: nối PX-12/PX-13 vào Java/JNI + Settings → PT-11 (settings registry) → PT-12 (search) → PT-16 (lease).
+- Phase 01 (phiên 2026-12-06): PR #27 đã MERGED (ddff99a), nhánh `feat/product-layer-complete` không còn; tiếp tục trên nhánh worktree `laughing-couscous`, cần owner chỉ định PR mới. Host: 4/4 CTest product PASS (thêm lifecycle_stress). Engineering quality 33/36 (3 lỗi môi trường gpgsign đã biết). Blocker VERIFIED: môi trường không có Android SDK/NDK; Android compile/JNI cần `qualification.yml scope=android` (owner approve). Phase 01 VERIFIED: 0/PF-01..08,10,12 (chưa có Android CI, sanitizer, fault-injection bổ sung).
