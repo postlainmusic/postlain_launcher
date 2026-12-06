@@ -5,13 +5,13 @@
 #include <stdlib.h>
 #define CHECK(x) do { if(!(x)){fprintf(stderr,"COMPOSITION FAIL %s:%d %s\n",__FILE__,__LINE__,#x);abort();} }while(0)
 int main(void){
-  const pxc_api_v1* api=pxc_get_api(1,1);
+  const pxc_api_v1* api=pxc_get_api(1,2);
   const plt_api_v1* bridge_api=plt_get_api(1,3);
   const ple_api_v1* kernel=ple_get_api(1,1);
   const plp_api_v1* platform=plp_get_api(1,0);
   CHECK(api && bridge_api && kernel && platform);
-  CHECK(api==pxc_get_api(1,0) && api->minor==1);
-  CHECK(!pxc_get_api(1,2) && !plt_get_api(1,4));
+  CHECK(api==pxc_get_api(1,0) && api->minor==2 && api->glyph_atlas_set);
+  CHECK(!pxc_get_api(1,3) && !plt_get_api(1,4));
   CHECK(api->render_mode_set && bridge_api->scene_supported &&
         bridge_api->present_scene && bridge_api->gpu_timing);
   plp_adapter_v1 adapter={0};adapter.struct_size=sizeof(adapter);
@@ -80,6 +80,18 @@ int main(void){
   CHECK(api->node_upsert(ctx,&button)==PLF_OK);
   const char* caption="UTF-8 \xc3\xa9";
   CHECK(api->text_set(ctx,button.id,caption,8)==PLF_OK);
+  /* Sparse Unicode coverage accepts Vietnamese scalars without allocating the
+   * whole U+0080..U+01B0 range. Invalid UTF-8 is rejected at the ABI edge. */
+  uint32_t vietnamese[3]={0x0111u,0x01a1u,0x01b0u};
+  uint8_t sparse_pixels[3*4]={255,0,0,255,0,255,255,0,255,255,0,255};
+  pxc_glyph_atlas sparse={0};sparse.struct_size=sizeof(sparse);
+  sparse.glyph_width=2;sparse.glyph_height=2;sparse.columns=3;sparse.glyph_count=3;
+  sparse.stride_bytes=6;sparse.codepoints=vietnamese;sparse.alpha8=sparse_pixels;
+  CHECK(api->glyph_atlas_set(ctx,&sparse)==PLF_OK);
+  const char vietnamese_text[]={ (char)0xc4,(char)0x91,(char)0xc6,(char)0xa1,(char)0xc6,(char)0xb0 };
+  CHECK(api->text_set(ctx,button.id,vietnamese_text,sizeof(vietnamese_text))==PLF_OK);
+  const char invalid_utf8[]={ (char)0xc0,(char)0xaf };
+  CHECK(api->text_set(ctx,button.id,invalid_utf8,sizeof(invalid_utf8))==PLF_INVALID_ARGUMENT);
   button.x=2;
   CHECK(api->node_upsert(ctx,&button)==PLF_OK);
   CHECK(api->render_mode_set(ctx,PXC_RENDER_GPU_REQUIRED)==PLF_OK);
@@ -122,6 +134,6 @@ int main(void){
   CHECK(kernel->stop(ee)==PLF_OK);
   CHECK(kernel->destroy_checked(&ee)==PLF_OK);
   CHECK(platform->destroy_checked(&host,1000)==PLF_OK);
-  puts("Composition ABI 1.1 GPU fallback, CPU cache, scene hierarchy, sonic and evidence gates PASS");
+  puts("Composition ABI 1.2 Unicode atlas, GPU fallback, CPU cache, scene hierarchy, sonic and evidence gates PASS");
   return 0;
 }
