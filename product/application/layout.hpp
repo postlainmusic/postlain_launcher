@@ -22,9 +22,9 @@ struct Page {
     size_t pages = 1;
 };
 
-// Console mode for landscape surfaces, Personal otherwise. Pure and allocation-free.
+// Mode is the user's manual choice; surface shape only sizes the layout. Pure and allocation-free.
 // `ui_scale` (accessibility) enlarges rows; above 1.3 lists collapse to one column.
-[[nodiscard]] Layout compute_layout(uint32_t width, uint32_t height, float ui_scale = 1.0f) noexcept;
+[[nodiscard]] Layout compute_layout(Mode mode, uint32_t width, uint32_t height, float ui_scale = 1.0f) noexcept;
 // Clamps the requested page into range.
 [[nodiscard]] Page paginate(size_t total, uint32_t per_page, size_t page) noexcept;
 } // namespace postlain::product

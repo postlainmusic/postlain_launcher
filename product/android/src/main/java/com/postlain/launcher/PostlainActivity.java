@@ -3,6 +3,10 @@ package com.postlain.launcher;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.view.InputDevice;
 import android.database.Cursor;
 import android.net.Uri;
 import android.provider.OpenableColumns;
@@ -64,6 +68,10 @@ public final class PostlainActivity extends Activity
     private native String nativeRecoveryMessage(int component,int action);
     private native String nativeDiagnostics();
     private native boolean nativeLibraryRejected(long h);
+    private native int nativeMode(long h);
+    private native int nativeSetMode(long h,int mode);
+    private native int nativeInputSource(long h,int source,String name);
+    private native boolean nativeTakeHaptic(long h);
 
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
@@ -90,6 +98,7 @@ public final class PostlainActivity extends Activity
             if(a!=MotionEvent.ACTION_DOWN&&a!=MotionEvent.ACTION_UP&&a!=MotionEvent.ACTION_MOVE)return false;
             int st=nativeTouch(handle,a,e.getX()*renderW/Math.max(1f,surfaceW),
                     e.getY()*renderH/Math.max(1f,surfaceH),e.getEventTime()*1000000L);
+            if(a==MotionEvent.ACTION_DOWN)nativeInputSource(handle,0,null);
             if(st!=0)fail("touch",st); else handleProductAction();
             return true;
         });
@@ -118,6 +127,9 @@ public final class PostlainActivity extends Activity
         if(handle==0){fail("bootstrap stage "+error[0],error[1]);return;}
         int fs=nativeFont(handle,createFont());
         if(fs!=0)fail("font",fs);
+        int ms=nativeSetMode(handle,getPreferences(MODE_PRIVATE).getInt("mode",0));
+        if(ms!=0){fail("mode",ms);return;}
+        applyOrientation();
         if(nativeLibraryRejected(handle)){
             SharedPreferences prefs=getPreferences(MODE_PRIVATE);
             if(!prefs.contains("library_backup"))prefs.edit().putString("library_backup",prefs.getString("library","")).apply();
@@ -208,6 +220,12 @@ public final class PostlainActivity extends Activity
     }
     private void handleProductAction(){
         if(handle==0)return;
+        int mode=nativeMode(handle);
+        if(getPreferences(MODE_PRIVATE).getInt("mode",0)!=mode){
+            getPreferences(MODE_PRIVATE).edit().putInt("mode",mode).apply();
+            applyOrientation();
+        }
+        if(nativeTakeHaptic(handle))pulse();
         if(!nativeNeedsOnboarding(handle))previewEntered=true;
         boolean contrast=nativeHighContrast(handle);
         if(getPreferences(MODE_PRIVATE).getBoolean("high_contrast",false)!=contrast)
@@ -246,6 +264,17 @@ public final class PostlainActivity extends Activity
         else if(st!=0)Toast.makeText(this,"Could not add to Library ("+st+")",Toast.LENGTH_SHORT).show();
         handleProductAction();
     }
+
+    // Manual mode: Personal is portrait-locked, Console is landscape-locked; configChanges keeps the session.
+    private void applyOrientation(){
+        if(handle==0)return;
+        setRequestedOrientation(nativeMode(handle)==1?ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE:ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+    }
+    private void pulse(){
+        Vibrator v=(Vibrator)getSystemService(VIBRATOR_SERVICE);
+        if(v!=null&&v.hasVibrator())v.vibrate(VibrationEffect.createOneShot(12,VibrationEffect.DEFAULT_AMPLITUDE));
+    }
+    private int lastGamepadId=-1;
 
     private String displayName(Uri uri){
         try(Cursor c=getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){
@@ -320,6 +349,14 @@ public final class PostlainActivity extends Activity
         if(key==KeyEvent.KEYCODE_VOLUME_UP||key==KeyEvent.KEYCODE_VOLUME_DOWN||key==KeyEvent.KEYCODE_VOLUME_MUTE||key==KeyEvent.KEYCODE_POWER||key==KeyEvent.KEYCODE_HOME||key==KeyEvent.KEYCODE_BACK)return super.dispatchKeyEvent(e);
         int a=e.getAction();
         if(a!=KeyEvent.ACTION_DOWN&&a!=KeyEvent.ACTION_UP)return super.dispatchKeyEvent(e);
+        int source=e.getSource();
+        boolean gamepad=(source&InputDevice.SOURCE_GAMEPAD)==InputDevice.SOURCE_GAMEPAD||(source&InputDevice.SOURCE_DPAD)==InputDevice.SOURCE_DPAD;
+        if(gamepad){
+            InputDevice device=e.getDevice();
+            int id=device==null?-1:device.getId();
+            if(id!=lastGamepadId){lastGamepadId=id;nativeInputSource(handle,1,device==null?"":device.getName());}
+            else nativeInputSource(handle,1,null);
+        }else if((source&InputDevice.SOURCE_KEYBOARD)==InputDevice.SOURCE_KEYBOARD)nativeInputSource(handle,2,null);
         int st=nativeKey(handle,e.getKeyCode(),a,e.getEventTime()*1000000L);
         if(st!=0)fail("key",st); else handleProductAction();
         return true;
