@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <cstddef>
 #include <new>
 #include <vector>
 #include "platform/adapters/android/postlain_android_adapter.h"
@@ -91,6 +92,23 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
     if(status!=PLF_OK)return status;
     if(!f.rgba8 || f.width!=r->w || f.height!=r->h ||
        f.stride_bytes<uint64_t(f.width)*4u)return PLF_INVALID_STATE;
+    // Reject a blank frame before posting it. A successful API return is not a visual qualification.
+    bool visible=false;
+    const uint8_t* firstPixel=f.rgba8;
+    for(uint32_t y=0;y<f.height && !visible;++y){
+        const uint8_t* row=f.rgba8+size_t(y)*f.stride_bytes;
+        for(uint32_t x=0;x<f.width;++x){
+            const uint8_t* p=row+size_t(x)*4u;
+            if(p[0]!=firstPixel[0]||p[1]!=firstPixel[1]||p[2]!=firstPixel[2]){
+                visible=true;break;
+            }
+        }
+    }
+    if(!visible){
+        __android_log_print(ANDROID_LOG_ERROR,"POSTLAIN-BOOT",
+                            "first frame has no visible pixel variation: %ux%u",f.width,f.height);
+        return PLF_INVALID_STATE;
+    }
     ANativeWindow_Buffer buffer{};
     if(ANativeWindow_lock(r->window,&buffer,nullptr)!=0)return PLF_INVALID_STATE;
     const bool valid=buffer.bits&&buffer.format==WINDOW_FORMAT_RGBA_8888 &&
