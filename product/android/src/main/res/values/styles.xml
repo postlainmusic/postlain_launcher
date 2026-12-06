@@ -1,7 +1,9 @@
 <resources>
-    <style name="PostlainTheme" parent="android:style/Theme.Material.NoActionBar">
-        <item name="android:fontFamily">sans</item>
-        <item name="android:windowFullscreen">false</item>
-        <item name="android:colorAccent">#D7DCE6</item>
-    </style>
+ <style name="PostlainTheme" parent="android:style/Theme.Material.NoActionBar">
+  <item name="android:fontFamily">sans</item>
+  <item name="android:windowFullscreen">false</item>
+  <item name="android:navigationBarColor">#05070B</item>
+  <item name="android:windowLightNavigationBar">false</item>
+  <item name="android:colorAccent">#D7DCE6</item>
+ </style>
 </resources>
