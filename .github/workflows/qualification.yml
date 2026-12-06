@@ -1,0 +1,127 @@
+name: POSTLAIN Shared Qualification
+
+# Qualification dùng chung, chỉ chạy thủ công (workflow_dispatch) trên branch được chọn.
+# Không build/upload APK. Android job chỉ biên dịch Java + JNI arm64 để lấy bằng chứng.
+on:
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: 'Thành phần cần kiểm thử'
+        type: choice
+        options: [changed, governance, host, android, all]
+        default: changed
+      base:
+        description: 'Ref cơ sở để xác định thành phần thay đổi (scope=changed)'
+        type: string
+        default: origin/main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: postlain-qualification-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      governance: ${{ steps.p.outputs.governance }}
+      native: ${{ steps.p.outputs.native }}
+      android: ${{ steps.p.outputs.android }}
+      targets: ${{ steps.p.outputs.targets }}
+      test_regex: ${{ steps.p.outputs.test_regex }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: p
+        shell: bash
+        env:
+          SCOPE: ${{ inputs.scope }}
+          BASE: ${{ inputs.base }}
+        run: |
+          set -euo pipefail
+          full=(); base=HEAD; gov=true; android=false; run_native=false
+          case "$SCOPE" in
+            governance) ;;
+            host) run_native=true; full=(--full) ;;
+            android) android=true; gov=false ;;
+            all) run_native=true; android=true; full=(--full) ;;
+            changed)
+              base="$(git merge-base "$BASE" HEAD)"
+              run_native=true
+              if git diff --name-only "$base" HEAD | grep -qE '^(product/android/|product/application/|CMakeLists.txt)'; then android=true; fi
+              ;;
+          esac
+          python3 tools/automation/ci_plan.py --repo . --base "$base" --head HEAD "${full[@]}" --output "$RUNNER_TEMP/plan.out" > "$RUNNER_TEMP/plan.json"
+          grep -vE '^(governance|android)=' "$RUNNER_TEMP/plan.out" | { [[ "$run_native" == true ]] && cat || grep -vE '^native='; } >> "$GITHUB_OUTPUT"
+          [[ "$run_native" == true ]] || echo "native=false" >> "$GITHUB_OUTPUT"
+          echo "governance=$gov" >> "$GITHUB_OUTPUT"
+          echo "android=$android" >> "$GITHUB_OUTPUT"
+          cat "$RUNNER_TEMP/plan.json" >> "$GITHUB_STEP_SUMMARY"
+
+  governance:
+    needs: plan
+    if: needs.plan.outputs.governance == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: git config --global commit.gpgsign false
+      - run: |
+          python3 -m unittest discover -s tests/engineering_quality -v
+          python3 tools/automation/dependency_guard.py --repo . --json
+          python3 tools/automation/repository_intelligence.py --repo . --all --json
+
+  host:
+    needs: plan
+    if: needs.plan.outputs.native == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ninja-build ccache
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: postlain-qual-ccache-${{ runner.os }}-${{ hashFiles('**/CMakeLists.txt') }}
+          restore-keys: postlain-qual-ccache-${{ runner.os }}-
+      - name: Build thành phần bị ảnh hưởng và chạy test
+        shell: bash
+        env:
+          TARGETS: ${{ needs.plan.outputs.targets }}
+          TEST_REGEX: ${{ needs.plan.outputs.test_regex }}
+        run: |
+          set -euo pipefail
+          cmake -S . -B out/ci -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          read -r -a targets <<< "$TARGETS"
+          test "${#targets[@]}" -gt 0
+          cmake --build out/ci --parallel 4 --target "${targets[@]}"
+          ctest --test-dir out/ci --output-on-failure --no-tests=error ${TEST_REGEX:+-R "$TEST_REGEX"}
+
+  android:
+    needs: plan
+    if: needs.plan.outputs.android == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Cài SDK/NDK
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'ndk;27.2.12479018' 'cmake;3.22.1'
+      - name: Biên dịch Java, JNI arm64 và link (không upload APK)
+        run: gradle -p product/android assembleDebug --no-daemon
