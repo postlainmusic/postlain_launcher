@@ -189,10 +189,10 @@ public final class PostlainActivity extends Activity
             if(st!=0){fail("destroy for resize",st);return;}
             handle=0;
         }
-        // Clamp the longer dimension to 640 pixels and preserve device aspect.
-        final float scale=Math.min(1f,640f/Math.max(w,h));
-        renderW=Math.max(1,Math.round(w*scale));
-        renderH=Math.max(1,Math.round(h*scale));
+        // Phase 02 renders at the Surface's native pixel dimensions. The previous
+        // 640px preview buffer was scaled by SurfaceFlinger and made text/icons soft.
+        renderW=Math.max(1,w);
+        renderH=Math.max(1,h);
         hasPresentedFrame=false;
         faulted=false;
         diagnostic.setText("POSTLAIN Developer Preview\nPreparing "+renderW+"x"+renderH);
@@ -429,12 +429,12 @@ public final class PostlainActivity extends Activity
     }
 
     private static byte[] createFont(){
-        final int cw=12,ch=20,cols=16,rows=6;
+        final int cw=24,ch=40,cols=16,rows=6;
         Bitmap b=Bitmap.createBitmap(cw*cols,ch*rows,Bitmap.Config.ARGB_8888);
         try{
-            Canvas c=new Canvas(b); Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG);
-            p.setTypeface(Typeface.MONOSPACE);p.setTextSize(16f);p.setColor(Color.WHITE);
-            for(int code=32;code<128;++code){int i=code-32;c.drawText(String.valueOf((char)code),(i%cols)*cw+1f,(i/cols)*ch+16f,p);}
+            Canvas c=new Canvas(b); Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG|Paint.LINEAR_TEXT_FLAG);
+            p.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));p.setTextSize(32f);p.setColor(Color.WHITE);
+            for(int code=32;code<128;++code){int i=code-32;c.drawText(String.valueOf((char)code),(i%cols)*cw+2f,(i/cols)*ch+32f,p);}
             int[] px=new int[b.getWidth()*b.getHeight()];byte[] a=new byte[px.length];
             b.getPixels(px,0,b.getWidth(),0,0,b.getWidth(),b.getHeight());
             for(int i=0;i<px.length;++i)a[i]=(byte)(px[i]>>>24);
