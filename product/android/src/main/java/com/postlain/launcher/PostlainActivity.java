@@ -3,6 +3,14 @@ package com.postlain.launcher;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
+import android.media.AudioAttributes;
+import android.media.AudioFormat;
+import android.media.AudioTrack;
+import android.os.Handler;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.view.InputDevice;
 import android.database.Cursor;
 import android.net.Uri;
 import android.provider.OpenableColumns;
@@ -64,6 +72,13 @@ public final class PostlainActivity extends Activity
     private native String nativeRecoveryMessage(int component,int action);
     private native String nativeDiagnostics();
     private native boolean nativeLibraryRejected(long h);
+    private native int nativeMode(long h);
+    private native int nativeSetMode(long h,int mode);
+    private native int nativeInputSource(long h,int source,String name);
+    private native boolean nativeTakeHaptic(long h);
+    private native short[] nativeBootChime(long h);
+    private native String nativeAccessibility(long h);
+    private native int nativeSetAccessibility(long h,String text);
 
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
@@ -86,10 +101,12 @@ public final class PostlainActivity extends Activity
 
         surface.setOnTouchListener((v,e)->{
             if(!resumed||faulted||!attached||handle==0)return false;
+            stopChime();
             int a=e.getActionMasked();
             if(a!=MotionEvent.ACTION_DOWN&&a!=MotionEvent.ACTION_UP&&a!=MotionEvent.ACTION_MOVE)return false;
             int st=nativeTouch(handle,a,e.getX()*renderW/Math.max(1f,surfaceW),
                     e.getY()*renderH/Math.max(1f,surfaceH),e.getEventTime()*1000000L);
+            if(a==MotionEvent.ACTION_DOWN)nativeInputSource(handle,0,null);
             if(st!=0)fail("touch",st); else handleProductAction();
             return true;
         });
@@ -118,6 +135,15 @@ public final class PostlainActivity extends Activity
         if(handle==0){fail("bootstrap stage "+error[0],error[1]);return;}
         int fs=nativeFont(handle,createFont());
         if(fs!=0)fail("font",fs);
+        int ms=nativeSetMode(handle,getPreferences(MODE_PRIVATE).getInt("mode",0));
+        if(ms!=0){fail("mode",ms);return;}
+        String a11y=getPreferences(MODE_PRIVATE).getString("a11y",null);
+        if(a11y!=null){
+            int as=nativeSetAccessibility(handle,a11y);
+            if(as!=0)Log.w(TAG,"stored accessibility ignored: "+as);
+        }
+        applyOrientation();
+        if(first)playChime();
         if(nativeLibraryRejected(handle)){
             SharedPreferences prefs=getPreferences(MODE_PRIVATE);
             if(!prefs.contains("library_backup"))prefs.edit().putString("library_backup",prefs.getString("library","")).apply();
@@ -208,6 +234,15 @@ public final class PostlainActivity extends Activity
     }
     private void handleProductAction(){
         if(handle==0)return;
+        int mode=nativeMode(handle);
+        if(getPreferences(MODE_PRIVATE).getInt("mode",0)!=mode){
+            getPreferences(MODE_PRIVATE).edit().putInt("mode",mode).apply();
+            applyOrientation();
+        }
+        String a11y=nativeAccessibility(handle);
+        if(a11y!=null&&!a11y.equals(getPreferences(MODE_PRIVATE).getString("a11y",null)))
+            getPreferences(MODE_PRIVATE).edit().putString("a11y",a11y).apply();
+        if(nativeTakeHaptic(handle))pulse();
         if(!nativeNeedsOnboarding(handle))previewEntered=true;
         boolean contrast=nativeHighContrast(handle);
         if(getPreferences(MODE_PRIVATE).getBoolean("high_contrast",false)!=contrast)
@@ -245,6 +280,43 @@ public final class PostlainActivity extends Activity
         if(st==4)Toast.makeText(this,"Already in your Library",Toast.LENGTH_SHORT).show();
         else if(st!=0)Toast.makeText(this,"Could not add to Library ("+st+")",Toast.LENGTH_SHORT).show();
         handleProductAction();
+    }
+
+    // Manual mode: Personal is portrait-locked, Console is landscape-locked; configChanges keeps the session.
+    private void applyOrientation(){
+        if(handle==0)return;
+        setRequestedOrientation(nativeMode(handle)==1?ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE:ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+    }
+    private void pulse(){
+        Vibrator v=(Vibrator)getSystemService(VIBRATOR_SERVICE);
+        if(v!=null&&v.hasVibrator())v.vibrate(VibrationEffect.createOneShot(12,VibrationEffect.DEFAULT_AMPLITUDE));
+    }
+    private int lastGamepadId=-1;
+    private AudioTrack chime;
+    // Locally synthesized signature chime; any input stops it (boot skip).
+    private void playChime(){
+        short[] pcm=nativeBootChime(handle);
+        if(pcm==null||pcm.length==0)return;
+        AudioTrack track=new AudioTrack.Builder()
+                .setAudioAttributes(new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                .setAudioFormat(new AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(48000)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                .setBufferSizeInBytes(pcm.length*2)
+                .setTransferMode(AudioTrack.MODE_STATIC).build();
+        if(track.write(pcm,0,pcm.length)!=pcm.length){track.release();return;}
+        chime=track;
+        track.play();
+        new Handler(getMainLooper()).postDelayed(()->{if(chime==track)stopChime();},2000);
+    }
+    private void stopChime(){
+        if(chime==null)return;
+        try{chime.stop();}catch(IllegalStateException ex){Log.w(TAG,"chime stop: "+ex.getMessage());}
+        chime.release();
+        chime=null;
     }
 
     private String displayName(Uri uri){
@@ -316,16 +388,25 @@ public final class PostlainActivity extends Activity
     }
     @Override public boolean dispatchKeyEvent(KeyEvent e){
         if(!resumed||faulted||!attached||handle==0)return super.dispatchKeyEvent(e);
+        stopChime();
         int key=e.getKeyCode();
         if(key==KeyEvent.KEYCODE_VOLUME_UP||key==KeyEvent.KEYCODE_VOLUME_DOWN||key==KeyEvent.KEYCODE_VOLUME_MUTE||key==KeyEvent.KEYCODE_POWER||key==KeyEvent.KEYCODE_HOME||key==KeyEvent.KEYCODE_BACK)return super.dispatchKeyEvent(e);
         int a=e.getAction();
         if(a!=KeyEvent.ACTION_DOWN&&a!=KeyEvent.ACTION_UP)return super.dispatchKeyEvent(e);
+        int source=e.getSource();
+        boolean gamepad=(source&InputDevice.SOURCE_GAMEPAD)==InputDevice.SOURCE_GAMEPAD||(source&InputDevice.SOURCE_DPAD)==InputDevice.SOURCE_DPAD;
+        if(gamepad){
+            InputDevice device=e.getDevice();
+            int id=device==null?-1:device.getId();
+            if(id!=lastGamepadId){lastGamepadId=id;nativeInputSource(handle,1,device==null?"":device.getName());}
+            else nativeInputSource(handle,1,null);
+        }else if((source&InputDevice.SOURCE_KEYBOARD)==InputDevice.SOURCE_KEYBOARD)nativeInputSource(handle,2,null);
         int st=nativeKey(handle,e.getKeyCode(),a,e.getEventTime()*1000000L);
         if(st!=0)fail("key",st); else handleProductAction();
         return true;
     }
     @Override protected void onDestroy(){
-        destroyed=true; stopFrames();
+        destroyed=true; stopFrames(); stopChime();
         if(attached&&handle!=0){ voidDetach(); }
         if(handle!=0){
             int st=nativeDestroy(handle);

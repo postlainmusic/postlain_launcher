@@ -123,5 +123,7 @@ jobs:
           SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           "$SDK/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'ndk;27.2.12479018' 'cmake;3.22.1'
+      - name: Cài công cụ SPIR-V trên build host
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq glslang-tools spirv-tools
       - name: Biên dịch Java, JNI arm64 và link (không upload APK)
         run: gradle -p product/android assembleDebug --no-daemon

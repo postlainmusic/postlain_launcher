@@ -52,19 +52,21 @@ int main() {
         CHECK(full.add("content://f/" + std::to_string(i), "t", "") == PLF_OK);
     CHECK(full.add("content://f/over", "t", "") == PLF_QUEUE_FULL);
 
-    const Layout land = compute_layout(640, 360);
-    const Layout port = compute_layout(360, 640);
+    const Layout land = compute_layout(Mode::Console, 640, 360);
+    const Layout port = compute_layout(Mode::Personal, 360, 640);
     CHECK(land.mode == Mode::Console && land.columns == 2);
     CHECK(port.mode == Mode::Personal && port.columns == 1);
     CHECK(land.rows >= 1 && land.rows <= 8 && port.rows >= 1 && port.rows <= 8);
     CHECK(land.top + land.rows * land.row_height <= 360.0f);
     CHECK(port.top + port.rows * port.row_height <= 640.0f);
-    CHECK(compute_layout(0, 0).per_page() >= 1);
+    CHECK(compute_layout(Mode::Personal, 0, 0).per_page() >= 1);
+    CHECK(compute_layout(Mode::Personal, 640, 360).mode == Mode::Personal);
+    CHECK(compute_layout(Mode::Console, 360, 640).mode == Mode::Console);
 
-    const Layout big = compute_layout(640, 360, 1.6f);
+    const Layout big = compute_layout(Mode::Console, 640, 360, 1.6f);
     CHECK(big.columns == 1 && big.row_height > land.row_height && big.rows >= 1);
     CHECK(big.top + big.rows * big.row_height <= 360.0f);
-    CHECK(compute_layout(640, 360, 1.0f).row_height == land.row_height);
+    CHECK(compute_layout(Mode::Console, 640, 360, 1.0f).row_height == land.row_height);
 
     AccessibilityPrefs prefs;
     prefs.ui_scale = 9.0f;

@@ -132,3 +132,13 @@ Khi tài liệu mâu thuẫn, ưu tiên: `docs/rules/AGENT_RULES.md` → `docs/r
 - Tiêu đề và mô tả bằng tiếng Việt.
 - Không có template PR trong repository; mô tả nêu: mục tiêu, phạm vi file, lệnh đã chạy và kết quả, phần chưa kiểm chứng.
 - Không tự merge. Không force-push vào `main`.
+
+## 9. Quy tắc tự chủ lâu dài (owner đã ủy quyền)
+
+- Khi branch/PR trước đã merge hoặc bị xóa: tự tạo branch mới từ `origin/main`, giữ các commit cần thiết và mở PR mới; không hỏi owner.
+- Tự tạo, kích hoạt, theo dõi và sửa workflow kiểm thử trong phạm vi quyền (ưu tiên `qualification.yml`). Khi GitHub yêu cầu owner phê duyệt, nêu link run và tiếp tục các việc độc lập.
+- Không dừng toàn bộ nhiệm vụ vì blocker cục bộ (thiếu SDK, approval gate): làm tiếp phần độc lập, ghi blocker chính xác vào tracker.
+- Đọc đầy đủ kết quả kiểm thử và exit code trước khi kết luận; không đánh giá PASS từ đầu ra bị cắt.
+- Không hỏi owner các quyết định kỹ thuật đã ủy quyền; chỉ hỏi khi liên quan kiến trúc/ABI/phạm vi ngoài phê duyệt, bảo mật, hoặc dịch vụ production.
+- Test cần `git commit` trong repo tạm phải tắt ký bằng `-c commit.gpgsign=false` ở chính lệnh đó; không đổi cấu hình bảo mật của repository chính.
+- Sanitizer cục bộ: cấu hình CMake riêng với `-fsanitize=address,undefined` hoặc `-fsanitize=thread`, `ctest` toàn bộ.

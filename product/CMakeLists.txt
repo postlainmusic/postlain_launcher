@@ -9,6 +9,12 @@ add_library(postlain_product_application STATIC
     application/readiness.cpp
     application/accessibility.cpp
     application/input_mode.cpp
+    application/experience_contract.cpp
+    application/design_tokens.cpp
+    application/sonic.cpp
+    application/experience_flow.cpp
+    application/controller_map.cpp
+    application/settings_model.cpp
 )
 add_library(postlain::product_application ALIAS postlain_product_application)
 target_compile_features(postlain_product_application PUBLIC cxx_std_20)
@@ -30,4 +36,19 @@ if(BUILD_TESTING)
   add_executable(postlain_product_recovery_test application/recovery_test.cpp)
   target_link_libraries(postlain_product_recovery_test PRIVATE postlain::product_application)
   add_test(NAME postlain_product_recovery COMMAND postlain_product_recovery_test)
+  add_executable(postlain_product_lifecycle_stress_test application/lifecycle_stress_test.cpp)
+  target_link_libraries(postlain_product_lifecycle_stress_test PRIVATE postlain::product_application postlain::platform)
+  add_test(NAME postlain_product_lifecycle_stress COMMAND postlain_product_lifecycle_stress_test)
+  add_executable(postlain_product_foundation_qualification_test application/foundation_qualification_test.cpp)
+  target_link_libraries(postlain_product_foundation_qualification_test PRIVATE postlain::product_application postlain::platform)
+  add_test(NAME postlain_product_foundation_qualification COMMAND postlain_product_foundation_qualification_test)
+  add_executable(postlain_product_experience_contract_test application/experience_contract_test.cpp)
+  target_link_libraries(postlain_product_experience_contract_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_experience_contract COMMAND postlain_product_experience_contract_test)
+  add_executable(postlain_product_experience_flow_test application/experience_flow_test.cpp)
+  target_link_libraries(postlain_product_experience_flow_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_experience_flow COMMAND postlain_product_experience_flow_test)
+  add_executable(postlain_product_experience_settings_test application/experience_settings_test.cpp)
+  target_link_libraries(postlain_product_experience_settings_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_experience_settings COMMAND postlain_product_experience_settings_test)
 endif()
