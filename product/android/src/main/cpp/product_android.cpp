@@ -126,15 +126,17 @@ plf_status initialize_navigation(R& r){
 }
 plf_status scene(R&r);
 void game_elements(R& r,std::vector<pfu_element>& e,std::vector<std::string>& text){
-    const float W=float(r.w),H=float(r.h);const auto ids=r.games.games(r.lib);
+    const float W=float(r.w),H=float(r.h);const auto ids=r.games.games(r.lib);const auto total=r.games.total(r.lib,r.installed);
     e.push_back(el(160,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.06f*W,.06f*H,.88f*W,52,"Gaming Experience"));
-    e.push_back(el_s(161,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.06f*W,.14f*H,.88f*W,36,keep(text,std::to_string(ids.size())+" game(s) in authorized Library")));
-    if(const auto* q=r.games.quick_play(r.lib))e.push_back(el_s(kKeyQuickPlay,1,PXC_COMPONENT_BUTTON,kFocusable,.06f*W,.22f*H,.88f*W,.10f*H,keep(text,ascii_label("Quick Play: "+q->title,label_chars(.88f*W)))));
-    const size_t count=std::min<size_t>(ids.size(),5);
-    for(size_t i=0;i<count;++i)e.push_back(el_s(kKeyGameBase+i,1,PXC_COMPONENT_BUTTON,kFocusable,.06f*W,.36f*H+float(i)*.09f*H,.88f*W,.07f*H,keep(text,ascii_label(r.lib.entries()[ids[i]].title,label_chars(.88f*W)))));
+    e.push_back(el_s(161,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.06f*W,.14f*H,.88f*W,36,keep(text,std::to_string(total)+" game(s)")));
+    const auto q=r.games.quick_play(r.lib,r.installed);
+    if(q.installed)e.push_back(el_s(kKeyQuickPlay,1,PXC_COMPONENT_BUTTON,kFocusable,.06f*W,.22f*H,.88f*W,.10f*H,keep(text,ascii_label("Quick Play: "+q.installed->label,label_chars(.88f*W)))));
+    else if(q.content)e.push_back(el_s(kKeyQuickPlay,1,PXC_COMPONENT_BUTTON,kFocusable,.06f*W,.22f*H,.88f*W,.10f*H,keep(text,ascii_label("Quick Play: "+q.content->title,label_chars(.88f*W)))));
+    size_t row=0;
+    for(const auto&app:r.installed.entries()){if(row==5)break;e.push_back(el_s(kKeyGameBase+row,1,PXC_COMPONENT_BUTTON,kFocusable,.06f*W,.36f*H+float(row)*.075f*H,.88f*W,.06f*H,keep(text,ascii_label(app.label,label_chars(.88f*W)))));++row;}
+    for(size_t j=0;j<ids.size()&&row<5;++j,++row)e.push_back(el_s(kKeyGameBase+row,1,PXC_COMPONENT_BUTTON,kFocusable,.06f*W,.36f*H+float(row)*.075f*H,.88f*W,.06f*H,keep(text,ascii_label(r.lib.entries()[ids[j]].title,label_chars(.88f*W)))));
     e.push_back(el(kKeyOverlay,1,PXC_COMPONENT_BUTTON,kFocusable,.06f*W,.78f*H,.42f*W,.08f*H,"Gaming Overlay"));e.push_back(el(62,1,PXC_COMPONENT_BUTTON,kFocusable,.52f*W,.78f*H,.42f*W,.08f*H,"Back to Home"));
 }
-
 void space_elements(R& r,std::vector<pfu_element>& e,std::vector<std::string>& text,bool media){
     const float W=float(r.w),H=float(r.h);std::vector<size_t> ids;
     if(media){auto v=r.media.entries(r.lib,postlain::product::MediaSpace::Cinema);auto a=r.media.entries(r.lib,postlain::product::MediaSpace::Music);ids=std::move(v);ids.insert(ids.end(),a.begin(),a.end());}
@@ -528,13 +530,9 @@ plf_status drain_activation(R* r){
             if(r->uapi->node_for_key(r->ui,kKeyQuickPlay,&quick_node)==PLF_OK&&quick_node==event.node){
                 const auto q=r->games.quick_play(r->lib,r->installed);if(q.installed){r->launch_package=q.installed->package_name;r->installed.mark_opened(q.installed->package_name);r->command=7;return PLF_OK;}if(!q.content)return PLF_NOT_FOUND;open_entry(*r,*q.content);return scene(*r);
             }
-            const auto game_ids=r->games.games(r->lib);
-            for(size_t gi=0;gi<std::min<size_t>(game_ids.size(),5);++gi){
-                uint64_t game_node=0;
-                if(r->uapi->node_for_key(r->ui,kKeyGameBase+gi,&game_node)==PLF_OK&&game_node==event.node){
-                    open_entry(*r,r->lib.entries()[game_ids[gi]]);return scene(*r);
-                }
-            }
+            const auto game_ids=r->games.games(r->lib);size_t grow=0;
+            for(const auto&app:r->installed.entries()){if(grow==5)break;uint64_t game_node=0;if(r->uapi->node_for_key(r->ui,kKeyGameBase+grow,&game_node)==PLF_OK&&game_node==event.node){r->launch_package=app.package_name;r->installed.mark_opened(app.package_name);r->command=7;return PLF_OK;}++grow;}
+            for(size_t gi=0;gi<game_ids.size()&&grow<5;++gi,++grow){uint64_t game_node=0;if(r->uapi->node_for_key(r->ui,kKeyGameBase+grow,&game_node)==PLF_OK&&game_node==event.node){open_entry(*r,r->lib.entries()[game_ids[gi]]);return scene(*r);}}
             uint64_t mode_node=0;
             if(r->uapi->node_for_key(r->ui,kKeyMode,&mode_node)==PLF_OK&&mode_node==event.node){
                 r->mode=r->mode==postlain::product::ModePreference::Console?postlain::product::ModePreference::Personal:postlain::product::ModePreference::Console;
