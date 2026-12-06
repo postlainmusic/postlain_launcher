@@ -60,14 +60,16 @@ void library_elements(R& r,std::vector<pfu_element>& e,std::vector<std::string>&
     const Layout l=current_layout(r);const float W=float(r.w),H=float(r.h);
     const auto& all=r.lib.entries();
     const auto order=r.lib.search(r.search_query);
-    const Page pg=paginate(order.size(),l.per_page(),r.page);
+    const auto unified=r.search.query(r.search_query,r.lib,r.mode==ModePreference::Console?Mode::Console:Mode::Personal);
+    const bool searching=!r.search_query.empty();
+    const Page pg=paginate(searching?unified.size():order.size(),l.per_page(),r.page);
     r.page=pg.page;
-    text.clear();text.reserve(l.per_page()+4);
+    text.clear();text.reserve(l.per_page()+6);
     const float usable=W-2*l.margin;
     e.push_back(el(60,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,l.margin,.05f*H,usable,40,"Universal Library"));
     const std::string status=all.empty()?"No content yet. Add a file; nothing is scanned automatically.":
         (r.search_query.empty()?std::to_string(all.size())+" item(s), page "+std::to_string(pg.page+1)+"/"+std::to_string(pg.pages):
-        std::to_string(order.size())+" result(s) for "+r.search_query);
+        std::to_string(unified.size())+" result(s) for "+r.search_query);
     e.push_back(el_s(61,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,l.margin,.13f*H,usable,32,keep(text,ascii_label(status,label_chars(usable)))));
     const float bw=usable/3.f-6.f,by=.18f*H,bh=std::max(34.f,.07f*H);
     e.push_back(el(kKeyAdd,1,PXC_COMPONENT_BUTTON,kFocusable,l.margin,by,bw,bh,"Add file"));
@@ -75,11 +77,18 @@ void library_elements(R& r,std::vector<pfu_element>& e,std::vector<std::string>&
     e.push_back(el(62,1,PXC_COMPONENT_BUTTON,kFocusable,l.margin+2*usable/3.f,by,bw,bh,"Home"));
     const float cell=usable/float(l.columns);
     for(size_t i=0;i<pg.count;++i){
-        const auto& entry=all[order[pg.first+i]];
         const float x=l.margin+float(i%l.columns)*cell,y=l.top+float(i/l.columns)*l.row_height;
-        const float ow=cell*.78f-4.f,rw=cell*.22f-4.f;
-        e.push_back(el_s(kKeyOpen+i,1,PXC_COMPONENT_BUTTON,kFocusable,x,y,ow,l.row_height-6,keep(text,ascii_label(entry.title,label_chars(ow)))));
-        e.push_back(el(kKeyRemove+i,1,PXC_COMPONENT_BUTTON,kFocusable,x+cell*.78f,y,rw,l.row_height-6,"Del"));
+        if(searching){
+            const auto& result=unified[pg.first+i];
+            const char* prefix=result.kind==SearchKind::Content?"Content: ":result.kind==SearchKind::Setting?"Setting: ":"Go: ";
+            e.push_back(el_s(kKeySearchResultBase+i,1,PXC_COMPONENT_BUTTON,kFocusable,x,y,cell-8.f,l.row_height-6,
+                keep(text,ascii_label(std::string(prefix)+result.label,label_chars(cell-8.f)))));
+        }else{
+            const auto& entry=all[order[pg.first+i]];
+            const float ow=cell*.78f-4.f,rw=cell*.22f-4.f;
+            e.push_back(el_s(kKeyOpen+i,1,PXC_COMPONENT_BUTTON,kFocusable,x,y,ow,l.row_height-6,keep(text,ascii_label(entry.title,label_chars(ow)))));
+            e.push_back(el(kKeyRemove+i,1,PXC_COMPONENT_BUTTON,kFocusable,x+cell*.78f,y,rw,l.row_height-6,"Del"));
+        }
     }
 }
 plf_status contrast_setting(R& r,bool enabled){
@@ -358,14 +367,8 @@ plf_status handle_library_action(R& r,uint64_t node){
         open_entry(r,*cont);return scene(r);
     }
     if(route.current_route!=2)return PLF_NOT_FOUND;
-    if(is_node(r,kKeyMore,node)){
         const Layout l=current_layout(r);
-        const Page pg=paginate(r.lib.size(),l.per_page(),r.page);
-        r.page=pg.page+1<pg.pages?pg.page+1:0;
-        return scene(r);
-    }
-    const Layout l=current_layout(r);
-    const auto order=r.lib.search("");
+    const auto order=r.lib.search(r.search_query);
     const Page pg=paginate(order.size(),l.per_page(),r.page);
     for(size_t i=0;i<pg.count;++i){
         const bool open=is_node(r,kKeyOpen+i,node);
@@ -374,6 +377,29 @@ plf_status handle_library_action(R& r,uint64_t node){
         if(open){open_entry(r,entry);return scene(r);}
         st=r.lib.remove(entry.uri);if(st!=PLF_OK)return st;
         r.lib_dirty=true;return scene(r);
+    }
+    return PLF_NOT_FOUND;
+}
+plf_status activate_search_result(R& r,uint64_t node){
+    using namespace postlain::product;
+    if(r.search_query.empty())return PLF_NOT_FOUND;
+    const Layout l=current_layout(r);
+    const auto results=r.search.query(r.search_query,r.lib,r.mode==ModePreference::Console?Mode::Console:Mode::Personal);
+    const Page pg=paginate(results.size(),l.per_page(),r.page);
+    for(size_t i=0;i<pg.count;++i){
+        if(!is_node(r,kKeySearchResultBase+i,node))continue;
+        const auto& result=results[pg.first+i];
+        if(result.kind==SearchKind::Content){
+            if(result.index>=r.lib.entries().size())return PLF_NOT_FOUND;
+            open_entry(r,r.lib.entries()[result.index]);return scene(r);
+        }
+        r.search_query.clear();r.page=0;
+        if(result.kind==SearchKind::Setting){
+            auto st=r.napi->push(r.nav,5);if(st!=PLF_OK)return st;return scene(r);
+        }
+        const uint64_t routes[]={1,2,3,4,5};
+        if(result.index>=5)return PLF_NOT_FOUND;
+        auto st=r.napi->enter_root(r.nav,routes[result.index]);if(st!=PLF_OK)return st;return scene(r);
     }
     return PLF_NOT_FOUND;
 }
@@ -412,6 +438,8 @@ plf_status drain_activation(R* r){
                 if(r->search_query.empty()){r->command=4;return PLF_OK;}
                 r->search_query.clear();r->page=0;return scene(*r);
             }
+            const auto search_status=activate_search_result(*r,event.node);
+            if(search_status!=PLF_NOT_FOUND)return search_status;
             const auto lib_status=handle_library_action(*r,event.node);
             if(lib_status!=PLF_NOT_FOUND)return lib_status;
             uint64_t action_node=0;
