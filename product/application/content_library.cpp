@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cctype>
 #include <new>
+#include <limits>
 
 namespace postlain::product {
 namespace {
@@ -52,7 +53,9 @@ bool parse_u64(std::string_view s, uint64_t& out) {
     uint64_t v = 0;
     for (const char c : s) {
         if (c < '0' || c > '9') return false;
-        v = v * 10 + static_cast<uint64_t>(c - '0');
+        const auto digit = static_cast<uint64_t>(c - '0');
+        if (v > (std::numeric_limits<uint64_t>::max() - digit) / 10) return false;
+        v = v * 10 + digit;
     }
     out = v;
     return true;
@@ -151,6 +154,8 @@ std::string ContentLibrary::serialize() const noexcept {
 
 plf_status ContentLibrary::deserialize(std::string_view data) noexcept {
     try {
+        if (data.size() > (kMaxUri + kMaxTitle + kMaxMime + 32) * kMaxEntries + 6)
+            return PLF_INVALID_ARGUMENT;
         ContentLibrary next;
         size_t pos = data.find('\n');
         if (pos == std::string_view::npos || data.substr(0, pos) != kHeader)
