@@ -12,8 +12,10 @@ plf_status HostServices::create(pfa_application* app) noexcept {
     if (status != PLF_OK) return status;
     status = activity_api_->create(app, &activities_);
     if (status != PLF_OK) {
-        (void)module_api_->destroy_checked(&modules_);
+        const auto cleanup = module_api_->destroy_checked(&modules_);
+        if (cleanup != PLF_OK) return cleanup;
         module_api_ = nullptr;
+        activity_api_ = nullptr;
         return status;
     }
     return PLF_OK;
