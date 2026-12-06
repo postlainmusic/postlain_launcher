@@ -22,6 +22,9 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.provider.OpenableColumns;
 import android.provider.Settings;
+import android.graphics.PixelFormat;
+import android.view.Gravity;
+import android.view.WindowManager;
 import android.widget.Toast;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -338,6 +341,22 @@ public final class PostlainActivity extends Activity
         Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,NOTIFICATION_CHANNEL):new Notification.Builder(this);
         b.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(text).setAutoCancel(true);
         nm.notify(id,b.build());return true;
+    }
+    private boolean canGamingOverlay(){return Build.VERSION.SDK_INT<23||Settings.canDrawOverlays(this);}
+    private void requestGamingOverlay(){
+        if(canGamingOverlay())return;
+        try{startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));}
+        catch(RuntimeException ex){Toast.makeText(this,"Overlay permission is unavailable on this device",Toast.LENGTH_SHORT).show();}
+    }
+    private void showGamingOverlay(){
+        if(!canGamingOverlay()){requestGamingOverlay();return;}
+        WindowManager wm=(WindowManager)getSystemService(WINDOW_SERVICE);if(wm==null)return;
+        TextView panel=new TextView(this);panel.setText("POSTLAIN Gaming\nTap to close");panel.setTextColor(Color.WHITE);panel.setBackgroundColor(0xD010141C);panel.setPadding(28,20,28,20);
+        int type=Build.VERSION.SDK_INT>=26?WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY:WindowManager.LayoutParams.TYPE_PHONE;
+        WindowManager.LayoutParams lp=new WindowManager.LayoutParams(-2,-2,type,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT);
+        lp.gravity=Gravity.TOP|Gravity.END;lp.x=24;lp.y=80;
+        try{wm.addView(panel,lp);panel.setOnClickListener(v->{try{wm.removeView(panel);}catch(RuntimeException ignored){}});}
+        catch(RuntimeException ex){Toast.makeText(this,"Gaming overlay is unavailable for this context",Toast.LENGTH_SHORT).show();}
     }
     private void pulse(){
         Vibrator v=(Vibrator)getSystemService(VIBRATOR_SERVICE);
