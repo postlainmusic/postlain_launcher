@@ -4,6 +4,10 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
+import android.media.AudioAttributes;
+import android.media.AudioFormat;
+import android.media.AudioTrack;
+import android.os.Handler;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.view.InputDevice;
@@ -72,6 +76,7 @@ public final class PostlainActivity extends Activity
     private native int nativeSetMode(long h,int mode);
     private native int nativeInputSource(long h,int source,String name);
     private native boolean nativeTakeHaptic(long h);
+    private native short[] nativeBootChime(long h);
 
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
@@ -94,6 +99,7 @@ public final class PostlainActivity extends Activity
 
         surface.setOnTouchListener((v,e)->{
             if(!resumed||faulted||!attached||handle==0)return false;
+            stopChime();
             int a=e.getActionMasked();
             if(a!=MotionEvent.ACTION_DOWN&&a!=MotionEvent.ACTION_UP&&a!=MotionEvent.ACTION_MOVE)return false;
             int st=nativeTouch(handle,a,e.getX()*renderW/Math.max(1f,surfaceW),
@@ -130,6 +136,7 @@ public final class PostlainActivity extends Activity
         int ms=nativeSetMode(handle,getPreferences(MODE_PRIVATE).getInt("mode",0));
         if(ms!=0){fail("mode",ms);return;}
         applyOrientation();
+        if(first)playChime();
         if(nativeLibraryRejected(handle)){
             SharedPreferences prefs=getPreferences(MODE_PRIVATE);
             if(!prefs.contains("library_backup"))prefs.edit().putString("library_backup",prefs.getString("library","")).apply();
@@ -275,6 +282,32 @@ public final class PostlainActivity extends Activity
         if(v!=null&&v.hasVibrator())v.vibrate(VibrationEffect.createOneShot(12,VibrationEffect.DEFAULT_AMPLITUDE));
     }
     private int lastGamepadId=-1;
+    private AudioTrack chime;
+    // Locally synthesized signature chime; any input stops it (boot skip).
+    private void playChime(){
+        short[] pcm=nativeBootChime(handle);
+        if(pcm==null||pcm.length==0)return;
+        AudioTrack track=new AudioTrack.Builder()
+                .setAudioAttributes(new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                .setAudioFormat(new AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(48000)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                .setBufferSizeInBytes(pcm.length*2)
+                .setTransferMode(AudioTrack.MODE_STATIC).build();
+        if(track.write(pcm,0,pcm.length)!=pcm.length){track.release();return;}
+        chime=track;
+        track.play();
+        new Handler(getMainLooper()).postDelayed(()->{if(chime==track)stopChime();},2000);
+    }
+    private void stopChime(){
+        if(chime==null)return;
+        try{chime.stop();}catch(IllegalStateException ex){Log.w(TAG,"chime stop: "+ex.getMessage());}
+        chime.release();
+        chime=null;
+    }
 
     private String displayName(Uri uri){
         try(Cursor c=getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){
@@ -345,6 +378,7 @@ public final class PostlainActivity extends Activity
     }
     @Override public boolean dispatchKeyEvent(KeyEvent e){
         if(!resumed||faulted||!attached||handle==0)return super.dispatchKeyEvent(e);
+        stopChime();
         int key=e.getKeyCode();
         if(key==KeyEvent.KEYCODE_VOLUME_UP||key==KeyEvent.KEYCODE_VOLUME_DOWN||key==KeyEvent.KEYCODE_VOLUME_MUTE||key==KeyEvent.KEYCODE_POWER||key==KeyEvent.KEYCODE_HOME||key==KeyEvent.KEYCODE_BACK)return super.dispatchKeyEvent(e);
         int a=e.getAction();
@@ -362,7 +396,7 @@ public final class PostlainActivity extends Activity
         return true;
     }
     @Override protected void onDestroy(){
-        destroyed=true; stopFrames();
+        destroyed=true; stopFrames(); stopChime();
         if(attached&&handle!=0){ voidDetach(); }
         if(handle!=0){
             int st=nativeDestroy(handle);
