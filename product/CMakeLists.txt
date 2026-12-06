@@ -25,6 +25,7 @@ add_library(postlain_product_application STATIC
     application/universal_hub.cpp
     application/launch_policy.cpp
     application/module_manager.cpp
+    application/discovery.cpp
 )
 add_library(postlain::product_application ALIAS postlain_product_application)
 target_compile_features(postlain_product_application PUBLIC cxx_std_20)
@@ -91,4 +92,7 @@ if(BUILD_TESTING)
   add_executable(postlain_product_module_manager_test application/module_manager_test.cpp)
   target_link_libraries(postlain_product_module_manager_test PRIVATE postlain::product_application)
   add_test(NAME postlain_product_module_manager COMMAND postlain_product_module_manager_test)
+  add_executable(postlain_product_discovery_test application/discovery_test.cpp)
+  target_link_libraries(postlain_product_discovery_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_discovery COMMAND postlain_product_discovery_test)
 endif()
