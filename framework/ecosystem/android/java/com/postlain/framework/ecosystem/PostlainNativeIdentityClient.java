@@ -125,6 +125,38 @@ public final class PostlainNativeIdentityClient {
       }
     });
   }
+  public void profile(Result callback) {
+    if(callback==null)throw new IllegalArgumentException();
+    worker.execute(()->{
+      try {
+        JSONObject response=call("profile",null,currentBearer());
+        String username=response.isNull("username")?"":response.optString("username","");
+        if(username.length()>24)throw new SecurityException("Profile");
+        callbackExecutor.execute(()->callback.success(username));
+      } catch(Exception ignored) {
+        callbackExecutor.execute(()->callback.error("profile_failed"));
+      }
+    });
+  }
+  public void enrollUsername(String username,Result callback) {
+    if(callback==null||username==null)throw new IllegalArgumentException();
+    final String normalized=username.trim();
+    if(!normalized.matches("[A-Za-z0-9_]{3,24}")){
+      callbackExecutor.execute(()->callback.error("invalid_username"));return;
+    }
+    worker.execute(()->{
+      try {
+        JSONObject response=call("username",new JSONObject().put("username",normalized),currentBearer());
+        String accepted=response.getString("username");
+        if(!normalized.equals(accepted)||!response.optBoolean("immutable",false))
+          throw new SecurityException("Username");
+        callbackExecutor.execute(()->callback.success(accepted));
+      } catch(Exception ignored) {
+        callbackExecutor.execute(()->callback.error("username_unavailable"));
+      }
+    });
+  }
+
   public PostlainSignedLease.Claims verifiedLease(byte[] pinnedSpki,String kid)
       throws Exception {
     byte[] token=store.read("postlain_native_bearer");
