@@ -48,7 +48,7 @@ Xem mục cuối file.
 | PX-14 | Intelligent Discovery tips (MB 28.14) | IMPLEMENTED | PX-02 | - | Tip table theo ngữ cảnh, mỗi tip một lần (host: experience_flow_test), hiện trên Home, bấm để ghi nhận đã xem. Chưa lưu qua khởi động lại |
 | PF-13 | Original metallic P asset bảo toàn (MB 23) | VERIFIED | - | assets/branding/appicon.png | VERIFIED: assets/branding/appicon.png blob 50bc3bf không đổi từ khi thêm vào repo (git rev-parse), PNG 1024×1024 RGBA. Dùng trong render thuộc PX-01/PX-06 (không thuộc Foundation) |
 | PT-01 | Universal Library: nguồn được cấp phép, thêm/xóa, không quét (MB 25.5) | IMPLEMENTED | PF-07 | content_library.cpp, product_android.cpp | CTest host; Android CI chưa |
-| PT-02 | Library search/sort/filter trên nội dung thật (MB 28.10) | IMPLEMENTED | PT-01 | content_library.cpp (search) | Chưa có UI tìm kiếm |
+| PT-02 | Library search/sort/filter trên nội dung thật (MB 28.10) | IMPLEMENTED | PT-01 | content_library.cpp, universal_search.cpp, product_android.cpp | Search UI + filtered pagination/activation implemented; qualification pending |
 | PT-03 | Continue Session / resume (MB 25.5, 28.12) | IMPLEMENTED | PT-01 | content_library.cpp | Host test; chưa lưu vị trí phát |
 | PT-04 | Gaming Experience / Game Hub (MB 28.7) | PENDING | PT-01 | - | - |
 | PT-05 | Intelligent Game Launch / Quick Play (MB 26.6) | PENDING | PT-04 | - | - |
@@ -57,8 +57,8 @@ Xem mục cuối file.
 | PT-08 | Productivity Workspace (MB 26.12) | PENDING | PT-01 | - | - |
 | PT-09 | Technology Center (MB 25.3) | IMPLEMENTED | PF-04 | product_android.cpp (high contrast) | Còn rất ít điều khiển |
 | PT-10 | Universal Hub (MB 28.5) | IMPLEMENTED | PF-04 | product_android.cpp (mở Android settings) | Chưa là overlay |
-| PT-11 | Intelligent Settings: registry, search, profile, undo (MB 28.6) | PENDING | PF-07 | framework/settings | - |
-| PT-12 | Universal Search nội dung+settings+actions (MB 28.10) | PENDING | PT-02, PT-11 | - | - |
+| PT-11 | Intelligent Settings: registry, search, profile, undo (MB 28.6) | IMPLEMENTED | PF-07 | framework/settings, settings_model.cpp, product_android.cpp | Shared Personal/Console model, persisted profile values, one-step bounded undo; qualification pending |
+| PT-12 | Universal Search nội dung+settings+actions (MB 28.10) | IMPLEMENTED | PT-02, PT-11 | universal_search.cpp, product_android.cpp, PostlainActivity.java | Bounded content/settings/action search + Android query input + activation; qualification pending |
 | PT-13 | Smart Notifications (MB 28.11) | PENDING | PF-11 | - | Cần quyền thông báo |
 | PT-14 | Module Management và Update (MB 25.4) | PENDING | PF-01 | framework/module | Cần manifest ký |
 | PT-15 | Update channels Stable/Beta/Experimental (MB 30.4) | PENDING | PT-14 | - | Cần backend phát hành |
