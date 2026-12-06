@@ -12,7 +12,7 @@ plf_status DistributionTransaction::activate()noexcept{
  if(artifact_.kind!=ArtifactKind::Executable)return PLF_OK;
  if(!modules_)return PLF_INVALID_STATE;
  auto st=modules_->register_downloaded(artifact_);if(st!=PLF_OK){(void)distribution_.rollback(true);return st;}
- st=modules_->activate(artifact_.id);if(st!=PLF_OK){(void)distribution_.rollback(true);return st;}
+ st=modules_->activate(artifact_.id);if(st!=PLF_OK){const auto cleanup=modules_->unregister_downloaded(artifact_.id);(void)distribution_.rollback(cleanup==PLF_OK);return st;}
  return PLF_OK;
 }
 plf_status DistributionTransaction::rollback(bool ok)noexcept{return distribution_.rollback(ok);}
