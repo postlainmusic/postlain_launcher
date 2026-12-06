@@ -1,0 +1,55 @@
+name: POSTLAIN Product Qualification Temporary
+# Temporary branch-only qualification for PR #27; remove before merge.
+on:
+  push:
+    branches: [feat/product-layer-complete]
+    paths:
+      - 'product/**'
+      - 'framework/**'
+      - 'tools/automation/**'
+      - 'tests/engineering_quality/**'
+      - '.github/workflows/product-qualification-temp.yml'
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ninja-build ccache
+      - uses: actions/cache@v4
+        with:
+          path: ~/.ccache
+          key: product-temp-ccache-${{ hashFiles('**/CMakeLists.txt') }}
+          restore-keys: product-temp-ccache-
+      - name: Governance
+        run: |
+          git config --global commit.gpgsign false
+          python3 -m unittest discover -s tests/engineering_quality -v
+          python3 tools/automation/dependency_guard.py --repo . --json
+          python3 tools/automation/product_tracker.py
+      - name: Build and test (full)
+        run: |
+          cmake -S . -B out/core -G Ninja -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          cmake --build out/core --parallel
+          ctest --test-dir out/core --output-on-failure --parallel 4
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Install SDK components
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'ndk;27.2.12479018' 'cmake;3.22.1'
+      - name: Compile Java, JNI arm64 and link (no artifact upload)
+        run: gradle -p product/android assembleDebug --no-daemon

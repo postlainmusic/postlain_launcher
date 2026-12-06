@@ -1,0 +1,74 @@
+# POSTLAIN Product Layer Implementation Tracker
+
+Nguồn tiến độ bền vững giữa các phiên. Nguồn yêu cầu: `docs/MASTER_BLUEPRINT.md` v1.1 và `docs/ECOSYSTEM_MASTER_BLUEPRINT.md` v1.0 tại commit `7b9d831871b740e8ac2c9b20d046837917df9ef4` (truy xuất bằng `git show 7b9d831:docs/MASTER_BLUEPRINT.md`), cùng directive Product Layer của owner. Không suy diễn yêu cầu ngoài các nguồn này.
+
+## Trạng thái
+- `PENDING`: chưa có source hoàn chỉnh.
+- `IMPLEMENTED`: có source, chưa đủ bằng chứng nghiệm thu kỹ thuật.
+- `VERIFIED`: tiêu chí nghiệm thu kỹ thuật đạt, có bằng chứng ghi ở cột Evidence (lệnh/CI). Chỉ trạng thái này được tính vào tỷ lệ.
+- `BLOCKED`: bị chặn bởi yếu tố ngoài (OAuth, backend, thanh toán, thiết bị, pháp lý); ghi rõ blocker.
+
+Nghiệm thu thiết bị vật lý (TECNO KL7) tách riêng: **NOT RUN** cho mọi mục. Tỷ lệ chỉ tính `python3 tools/automation/product_tracker.py`.
+
+## Quy ước tiếp tục phiên
+Đọc file này trước; không quét lại repo, không làm lại mục VERIFIED. Làm mục PENDING/IMPLEMENTED theo cột Depends. Cập nhật tracker trong cùng commit với source.
+
+## Checkpoint
+Xem mục cuối file.
+
+## Yêu cầu
+
+| ID | Yêu cầu (nguồn) | Status | Depends | Source | Evidence / Blocker |
+|---|---|---|---|---|---|
+| PF-01 | Application Bootstrap, Context, Host Services (directive A) | IMPLEMENTED | - | product/application/{application_context,host_services,native_application_host}.cpp | CTest postlain_product_bootstrap (host) |
+| PF-02 | Lifecycle, Session, Surface, Frame (MB 24, ANDROID_PRODUCT_RULES) | IMPLEMENTED | PF-01 | product/application/experience_session.cpp, product/android/src/main/cpp/product_android.cpp | Cần Android CI + lifecycle stress |
+| PF-03 | Resource/Memory/Thread bounded, không thread ẩn (MB 24, 29.3) | IMPLEMENTED | PF-01 | product/application/*, ContentLibrary bounded 256 | Chưa có stress test |
+| PF-04 | State, Navigation, Configuration (MB 28.2) | IMPLEMENTED | PF-01 | product/android/src/main/cpp/product_android.cpp (pfn routes) | - |
+| PF-05 | Device Adaptation: Personal/Console, responsive (MB 28.1) | IMPLEMENTED | PF-04 | product/application/layout.cpp | CTest postlain_product_shell (host) |
+| PF-06 | Error recovery, fault isolation, diagnostics (MB 28.15, 11) | PENDING | PF-01 | - | - |
+| PF-07 | Persistence cục bộ có version, rollback dữ liệu hỏng (MB 08) | IMPLEMENTED | PF-01 | product/application/content_library.cpp | CTest postlain_product_shell (host); Android prefs chưa CI |
+| PF-08 | Security/privacy: SAF, không quét, least privilege (MB 07, ECO 2) | IMPLEMENTED | - | content_library.cpp (chỉ content://), PostlainActivity.java | CTest host; chưa security review |
+| PF-09 | Integrated Qualification (CI host + Android) | PENDING | - | - | - |
+| PF-10 | Readiness gate: boot vào Home chỉ khi thành phần critical sẵn sàng (MB 26.2-3) | PENDING | PF-01 | - | - |
+| PF-11 | Activity Orchestration/Seamless Activity Transition (MB 25.7, 26.15) | PENDING | PF-02 | framework/activity | - |
+| PF-12 | Intelligent Recovery Experience (MB 28.15) | PENDING | PF-06 | - | - |
+| PX-01 | Signature Boot + Splash (ECO 2, MB 26.2) | PENDING | PF-10 | - | Cần asset P gốc, âm thanh gốc |
+| PX-02 | Intelligent Onboarding, có skip (MB 26.1) | IMPLEMENTED | PF-07 | product_android.cpp (màn Explore preview, không persisted) | Chưa đủ: capability detection, personalization |
+| PX-03 | POSTLAIN ID bắt buộc ở lần dùng đầu + kích hoạt (ECO 6) | BLOCKED | PF-07 | - | Blocker: OAuth/backend/email provider chưa có; không giả xác thực |
+| PX-04 | Personal Mode và Console Mode (directive B) | IMPLEMENTED | PF-05 | layout.cpp, product_android.cpp | Host test layout |
+| PX-05 | Adaptive Cinematic Home, nút Continue (MB 28.3) | IMPLEMENTED | PF-04, PF-07 | product_android.cpp | Chưa có hero/artwork |
+| PX-06 | Design System, Visual DNA, tokens (MB 22, 27) | PENDING | - | - | Cần art direction owner |
+| PX-07 | Responsive layout, typography, iconography | IMPLEMENTED | PF-05 | layout.cpp | Typography/icon chưa |
+| PX-08 | Navigation, interaction, focus, controller contract (ECO 2) | IMPLEMENTED | PF-04 | product_android.cpp | Thiếu L1/R1, L2/R2, triangle search |
+| PX-09 | Motion, animation, transition, reduced motion (MB 27.6) | PENDING | PX-06 | - | - |
+| PX-10 | Procedural Sonic Engine (MB 27.8) | PENDING | PX-06 | - | - |
+| PX-11 | Haptic (MB 23) | PENDING | PF-02 | - | - |
+| PX-12 | Accessibility: contrast, scale, reduced motion, parity (MB 28.13) | IMPLEMENTED | PF-04 | product_android.cpp (high contrast) | Còn scale, reduced motion |
+| PX-13 | Input-mode adaptation touch/gamepad/keyboard (MB 21) | PENDING | PX-08 | - | - |
+| PX-14 | Intelligent Discovery tips (MB 28.14) | PENDING | PX-02 | - | - |
+| PF-13 | Original metallic P asset bảo toàn (MB 23) | PENDING | - | assets/branding/appicon.png | Chưa dùng trong render |
+| PT-01 | Universal Library: nguồn được cấp phép, thêm/xóa, không quét (MB 25.5) | IMPLEMENTED | PF-07 | content_library.cpp, product_android.cpp | CTest host; Android CI chưa |
+| PT-02 | Library search/sort/filter trên nội dung thật (MB 28.10) | IMPLEMENTED | PT-01 | content_library.cpp (search) | Chưa có UI tìm kiếm |
+| PT-03 | Continue Session / resume (MB 25.5, 28.12) | IMPLEMENTED | PT-01 | content_library.cpp | Host test; chưa lưu vị trí phát |
+| PT-04 | Gaming Experience / Game Hub (MB 28.7) | PENDING | PT-01 | - | - |
+| PT-05 | Intelligent Game Launch / Quick Play (MB 26.6) | PENDING | PT-04 | - | - |
+| PT-06 | Adaptive Gaming Overlay (MB 26.7) | PENDING | PT-04 | - | Phụ thuộc anti-cheat/OS |
+| PT-07 | POSTLAIN MEDIA (Cinema + Music) (MB 26.8) | PENDING | PT-01 | - | Cần pipeline Media3 |
+| PT-08 | Productivity Workspace (MB 26.12) | PENDING | PT-01 | - | - |
+| PT-09 | Technology Center (MB 25.3) | IMPLEMENTED | PF-04 | product_android.cpp (high contrast) | Còn rất ít điều khiển |
+| PT-10 | Universal Hub (MB 28.5) | IMPLEMENTED | PF-04 | product_android.cpp (mở Android settings) | Chưa là overlay |
+| PT-11 | Intelligent Settings: registry, search, profile, undo (MB 28.6) | PENDING | PF-07 | framework/settings | - |
+| PT-12 | Universal Search nội dung+settings+actions (MB 28.10) | PENDING | PT-02, PT-11 | - | - |
+| PT-13 | Smart Notifications (MB 28.11) | PENDING | PF-11 | - | Cần quyền thông báo |
+| PT-14 | Module Management và Update (MB 25.4) | PENDING | PF-01 | framework/module | Cần manifest ký |
+| PT-15 | Update channels Stable/Beta/Experimental (MB 30.4) | PENDING | PT-14 | - | Cần backend phát hành |
+| PT-16 | Offline entitlement lease (ECO 6) | PENDING | PF-07 | - | Chữ ký server: BLOCKED một phần |
+| PT-17 | Continuity (phone-as-controller, handoff) (MB 25.9) | BLOCKED | PT-16 | - | Cần mạng/backend, thiết bị thứ hai |
+| PT-18 | Adaptive Sharing (MB 25.10) | BLOCKED | PT-16 | - | Cần backend identity |
+| PT-19 | Creator Intelligence add-on (MB 26.11) | BLOCKED | PT-07 | - | Add-on thương mại chưa định phạm vi |
+| PT-20 | Commerce/POSTCOIN/LOSTPAIN (ECO 7-8) | BLOCKED | PT-16 | - | Cấm giao dịch tài chính khi chưa cấp quyền |
+
+## Checkpoint
+- Đã hoàn thành: truy xuất Blueprint, tracker khởi tạo, phân loại 3 lỗi engineering quality (môi trường: `commit.gpgsign`), thư viện nội dung và layout.
+- Đang thực hiện: workflow CI tạm và các mô-đun Foundation (PF-06, PF-10).
+- Tiếp theo: PF-06 → PF-10 → PF-09 (CI Android) → PX-12 → PT-11.
