@@ -3,53 +3,46 @@ package com.postlain.launcher;
 import android.app.Activity;
 import android.graphics.Color;
 import android.os.Bundle;
-import android.view.SurfaceHolder;
-import android.view.SurfaceView;
-import android.widget.FrameLayout;
+import android.view.Gravity;
 import android.widget.TextView;
 
 /**
- * Native-load isolation canary. SurfaceView is known-good on KL7.
- * Loads libpostlain_product_android.so only. No JNI method is invoked.
+ * nativeCreate isolation canary. Native library load is already proven good.
+ * No Surface attach, render, font, foreground, input, or shutdown call.
  */
-public final class PostlainActivity extends Activity implements SurfaceHolder.Callback {
+public final class PostlainActivity extends Activity {
     private TextView status;
-    private boolean libraryLoaded;
+    private native long nativeCreate(int width, int height, boolean firstRun, int[] error);
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.rgb(5, 7, 11));
-        SurfaceView surface = new SurfaceView(this);
-        surface.setBackgroundColor(Color.BLACK);
-        surface.getHolder().addCallback(this);
-        root.addView(surface, new FrameLayout.LayoutParams(-1, -1));
         status = new TextView(this);
+        status.setBackgroundColor(Color.rgb(5, 7, 11));
         status.setTextColor(Color.WHITE);
-        status.setBackgroundColor(0xCC10141C);
         status.setTextSize(18f);
+        status.setGravity(Gravity.CENTER);
         status.setPadding(32, 32, 32, 32);
-        status.setText("POSTLAIN 1.0.7 • NATIVE LOAD CANARY\n\nJava + Surface alive. Native library not loaded yet.");
-        root.addView(status, new FrameLayout.LayoutParams(-1, -2));
-        setContentView(root);
+        status.setText("POSTLAIN 1.0.8 • nativeCreate CANARY\n\nJava host alive. Loading library...");
+        setContentView(status);
 
         status.postDelayed(() -> {
-            status.setText("POSTLAIN 1.0.7 • NATIVE LOAD CANARY\n\nLoading libpostlain_product_android.so...");
             try {
                 System.loadLibrary("postlain_product_android");
-                libraryLoaded = true;
-                status.setText("POSTLAIN 1.0.7 • NATIVE LOAD CANARY\n\nNATIVE LIBRARY LOADED OK.\nNo JNI function has been called.");
+                status.setText("POSTLAIN 1.0.8 • nativeCreate CANARY\n\nLibrary loaded. Calling nativeCreate...");
+                status.postDelayed(() -> {
+                    int[] error = new int[2];
+                    long handle = nativeCreate(640, 360, true, error);
+                    if (handle != 0) {
+                        status.setText("POSTLAIN 1.0.8 • nativeCreate PASS\n\nAll bootstrap stages 1–7 completed.\nHandle created. Surface/render NOT started.");
+                    } else {
+                        status.setText("POSTLAIN 1.0.8 • nativeCreate RETURNED FAILURE\n\nStage: " +
+                                error[0] + "\nStatus: " + error[1]);
+                    }
+                }, 1000L);
             } catch (Throwable t) {
-                status.setText("POSTLAIN 1.0.7 • NATIVE LOAD FAILED\n\n" +
+                status.setText("POSTLAIN 1.0.8 • JAVA/JNI EXCEPTION\n\n" +
                         t.getClass().getName() + "\n" + String.valueOf(t.getMessage()));
             }
-        }, 1500L);
+        }, 1000L);
     }
-
-    @Override public void surfaceCreated(SurfaceHolder holder) {}
-    @Override public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
-        if (!libraryLoaded) status.setText("POSTLAIN 1.0.7 • NATIVE LOAD CANARY\n\nSurface ALIVE: " +
-                width + " x " + height + "\nNative load starts after 1.5 seconds.");
-    }
-    @Override public void surfaceDestroyed(SurfaceHolder holder) {}
 }
