@@ -146,6 +146,14 @@ void space_elements(R& r,std::vector<pfu_element>& e,std::vector<std::string>& t
     for(size_t i=0;i<std::min<size_t>(ids.size(),6);++i)e.push_back(el_s(kKeySpaceBase+i,1,PXC_COMPONENT_BUTTON,kFocusable,.06f*W,.24f*H+float(i)*.09f*H,.88f*W,.07f*H,keep(text,ascii_label(r.lib.entries()[ids[i]].title,label_chars(.88f*W)))));
     e.push_back(el(62,1,PXC_COMPONENT_BUTTON,kFocusable,.06f*W,.86f*H,.88f*W,.08f*H,"Back to Home"));
 }
+void hub_elements(R&r,std::vector<pfu_element>&e,std::vector<std::string>&text){
+ using namespace postlain::product;const float W=float(r.w),H=float(r.h);
+ HubContext ctx{};ctx.console=r.mode==ModePreference::Console;ctx.notifications=true;ctx.library_writable=true;ctx.technology=true;
+ const auto actions=hub_actions(ctx);const char*names[]={"Settings","Search","Notifications","Technology","Switch mode","Add to Library"};
+ e.push_back(el(180,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.06f*W,.06f*H,.88f*W,52,"Universal Hub"));
+ for(size_t i=0;i<actions.size();++i)e.push_back(el(kKeyHubBase+i,1,PXC_COMPONENT_BUTTON,kFocusable,.06f*W,.18f*H+float(i)*.10f*H,.88f*W,.075f*H,names[static_cast<unsigned>(actions[i])]));
+ e.push_back(el(62,1,PXC_COMPONENT_BUTTON,kFocusable,.06f*W,.86f*H,.88f*W,.08f*H,"Back to Home"));
+}
 void settings_elements(R& r,std::vector<pfu_element>& e,std::vector<std::string>& text){
     using namespace postlain::product;
     const bool console=r.mode==ModePreference::Console;
