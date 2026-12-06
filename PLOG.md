@@ -296,3 +296,5 @@ Corrected duplicate lifecycle transitions, shutdown admission, monotonic Surface
 
 ## 2026-12-07 | Product preview controls
 Host CI #169 passed (run 47656472690); Android Java and native link compile-only verification passed (run 47656573226) for lifecycle/navigation checkpoint. Connected preview Library to user-selected Android content URI, Technology to typed contrast setting and private persistence, and Universal Hub to Android Settings. New changes pending repeat compile qualification; not full indexed Library or production release.
+
+Verification: source commit `03d1dde903cad5f69f8aafd50337797657bb7384`, host CI #171 run 47656761680 PASS; Android compile-only run 47656761733 PASS (Java + arm64 native link). Temporary workflow removed. No APK or device test. Full blueprint remains incomplete: verified identity/provider activation, indexed Library, specialized experiences, full settings, accessibility, continuity, commercial/release qualification.
