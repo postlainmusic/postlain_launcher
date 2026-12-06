@@ -76,6 +76,8 @@ public final class PostlainActivity extends Activity
     private native int nativeSetMode(long h,int mode);
     private native int nativeInputSource(long h,int source,String name);
     private native boolean nativeTakeHaptic(long h);
+    private native int nativeTipSeen(long h);
+    private native int nativeSetTipSeen(long h,int seen);
     private native short[] nativeBootChime(long h);
     private native String nativeAccessibility(long h);
     private native int nativeSetAccessibility(long h,String text);
@@ -142,6 +144,8 @@ public final class PostlainActivity extends Activity
             int as=nativeSetAccessibility(handle,a11y);
             if(as!=0)Log.w(TAG,"stored accessibility ignored: "+as);
         }
+        int tipStatus=nativeSetTipSeen(handle,getPreferences(MODE_PRIVATE).getInt("tip_seen",0));
+        if(tipStatus!=0)Log.w(TAG,"stored discovery state ignored: "+tipStatus);
         applyOrientation();
         if(first)playChime();
         if(nativeLibraryRejected(handle)){
@@ -243,6 +247,9 @@ public final class PostlainActivity extends Activity
         if(a11y!=null&&!a11y.equals(getPreferences(MODE_PRIVATE).getString("a11y",null)))
             getPreferences(MODE_PRIVATE).edit().putString("a11y",a11y).apply();
         if(nativeTakeHaptic(handle))pulse();
+        int tipSeen=nativeTipSeen(handle);
+        if(getPreferences(MODE_PRIVATE).getInt("tip_seen",0)!=tipSeen)
+            getPreferences(MODE_PRIVATE).edit().putInt("tip_seen",tipSeen).apply();
         if(!nativeNeedsOnboarding(handle))previewEntered=true;
         boolean contrast=nativeHighContrast(handle);
         if(getPreferences(MODE_PRIVATE).getBoolean("high_contrast",false)!=contrast)
