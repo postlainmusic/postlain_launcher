@@ -58,6 +58,7 @@ public final class PostlainActivity extends Activity
     private native int nativeTakeCommand(long h);
     private native boolean nativeHighContrast(long h);
     private native int nativeFont(long h,byte[] atlas);
+    private native int nativeUnicodeFont(long h,int[] codepoints,byte[] atlas,int glyphWidth,int glyphHeight,int columns);
     private native int nativeSurface(long h,Surface s,int w,int he,long generation);
     private native int nativeSurfaceLost(long h);
     private native int nativeFrame(long h,long now);
@@ -136,7 +137,10 @@ public final class PostlainActivity extends Activity
                 getPreferences(MODE_PRIVATE).getString("library",null),error);
         if(handle==0){fail("bootstrap stage "+error[0],error[1]);return;}
         int fs=nativeFont(handle,createFont());
-        if(fs!=0)fail("font",fs);
+        if(fs!=0){fail("font",fs);return;}
+        int[] unicodeCodepoints=vietnameseCodepoints();
+        fs=nativeUnicodeFont(handle,unicodeCodepoints,createUnicodeFont(unicodeCodepoints),24,40,8);
+        if(fs!=0){fail("unicode font",fs);return;}
         int ms=nativeSetMode(handle,getPreferences(MODE_PRIVATE).getInt("mode",0));
         if(ms!=0){fail("mode",ms);return;}
         String a11y=getPreferences(MODE_PRIVATE).getString("a11y",null);
@@ -426,6 +430,24 @@ public final class PostlainActivity extends Activity
         int st=nativeSurfaceLost(handle);
         if(st!=0)Log.w(TAG,"destroy detach "+st);
         else attached=false;
+    }
+
+    private static int[] vietnameseCodepoints(){
+        // Vietnamese precomposed letters plus combining marks commonly emitted by input methods.
+        String chars="ÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚĂĐĨŨƠàáâãèéêìíòóôõùúăđĩũơƯĂẠẢẤẦẨẪẬẮẰẲẴẶẸẺẼỀỀẾỂỄỆỈỊỌỎỎỎỎỎỐỒỔỖỘỚỜỞỠỢỤỦỨỪỬỮỰỲỴỶỸỳỵỷỹư";
+        return chars.codePoints().distinct().toArray();
+    }
+    private static byte[] createUnicodeFont(int[] codepoints){
+        final int cw=24,ch=40,cols=8,rows=(codepoints.length+cols-1)/cols;
+        Bitmap b=Bitmap.createBitmap(cw*cols,ch*rows,Bitmap.Config.ARGB_8888);
+        try{
+            Canvas canvas=new Canvas(b);Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG|Paint.LINEAR_TEXT_FLAG);
+            p.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));p.setTextSize(32f);p.setColor(Color.WHITE);
+            for(int n=0;n<codepoints.length;++n)canvas.drawText(new String(Character.toChars(codepoints[n])),(n%cols)*cw+2f,(n/cols)*ch+32f,p);
+            int[] px=new int[b.getWidth()*b.getHeight()];byte[] alpha=new byte[px.length];
+            b.getPixels(px,0,b.getWidth(),0,0,b.getWidth(),b.getHeight());
+            for(int n=0;n<px.length;++n)alpha[n]=(byte)(px[n]>>>24);return alpha;
+        }finally{b.recycle();}
     }
 
     private static byte[] createFont(){
