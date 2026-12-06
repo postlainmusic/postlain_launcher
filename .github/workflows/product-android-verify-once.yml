@@ -1,0 +1,28 @@
+name: Product Android compile qualification (temporary)
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/product-android-verify-once.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Android toolchain
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'ndk;27.2.12479018' 'cmake;3.22.1'
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq glslang-tools spirv-tools
+      - name: Compile Java and link Android native library without APK
+        run: gradle -p product/android compileDebugJavaWithJavac externalNativeBuildDebug --build-cache --no-daemon
