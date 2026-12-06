@@ -7,3 +7,5 @@ Uses Application Framework ABI 1.2 without duplicating Platform, Controller or F
 - experience_session.hpp/.cpp: owned Application Framework Experience session, borrowed native-surface lifecycle, monotonic generations.
 
 - Product Host destructor performs best-effort checked shutdown without converting failed cleanup into an unconditional process abort.
+
+- Lifecycle admission closes before cleanup; duplicate foreground/background events are idempotent, and accepted Surface generations remain monotonic after rollback.

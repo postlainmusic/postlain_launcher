@@ -34,12 +34,18 @@ plf_status NativeApplicationHost::surface_created(const ple_surface& surface) no
     return experience_.attach(surface);
 }
 plf_status NativeApplicationHost::surface_destroyed() noexcept {
-    if (!ready_) return PLF_INVALID_STATE;
     return experience_.attached() ? experience_.detach() : static_cast<plf_status>(PLF_OK);
 }
 plf_status NativeApplicationHost::enter_foreground() noexcept {
     if (!ready_) return PLF_INVALID_STATE;
-    auto status = context_.enter_foreground();
+    pfa_snapshot snapshot{};
+    auto status = context_.snapshot(snapshot);
+    if (status != PLF_OK) return status;
+    if (snapshot.state == PFA_SUSPENDED) {
+        status = context_.resume();
+        if (status != PLF_OK) return status;
+    }
+    if (snapshot.state != PFA_ACTIVE) status = context_.enter_foreground();
     if (status != PLF_OK) return status;
     if (services_.activities()) {
         pft_snapshot activity{};
@@ -66,6 +72,10 @@ plf_status NativeApplicationHost::enter_background() noexcept {
             if (status != PLF_OK) return status;
         }
     }
+    pfa_snapshot snapshot{};
+    status = context_.snapshot(snapshot);
+    if (status != PLF_OK) return status;
+    if (snapshot.state == PFA_PREPARED || snapshot.state == PFA_STANDBY || snapshot.state == PFA_SUSPENDED) return PLF_OK;
     return context_.enter_standby();
 }
 plf_status NativeApplicationHost::suspend() noexcept {
@@ -98,6 +108,7 @@ plf_status NativeApplicationHost::resume() noexcept {
     return PLF_OK;
 }
 plf_status NativeApplicationHost::shutdown(uint32_t timeout_ms) noexcept {
+    ready_ = false; // stop admission before releasing any dependency
     if (experience_.valid()) {
         auto status = experience_.destroy();
         if (status != PLF_OK) return status;

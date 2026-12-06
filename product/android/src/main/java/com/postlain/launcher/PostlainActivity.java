@@ -29,7 +29,8 @@ public final class PostlainActivity extends Activity
     private static final String TAG="POSTLAIN-Product";
     private SurfaceView surface;
     private TextView diagnostic;
-    private long handle, generation;
+    private long handle, generation, lastFrameTime;
+    private boolean previewEntered;
     private int surfaceW, surfaceH, renderW=640, renderH=360;
     private boolean nativeLoaded, resumed, attached, framePending, destroyed, surfaceReady;
     private boolean hasPresentedFrame, faulted;
@@ -92,12 +93,12 @@ public final class PostlainActivity extends Activity
 
     private void createSession(){
         if(!nativeLoaded||handle!=0||destroyed)return;
-        boolean first=getPreferences(MODE_PRIVATE).getBoolean("first_run",true);
+        boolean first=!previewEntered;
         int[] error=new int[2];
         handle=nativeCreate(renderW,renderH,first,error);
-        if(handle==0){diagnostic.setText("POSTLAIN bootstrap failed\nstage "+error[0]+" status "+error[1]);return;}
+        if(handle==0){fail("bootstrap stage "+error[0],error[1]);return;}
         int fs=nativeFont(handle,createFont());
-        if(fs!=0)Log.w(TAG,"font status "+fs);
+        if(fs!=0)fail("font",fs);
     }
 
     private void startForSurfaceIfReady(){
@@ -105,7 +106,7 @@ public final class PostlainActivity extends Activity
         Surface actual=surface.getHolder().getSurface();
         if(actual==null||!actual.isValid()||surfaceW<=0||surfaceH<=0)return;
         if(handle==0)createSession();
-        if(handle==0||attached)return;
+        if(handle==0||attached||faulted)return;
         int st=nativeSurface(handle,actual,renderW,renderH,++generation);
         if(st!=0){fail("surface attach",st);return;}
         attached=true;
@@ -114,7 +115,8 @@ public final class PostlainActivity extends Activity
             if(st!=0){fail("foreground",st);return;}
         }
         // A successful unlockAndPost alone does not prove there is UI content.
-        final int firstFrame=nativeFrame(handle,System.nanoTime());
+        lastFrameTime=System.nanoTime();
+        final int firstFrame=nativeFrame(handle,lastFrameTime);
         if(firstFrame!=0){fail("first visible frame",firstFrame);return;}
         hasPresentedFrame=true;
         diagnostic.setVisibility(View.GONE);
@@ -162,22 +164,23 @@ public final class PostlainActivity extends Activity
         Log.e(TAG,where+" status "+status);
     }
     private void persistOnboarding(){
-        if(handle!=0&&!nativeNeedsOnboarding(handle)&&
-           getPreferences(MODE_PRIVATE).getBoolean("first_run",true))
-            getPreferences(MODE_PRIVATE).edit().putBoolean("first_run",false).apply();
+        if(handle!=0&&!nativeNeedsOnboarding(handle))previewEntered=true;
     }
 
     @Override public void doFrame(long t){
         framePending=false;
         if(!resumed||!attached||handle==0||destroyed||!hasPresentedFrame)return;
-        int st=nativeFrame(handle,t);
+        lastFrameTime=Math.max(t,lastFrameTime+1);
+        int st=nativeFrame(handle,lastFrameTime);
         if(st!=0){fail("frame",st);return;}
         scheduleFrame();
     }
     @Override public void surfaceCreated(SurfaceHolder h){ /* Await nonzero surfaceChanged. */ }
     @Override public void surfaceChanged(SurfaceHolder h,int f,int w,int he){
         if(w<=0||he<=0)return;
-        boolean changed=!surfaceReady||surfaceW!=w||surfaceH!=he;
+        int viewW=surface.getWidth(),viewH=surface.getHeight();
+        if(viewW>0&&viewH>0){w=viewW;he=viewH;}
+        boolean changed=surfaceW!=w||surfaceH!=he;
         surfaceW=w;surfaceH=he;surfaceReady=true;
         if(changed)restartForDimensions(w,he);
         else startForSurfaceIfReady();
@@ -186,7 +189,7 @@ public final class PostlainActivity extends Activity
         surfaceReady=false;
         hasPresentedFrame=false;
         stopFrames();
-        if(attached&&handle!=0){
+        if(handle!=0){
             int st=nativeSurfaceLost(handle);
             if(st!=0){fail("surface detach",st);return;}
         }
@@ -196,7 +199,7 @@ public final class PostlainActivity extends Activity
     }
     @Override protected void onResume(){
         super.onResume(); resumed=true;
-        if(attached&&handle!=0){
+        if(attached&&handle!=0&&!faulted){
             int st=nativeForeground(handle);
             if(st!=0){fail("resume foreground",st);return;}
         }
@@ -207,12 +210,14 @@ public final class PostlainActivity extends Activity
         resumed=false; stopFrames();
         if(handle!=0){
             int st=nativeBackground(handle);
-            if(st!=0)Log.w(TAG,"background "+st);
+            if(st!=0)fail("background",st);
         }
         super.onPause();
     }
     @Override public boolean dispatchKeyEvent(KeyEvent e){
         if(!resumed||faulted||!attached||handle==0)return super.dispatchKeyEvent(e);
+        int key=e.getKeyCode();
+        if(key==KeyEvent.KEYCODE_VOLUME_UP||key==KeyEvent.KEYCODE_VOLUME_DOWN||key==KeyEvent.KEYCODE_VOLUME_MUTE||key==KeyEvent.KEYCODE_POWER||key==KeyEvent.KEYCODE_HOME||key==KeyEvent.KEYCODE_BACK)return super.dispatchKeyEvent(e);
         int a=e.getAction();
         if(a!=KeyEvent.ACTION_DOWN&&a!=KeyEvent.ACTION_UP)return super.dispatchKeyEvent(e);
         int st=nativeKey(handle,e.getKeyCode(),a,e.getEventTime()*1000000L);

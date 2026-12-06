@@ -96,6 +96,8 @@ int main() {
     surface.generation = 2;
     CHECK(host.surface_created(surface) == PLF_OK);
     CHECK(host.enter_foreground() == PLF_OK);
+    CHECK(host.enter_foreground() == PLF_OK);
+    CHECK(host.enter_background() == PLF_OK);
     CHECK(host.enter_background() == PLF_OK);
     CHECK(host.suspend() == PLF_OK);
     CHECK(host.resume() == PLF_OK);

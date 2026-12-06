@@ -5,3 +5,7 @@
 - `src/main/cpp/product_android.cpp`: JNI bootstrap stage codes, retained ANativeWindow lease and CPU Composition presentation.
 - `ANDROID_PRODUCT_RULES.md`: Surface and safety invariants.
 This preview uses CPU RGBA8 Composition into ANativeWindow, not a Vulkan-present acceptance claim.
+
+- Preview admission is explicitly non-authenticated and session-local; view dimensions drive resize, frame timestamps are monotonic, and system keys retain Android ownership.
+
+- Native Navigation Framework provides Home, Library, Technology, and one Universal Hub routes; empty/unconnected source states are explicit, not simulated features.
