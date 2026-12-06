@@ -20,18 +20,18 @@ Xem mục cuối file.
 
 | ID | Yêu cầu (nguồn) | Status | Depends | Source | Evidence / Blocker |
 |---|---|---|---|---|---|
-| PF-01 | Application Bootstrap, Context, Host Services (directive A) | IMPLEMENTED | - | product/application/{application_context,host_services,native_application_host}.cpp | CTest postlain_product_bootstrap (host) |
+| PF-01 | Application Bootstrap, Context, Host Services (directive A) | VERIFIED | - | product/application/{application_context,host_services,native_application_host}.cpp | VERIFIED host: postlain_product_bootstrap + foundation_qualification (16 bootstrap lỗi rollback sạch); ASan/UBSan/TSan 84/84 PASS (commit 689fe42) |
 | PF-02 | Lifecycle, Session, Surface, Frame (MB 24, ANDROID_PRODUCT_RULES) | IMPLEMENTED | PF-01 | product/application/experience_session.cpp, product/android/src/main/cpp/product_android.cpp | CTest postlain_product_lifecycle_stress (host, 8×200 chu kỳ surface/suspend/resume PASS, 26 ms); Android CI chưa |
-| PF-03 | Resource/Memory/Thread bounded, không thread ẩn (MB 24, 29.3) | IMPLEMENTED | PF-01 | product/application/*, ContentLibrary bounded 256 | CTest postlain_product_lifecycle_stress + bootstrap 32 vòng (host); chưa sanitizer |
+| PF-03 | Resource/Memory/Thread bounded, không thread ẩn (MB 24, 29.3) | VERIFIED | PF-01 | product/application/*, ContentLibrary bounded 256 | VERIFIED host: lifecycle_stress (8×200 chu kỳ), foundation_qualification (4 thread owner-per-host), ASan/UBSan/TSan 84/84 PASS |
 | PF-04 | State, Navigation, Configuration (MB 28.2) | IMPLEMENTED | PF-01 | product/android/src/main/cpp/product_android.cpp (pfn routes) | - |
 | PF-05 | Device Adaptation: Personal/Console, responsive (MB 28.1) | IMPLEMENTED | PF-04 | product/application/layout.cpp | CTest postlain_product_shell (host) |
-| PF-06 | Error recovery, fault isolation, diagnostics (MB 28.15, 11) | IMPLEMENTED | PF-01 | product/application/recovery.{hpp,cpp}, PostlainActivity.fail() | CTest postlain_product_recovery (host); Java/JNI cần Android CI |
-| PF-07 | Persistence cục bộ có version, rollback dữ liệu hỏng (MB 08) | IMPLEMENTED | PF-01 | product/application/content_library.cpp | CTest postlain_product_shell (host); Android prefs chưa CI |
+| PF-06 | Error recovery, fault isolation, diagnostics (MB 28.15, 11) | VERIFIED | PF-01 | product/application/recovery.{hpp,cpp}, PostlainActivity.fail() | VERIFIED host: postlain_product_recovery + foundation_qualification (10000 fault, ledger bounded); ASan/UBSan/TSan PASS. Hiển thị Android chưa kiểm |
+| PF-07 | Persistence cục bộ có version, rollback dữ liệu hỏng (MB 08) | VERIFIED | PF-01 | product/application/content_library.cpp | VERIFIED host: foundation_qualification (mọi cắt/đảo byte: từ chối nguyên tử, không mất dữ liệu; 256 entries); ASan/UBSan/TSan PASS. Android prefs chưa CI |
 | PF-08 | Security/privacy: SAF, không quét, least privilege (MB 07, ECO 2) | IMPLEMENTED | - | content_library.cpp (chỉ content://), PostlainActivity.java | CTest host; chưa security review |
 | PF-09 | Integrated Qualification (CI host + Android) | PENDING | - | - | - |
-| PF-10 | Readiness gate: boot vào Home chỉ khi thành phần critical sẵn sàng (MB 26.2-3) | IMPLEMENTED | PF-01 | product/application/readiness.{hpp,cpp}, nativeFrame gate | CTest postlain_product_recovery (host); Android CI chưa |
+| PF-10 | Readiness gate: boot vào Home chỉ khi thành phần critical sẵn sàng (MB 26.2-3) | VERIFIED | PF-01 | product/application/readiness.{hpp,cpp}, nativeFrame gate | VERIFIED host: postlain_product_recovery (ReadinessGate timeout/mark/clear); Android nativeFrame gate chưa CI |
 | PF-11 | Activity Orchestration/Seamless Activity Transition (MB 25.7, 26.15) | PENDING | PF-02 | framework/activity | - |
-| PF-12 | Intelligent Recovery Experience (MB 28.15) | IMPLEMENTED | PF-06 | recovery.cpp user_message, PostlainActivity.fail(), library_backup | Thông điệp thường dân + diagnostics riêng; chưa kiểm trên thiết bị |
+| PF-12 | Intelligent Recovery Experience (MB 28.15) | VERIFIED | PF-06 | recovery.cpp user_message, PostlainActivity.fail(), library_backup | VERIFIED host: recovery_test (user_message không chứa status code); chưa kiểm trên thiết bị |
 | PX-01 | Signature Boot + Splash (ECO 2, MB 26.2) | PENDING | PF-10 | - | Cần asset P gốc, âm thanh gốc |
 | PX-02 | Intelligent Onboarding, có skip (MB 26.1) | IMPLEMENTED | PF-07 | product_android.cpp (màn Explore preview, không persisted) | Chưa đủ: capability detection, personalization |
 | PX-03 | POSTLAIN ID bắt buộc ở lần dùng đầu + kích hoạt (ECO 6) | BLOCKED | PF-07 | - | Blocker: OAuth/backend/email provider chưa có; không giả xác thực |
@@ -73,3 +73,6 @@ Xem mục cuối file.
 - Đang thực hiện: PF-09 — chờ Android CI. Workflow tạm cần owner bấm "Approve and run" (run bị `action_required`); không tự duyệt được.
 - Tiếp theo: nối PX-12/PX-13 vào Java/JNI + Settings → PT-11 (settings registry) → PT-12 (search) → PT-16 (lease).
 - Phase 01 (phiên 2026-12-06): PR #27 đã MERGED (ddff99a), nhánh `feat/product-layer-complete` không còn; tiếp tục trên nhánh worktree `laughing-couscous`, cần owner chỉ định PR mới. Host: 4/4 CTest product PASS (thêm lifecycle_stress). Engineering quality 33/36 (3 lỗi môi trường gpgsign đã biết). Blocker VERIFIED: môi trường không có Android SDK/NDK; Android compile/JNI cần `qualification.yml scope=android` (owner approve). Phase 01 VERIFIED: 0/PF-01..08,10,12 (chưa có Android CI, sanitizer, fault-injection bổ sung).
+- Phiên 2026-12-06 (branch `feat/product-foundation-phase01`, từ origin/main): thêm `foundation_qualification_test` (fault injection, rollback, persistence cắt/đảo byte, thread owner, benchmark: boot+experience+shutdown ~136 µs, frame ~8 µs, library load ~5 µs). ASan+UBSan và TSan: 84/84 PASS. Sửa test gpgsign ở repo tạm (2 file test). Engineering quality 36/36 OK. dependency_guard exit 0, repository_intelligence exit 0.
+- CI run 47664994369: plan/host/governance PASS; android FAIL do runner thiếu `glslangValidator`/`spirv-val` (experience/CMakeLists.txt:45). Đã thêm apt `glslang-tools spirv-tools` vào job android của qualification.yml. Chờ run mới để xác nhận JNI/NDK arm64.
+- Chưa VERIFIED: PF-02, PF-04, PF-05, PF-08, PF-09, PF-11 (Android/JNI/Java chờ CI xanh; PF-04/PF-05 chưa có test state/navigation riêng).
