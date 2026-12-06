@@ -1,0 +1,2 @@
+#include "product/application/launch_policy.hpp"
+int main(){using namespace postlain::product;LibraryEntry e;e.kind=ContentKind::Game;e.uri="content://g";e.launch_target="pkg";e.opened_seq=2;e.resume_position_ms=9;auto a=plan_launch(e,true,false);if(a.availability!=LaunchAvailability::NeedsRuntime||!a.resume)return 1;auto b=plan_launch(e,true,true);return b.availability==LaunchAvailability::Ready&&b.target=="pkg"&&b.resume_position_ms==9?0:2;}

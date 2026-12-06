@@ -75,4 +75,10 @@ uint32_t motion_duration_ms(MotionKind kind, const AccessibilityPrefs& prefs) no
     if (kind == MotionKind::Ambient) base = 2400;
     return static_cast<uint32_t>(std::lround(static_cast<float>(base) * motion_scale(prefs)));
 }
+MotionSample motion_sample(MotionKind kind,uint64_t elapsed,const AccessibilityPrefs& prefs)noexcept{
+ const auto duration=motion_duration_ms(kind,prefs);if(duration==0)return {};
+ const float p=std::clamp(static_cast<float>(elapsed)/static_cast<float>(duration),0.0f,1.0f);
+ const float eased=1.0f-(1.0f-p)*(1.0f-p);
+ MotionSample s;s.progress=eased;s.opacity=kind==MotionKind::Ambient?1.0f:0.55f+0.45f*eased;s.offset=kind==MotionKind::Focus?4.0f*(1.0f-eased):12.0f*(1.0f-eased);return s;
+}
 } // namespace postlain::product

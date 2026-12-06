@@ -1,0 +1,2 @@
+#include "product/application/launch_policy.hpp"
+namespace postlain::product {LaunchDecision plan_launch(const LibraryEntry&e,bool target_available,bool runtime_available) noexcept{LaunchDecision d{};d.target=e.launch_target.empty()?e.uri:e.launch_target;d.resume=e.opened_seq!=0;d.resume_position_ms=e.resume_position_ms;if(!target_available){d.availability=LaunchAvailability::Unavailable;return d;}d.availability=(e.kind==ContentKind::Game&&!runtime_available)?LaunchAvailability::NeedsRuntime:LaunchAvailability::Ready;return d;}}

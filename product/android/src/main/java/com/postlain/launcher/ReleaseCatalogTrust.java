@@ -1,0 +1,21 @@
+package com.postlain.launcher;
+import android.util.Base64;
+import java.security.KeyFactory;
+import java.security.PublicKey;
+import java.security.Signature;
+import java.security.spec.X509EncodedKeySpec;
+
+/** Release catalog trust anchor. Production key is injected by signed release config. */
+final class ReleaseCatalogTrust {
+ private static final String KEY_ID=BuildConfig.POSTLAIN_CATALOG_KEY_ID;
+ private static final String SPKI_B64=BuildConfig.POSTLAIN_CATALOG_PUBLIC_KEY;
+ static boolean provisioned(){return KEY_ID!=null&&!KEY_ID.isEmpty()&&SPKI_B64!=null&&!SPKI_B64.isEmpty();}
+ static String keyId(){if(!provisioned())throw new SecurityException("catalog release key not provisioned");return KEY_ID;}
+ static boolean verify(byte[] payload,byte[] signature)throws Exception{
+  if(!provisioned()||payload==null||signature==null||signature.length!=64)throw new SecurityException("missing catalog trust context");
+  byte[] spki=Base64.decode(SPKI_B64,Base64.NO_WRAP);
+  PublicKey key=KeyFactory.getInstance("Ed25519").generatePublic(new X509EncodedKeySpec(spki));
+  Signature verifier=Signature.getInstance("Ed25519");verifier.initVerify(key);verifier.update(payload);return verifier.verify(signature);
+ }
+ private ReleaseCatalogTrust(){}
+}

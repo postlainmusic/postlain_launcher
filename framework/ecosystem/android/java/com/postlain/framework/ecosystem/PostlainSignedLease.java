@@ -37,7 +37,7 @@ public final class PostlainSignedLease {
   public static Claims verify(String jws,byte[] pinnedSpki,String pinnedKid,
       String expectedSubject,String expectedDevice,String expectedPlatform,long now)
       throws Exception {
-    if(Build.VERSION.SDK_INT<33||jws==null||jws.length()>32768||
+    if(jws==null||jws.length()>32768||
        pinnedSpki==null||pinnedSpki.length<40||pinnedKid==null||
        expectedSubject==null||expectedSubject.isEmpty()||
        expectedDevice==null||!expectedDevice.matches("[a-f0-9]{64}")||

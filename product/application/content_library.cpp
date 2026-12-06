@@ -6,7 +6,8 @@
 
 namespace postlain::product {
 namespace {
-constexpr std::string_view kHeader = "PLIB1";
+constexpr std::string_view kHeader = "PLIB2";
+constexpr std::string_view kLegacyHeader = "PLIB1";
 
 std::string lower(std::string_view s) {
     std::string out(s);
@@ -115,6 +116,36 @@ plf_status ContentLibrary::mark_opened(std::string_view uri) noexcept {
     return PLF_NOT_FOUND;
 }
 
+plf_status ContentLibrary::set_metadata(std::string_view uri, std::string_view platform,
+                                        std::string_view collection, std::string_view artwork_uri,
+                                        std::string_view launch_target) noexcept {
+    if (platform.size() > 64 || collection.size() > 64 || launch_target.size() > 256 ||
+        !printable(platform) || !printable(collection) || !printable(launch_target))
+        return PLF_INVALID_ARGUMENT;
+    if (!artwork_uri.empty() && !valid_uri(artwork_uri)) return PLF_INVALID_ARGUMENT;
+    for (auto& e : entries_) {
+        if (e.uri != uri) continue;
+        try {
+            e.platform.assign(platform);
+            e.collection.assign(collection);
+            e.artwork_uri.assign(artwork_uri);
+            e.launch_target.assign(launch_target);
+        } catch (const std::bad_alloc&) {
+            return PLF_OUT_OF_MEMORY;
+        }
+        return PLF_OK;
+    }
+    return PLF_NOT_FOUND;
+}
+plf_status ContentLibrary::set_resume_position(std::string_view uri, uint64_t position_ms) noexcept {
+    for (auto& e : entries_) {
+        if (e.uri != uri) continue;
+        e.resume_position_ms = position_ms;
+        return PLF_OK;
+    }
+    return PLF_NOT_FOUND;
+}
+
 std::vector<size_t> ContentLibrary::search(std::string_view query) const noexcept {
     std::vector<size_t> result;
     try {
@@ -126,6 +157,9 @@ std::vector<size_t> ContentLibrary::search(std::string_view query) const noexcep
         result.clear();
     }
     return result;
+}
+std::vector<size_t> ContentLibrary::filter(ContentKind kind,std::string_view platform,std::string_view collection) const noexcept {
+    std::vector<size_t> out;try{out.reserve(entries_.size());for(size_t i=entries_.size();i-->0;){const auto&e=entries_[i];if(e.kind!=kind)continue;if(!platform.empty()&&e.platform!=platform)continue;if(!collection.empty()&&e.collection!=collection)continue;out.push_back(i);}}catch(const std::bad_alloc&){out.clear();}return out;
 }
 
 const LibraryEntry* ContentLibrary::continue_entry() const noexcept {
@@ -143,7 +177,12 @@ std::string ContentLibrary::serialize() const noexcept {
             escape(out, e.uri); out += '\t';
             escape(out, e.title); out += '\t';
             escape(out, e.mime); out += '\t';
-            out += std::to_string(e.opened_seq);
+            out += std::to_string(e.opened_seq); out += '\t';
+            escape(out, e.platform); out += '\t';
+            escape(out, e.collection); out += '\t';
+            escape(out, e.artwork_uri); out += '\t';
+            escape(out, e.launch_target); out += '\t';
+            out += std::to_string(e.resume_position_ms);
             out += '\n';
         }
         return out;
@@ -154,40 +193,30 @@ std::string ContentLibrary::serialize() const noexcept {
 
 plf_status ContentLibrary::deserialize(std::string_view data) noexcept {
     try {
-        if (data.size() > (kMaxUri + kMaxTitle + kMaxMime + 32) * kMaxEntries + 6)
-            return PLF_INVALID_ARGUMENT;
+        constexpr size_t kRecordBound = kMaxUri + kMaxTitle + kMaxMime + 64 + 64 + kMaxUri + 256 + 96;
+        if (data.size() > kRecordBound * kMaxEntries + 6) return PLF_INVALID_ARGUMENT;
         ContentLibrary next;
-        size_t pos = data.find('\n');
-        if (pos == std::string_view::npos || data.substr(0, pos) != kHeader)
-            return PLF_INVALID_ARGUMENT;
+        size_t pos=data.find('\n');
+        if(pos==std::string_view::npos)return PLF_INVALID_ARGUMENT;
+        const auto header=data.substr(0,pos);
+        const bool legacy=header==kLegacyHeader;
+        if(!legacy&&header!=kHeader)return PLF_INVALID_ARGUMENT;
         ++pos;
-        while (pos < data.size()) {
-            size_t end = data.find('\n', pos);
-            if (end == std::string_view::npos) return PLF_INVALID_ARGUMENT;
-            std::string_view line = data.substr(pos, end - pos);
-            pos = end + 1;
-            std::string_view fields[4];
-            for (int i = 0; i < 3; ++i) {
-                const size_t tab = line.find('\t');
-                if (tab == std::string_view::npos) return PLF_INVALID_ARGUMENT;
-                fields[i] = line.substr(0, tab);
-                line.remove_prefix(tab + 1);
-            }
-            fields[3] = line;
-            std::string uri, title, mime;
-            uint64_t seq = 0;
-            if (!unescape(fields[0], uri) || !unescape(fields[1], title) ||
-                !unescape(fields[2], mime) || !parse_u64(fields[3], seq))
-                return PLF_INVALID_ARGUMENT;
-            const auto status = next.add(uri, title, mime);
-            if (status != PLF_OK) return PLF_INVALID_ARGUMENT;
-            next.entries_.back().opened_seq = seq;
-            next.sequence_ = std::max(next.sequence_, seq);
+        while(pos<data.size()){
+            const size_t end=data.find('\n',pos);if(end==std::string_view::npos)return PLF_INVALID_ARGUMENT;
+            std::string_view line=data.substr(pos,end-pos);pos=end+1;
+            const size_t field_count=legacy?4u:9u;
+            std::string_view fields[9]{};
+            for(size_t i=0;i+1<field_count;++i){const size_t tab=line.find('\t');if(tab==std::string_view::npos)return PLF_INVALID_ARGUMENT;fields[i]=line.substr(0,tab);line.remove_prefix(tab+1);}
+            fields[field_count-1]=line;
+            std::string uri,title,mime,platform,collection,artwork,target;uint64_t seq=0,resume=0;
+            if(!unescape(fields[0],uri)||!unescape(fields[1],title)||!unescape(fields[2],mime)||!parse_u64(fields[3],seq))return PLF_INVALID_ARGUMENT;
+            if(!legacy&&(!unescape(fields[4],platform)||!unescape(fields[5],collection)||!unescape(fields[6],artwork)||!unescape(fields[7],target)||!parse_u64(fields[8],resume)))return PLF_INVALID_ARGUMENT;
+            const auto status=next.add(uri,title,mime);if(status!=PLF_OK)return PLF_INVALID_ARGUMENT;
+            auto& e=next.entries_.back();e.opened_seq=seq;next.sequence_=std::max(next.sequence_,seq);
+            if(!legacy){const auto metadata=next.set_metadata(uri,platform,collection,artwork,target);if(metadata!=PLF_OK)return PLF_INVALID_ARGUMENT;e.resume_position_ms=resume;}
         }
-        *this = std::move(next);
-        return PLF_OK;
-    } catch (const std::bad_alloc&) {
-        return PLF_OUT_OF_MEMORY;
-    }
+        *this=std::move(next);return PLF_OK;
+    } catch(const std::bad_alloc&){return PLF_OUT_OF_MEMORY;}
 }
 } // namespace postlain::product

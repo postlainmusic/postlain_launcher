@@ -24,4 +24,7 @@ struct SettingsEntry {
 // Toggles or cycles one setting. UiScale cycles 1.00 -> 1.15 -> 1.30 -> 1.00.
 void apply_setting(SettingId id, SettingsState& state) noexcept;
 [[nodiscard]] const char* setting_value_text(SettingId id, const SettingsState& state) noexcept;
+struct SettingsUndo { SettingsState previous{}; bool valid=false; };
+void apply_setting_with_undo(SettingId id, SettingsState& state, SettingsUndo& undo) noexcept;
+[[nodiscard]] bool undo_setting(SettingsState& state, SettingsUndo& undo) noexcept;
 } // namespace postlain::product

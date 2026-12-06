@@ -1,0 +1,17 @@
+#pragma once
+#include "product/application/distribution_runtime.hpp"
+#include "product/application/module_runtime.hpp"
+namespace postlain::product {
+class DistributionTransaction final {
+ DistributionRuntime distribution_{};
+ ModuleRuntime* modules_=nullptr;
+ ArtifactSpec artifact_{};
+public:
+ explicit DistributionTransaction(ModuleRuntime* modules=nullptr)noexcept:modules_(modules){}
+ [[nodiscard]] plf_status begin(const ArtifactSpec&,uint64_t,const std::string&)noexcept;
+ [[nodiscard]] plf_status commit_verified(uint64_t,uint64_t,bool,bool)noexcept;
+ [[nodiscard]] plf_status activate()noexcept;
+ [[nodiscard]] plf_status rollback(bool)noexcept;
+ [[nodiscard]] const InstallRecord& record()const noexcept{return distribution_.record();}
+};
+}

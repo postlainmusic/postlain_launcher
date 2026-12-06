@@ -15,11 +15,33 @@ add_library(postlain_product_application STATIC
     application/experience_flow.cpp
     application/controller_map.cpp
     application/settings_model.cpp
+    application/universal_search.cpp
+    application/gaming.cpp
+    application/spaces.cpp
+    application/update_policy.cpp
+    application/entitlement.cpp
+    application/session_state.cpp
+    application/notification_center.cpp
+    application/universal_hub.cpp
+    application/launch_policy.cpp
+    application/module_manager.cpp
+    application/discovery.cpp
+    application/installed_library.cpp
+    application/distribution_layout.cpp
+    application/distribution_runtime.cpp
+    application/distribution_transaction.cpp
+    application/visual_semantics.cpp
+    application/catalog_manifest.cpp
+    application/catalog_canonical.cpp
+    application/module_runtime.cpp
+    application/catalog_wire.cpp
+    application/catalog_json.cpp
+    application/technology_bridge.cpp
 )
 add_library(postlain::product_application ALIAS postlain_product_application)
 target_compile_features(postlain_product_application PUBLIC cxx_std_20)
 target_include_directories(postlain_product_application PUBLIC "${PROJECT_SOURCE_DIR}")
-target_link_libraries(postlain_product_application PUBLIC postlain::application postlain::module postlain::activity)
+target_link_libraries(postlain_product_application PUBLIC postlain::application postlain::module postlain::activity postlain::ecosystem_trust postlain::ecosystem_distribution)
 if(MSVC)
   target_compile_options(postlain_product_application PRIVATE /W4 /permissive-)
 else()
@@ -51,4 +73,87 @@ if(BUILD_TESTING)
   add_executable(postlain_product_experience_settings_test application/experience_settings_test.cpp)
   target_link_libraries(postlain_product_experience_settings_test PRIVATE postlain::product_application)
   add_test(NAME postlain_product_experience_settings COMMAND postlain_product_experience_settings_test)
+  add_executable(postlain_product_universal_search_test application/universal_search_test.cpp)
+  target_link_libraries(postlain_product_universal_search_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_universal_search COMMAND postlain_product_universal_search_test)
+  add_executable(postlain_product_gaming_test application/gaming_test.cpp)
+  target_link_libraries(postlain_product_gaming_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_gaming COMMAND postlain_product_gaming_test)
+  add_executable(postlain_product_spaces_test application/spaces_test.cpp)
+  target_link_libraries(postlain_product_spaces_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_spaces COMMAND postlain_product_spaces_test)
+  add_executable(postlain_product_technology_bridge_test application/technology_bridge_test.cpp)
+  target_link_libraries(postlain_product_technology_bridge_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_technology_bridge COMMAND postlain_product_technology_bridge_test)
+  add_executable(postlain_product_content_library_v2_test application/content_library_v2_test.cpp)
+  target_link_libraries(postlain_product_content_library_v2_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_content_library_v2 COMMAND postlain_product_content_library_v2_test)
+  add_executable(postlain_product_update_policy_test application/update_policy_test.cpp)
+  target_link_libraries(postlain_product_update_policy_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_update_policy COMMAND postlain_product_update_policy_test)
+  add_executable(postlain_product_session_state_test application/session_state_test.cpp)
+  target_link_libraries(postlain_product_session_state_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_session_state COMMAND postlain_product_session_state_test)
+  add_executable(postlain_product_notification_center_test application/notification_center_test.cpp)
+  target_link_libraries(postlain_product_notification_center_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_notification_center COMMAND postlain_product_notification_center_test)
+  add_executable(postlain_product_technology_center_test application/technology_center_test.cpp)
+  target_link_libraries(postlain_product_technology_center_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_technology_center COMMAND postlain_product_technology_center_test)
+  add_executable(postlain_product_universal_hub_test application/universal_hub_test.cpp)
+  target_link_libraries(postlain_product_universal_hub_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_universal_hub COMMAND postlain_product_universal_hub_test)
+  add_executable(postlain_product_launch_policy_test application/launch_policy_test.cpp)
+  target_link_libraries(postlain_product_launch_policy_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_launch_policy COMMAND postlain_product_launch_policy_test)
+  add_executable(postlain_product_module_manager_test application/module_manager_test.cpp)
+  target_link_libraries(postlain_product_module_manager_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_module_manager COMMAND postlain_product_module_manager_test)
+  add_executable(postlain_product_discovery_test application/discovery_test.cpp)
+  target_link_libraries(postlain_product_discovery_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_discovery COMMAND postlain_product_discovery_test)
+  add_executable(postlain_product_installed_library_test application/installed_library_test.cpp)
+  target_link_libraries(postlain_product_installed_library_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_installed_library COMMAND postlain_product_installed_library_test)
+  add_executable(postlain_product_distribution_layout_test application/distribution_layout_test.cpp)
+  target_link_libraries(postlain_product_distribution_layout_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_distribution_layout COMMAND postlain_product_distribution_layout_test)
+  add_executable(postlain_product_distribution_runtime_test application/distribution_runtime_test.cpp)
+  target_link_libraries(postlain_product_distribution_runtime_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_distribution_runtime COMMAND postlain_product_distribution_runtime_test)
+  add_executable(postlain_product_storage_backend_test application/storage_backend_test.cpp)
+  target_link_libraries(postlain_product_storage_backend_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_storage_backend COMMAND postlain_product_storage_backend_test)
+  add_executable(postlain_product_catalog_manifest_test application/catalog_manifest_test.cpp)
+  target_link_libraries(postlain_product_catalog_manifest_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_catalog_manifest COMMAND postlain_product_catalog_manifest_test)
+  add_executable(postlain_product_catalog_canonical_test application/catalog_canonical_test.cpp)
+  target_link_libraries(postlain_product_catalog_canonical_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_catalog_canonical COMMAND postlain_product_catalog_canonical_test)
+  add_executable(postlain_product_catalog_wire_test application/catalog_wire_test.cpp)
+  target_link_libraries(postlain_product_catalog_wire_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_catalog_wire COMMAND postlain_product_catalog_wire_test)
+  add_executable(postlain_product_catalog_json_test application/catalog_json_test.cpp)
+  target_link_libraries(postlain_product_catalog_json_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_catalog_json COMMAND postlain_product_catalog_json_test)
+  add_executable(postlain_product_distribution_transaction_test application/distribution_transaction_test.cpp)
+  target_link_libraries(postlain_product_distribution_transaction_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_distribution_transaction COMMAND postlain_product_distribution_transaction_test)
+  add_executable(postlain_product_phase03_completion_test application/phase03_completion_test.cpp)
+  target_link_libraries(postlain_product_phase03_completion_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_phase03_completion COMMAND postlain_product_phase03_completion_test)
+  add_executable(postlain_product_entitlement_phase04_test application/entitlement_phase04_test.cpp)
+  target_link_libraries(postlain_product_entitlement_phase04_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_entitlement_phase04 COMMAND postlain_product_entitlement_phase04_test)
+
+  get_property(_postlain_product_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+  foreach(_target IN LISTS _postlain_product_targets)
+    if(_target MATCHES "^postlain_product_.*_test$")
+      if(MSVC)
+        target_compile_options(${_target} PRIVATE /W4 /permissive-)
+      else()
+        target_compile_options(${_target} PRIVATE -Wall -Wextra -Wpedantic -Werror)
+      endif()
+    endif()
+  endforeach()
 endif()

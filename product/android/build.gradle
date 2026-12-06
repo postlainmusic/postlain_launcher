@@ -1,8 +1,49 @@
 plugins { id 'com.android.application' version '8.7.3' }
 android {
  namespace 'com.postlain.launcher'; compileSdk 35
- defaultConfig { applicationId 'com.postlain.launcher'; minSdk 26; targetSdk 34; versionCode 114; versionName '1.0.14-dev-preview'; ndk { abiFilters 'arm64-v8a' }; externalNativeBuild { cmake { cppFlags '-std=c++20' } } }
+ defaultConfig {
+  applicationId 'com.postlain.launcher'; minSdk 26; targetSdk 34; versionCode 114; versionName '1.0.14-dev-preview'
+  buildConfigField 'String','POSTLAIN_CATALOG_KEY_ID','"'+(project.findProperty('postlainCatalogKeyId') ?: '')+'"'
+  buildConfigField 'String','POSTLAIN_CATALOG_PUBLIC_KEY','"'+(project.findProperty('postlainCatalogPublicKey') ?: '')+'"'
+  buildConfigField 'String','POSTLAIN_IDENTITY_KEY_ID','"'+(project.findProperty('postlainIdentityKeyId') ?: '')+'"'
+  buildConfigField 'String','POSTLAIN_IDENTITY_PUBLIC_KEY','"'+(project.findProperty('postlainIdentityPublicKey') ?: '')+'"'
+  ndk { abiFilters 'arm64-v8a' }; externalNativeBuild { cmake { cppFlags '-std=c++20' } }
+ }
+ buildFeatures { buildConfig true }
+ sourceSets {
+  main.java.srcDirs += [
+   '../../framework/ecosystem/android/java',
+   '../../framework/integration/android/java'
+  ]
+ }
  ndkVersion '27.2.12479018'
  externalNativeBuild { cmake { path 'CMakeLists.txt'; version '3.22.1' } }
- buildTypes { debug { debuggable true } }
+ signingConfigs {
+  release {
+   def ks=System.getenv('POSTLAIN_ANDROID_KEYSTORE_FILE')
+   def sp=System.getenv('POSTLAIN_ANDROID_KEYSTORE_PASSWORD')
+   def ka=System.getenv('POSTLAIN_ANDROID_KEY_ALIAS')
+   def kp=System.getenv('POSTLAIN_ANDROID_KEY_PASSWORD')
+   if(ks && sp && ka && kp) {
+    storeFile file(ks)
+    storePassword sp
+    keyAlias ka
+    keyPassword kp
+   }
+  }
+ }
+ buildTypes {
+  debug { debuggable true }
+  release {
+   debuggable false
+   minifyEnabled false
+   if(System.getenv('POSTLAIN_ANDROID_KEYSTORE_FILE')) signingConfig signingConfigs.release
+  }
+ }
+}
+
+dependencies {
+ implementation 'androidx.credentials:credentials:1.5.0'
+ implementation 'androidx.credentials:credentials-play-services-auth:1.5.0'
+ implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
 }

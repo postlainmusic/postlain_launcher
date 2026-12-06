@@ -7,7 +7,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-STATUSES = ("PENDING", "IMPLEMENTED", "VERIFIED", "BLOCKED")
+STATUSES = ("PENDING", "PARTIAL", "IMPLEMENTED", "VERIFIED", "BLOCKED")
 ROW = re.compile(r"^\|\s*([A-Z]{2}-\d{2})\s*\|(.*)\|\s*$")
 
 

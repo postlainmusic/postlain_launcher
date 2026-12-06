@@ -44,4 +44,6 @@ enum class MotionKind : uint8_t { Focus, Transition, Ambient };
 // Adaptive Motion: reduced motion sets durations to 0. Motion never blocks input.
 [[nodiscard]] uint32_t motion_duration_ms(MotionKind kind, const AccessibilityPrefs& prefs) noexcept;
 [[nodiscard]] constexpr bool motion_blocks_input(MotionKind) noexcept { return false; }
+struct MotionSample{float progress=1.0f;float opacity=1.0f;float offset=0.0f;};
+[[nodiscard]] MotionSample motion_sample(MotionKind,uint64_t elapsed_ms,const AccessibilityPrefs&)noexcept;
 } // namespace postlain::product
