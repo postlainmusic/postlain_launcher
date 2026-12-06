@@ -25,7 +25,7 @@ POSTLAIN là hệ sinh thái launcher native, Android-first, C++20 là lõi chun
 | Lớp | Công nghệ đang dùng | Nguồn |
 |---|---|---|
 | Native core | C++20 static libraries; public ABI C99 (`plf_*`, `plf_get_api`) | `foundation/abi/`, `CMakeLists.txt` |
-| Build | CMake ≥ 3.21, Ninja và ccache (CI), `include(CTest)` | `CMakeLists.txt`, `.github/workflows/build_apk.yml` |
+| Build | CMake ≥ 3.21, Ninja và ccache (CI), `include(CTest)` | `CMakeLists.txt`, `.github/workflows/build_apk.yml`, `.github/workflows/qualification.yml` |
 | Cảnh báo | `-Wall -Wextra -Wpedantic -Werror` (GCC/Clang), `/W4 /permissive-` (MSVC) | `foundation/CMakeLists.txt`, `product/application/CMakeLists.txt` |
 | Android product | Java `PostlainActivity`, JNI (`product_android.cpp`), NDK 27.2.12479018, AGP 8.7.3, compileSdk 35, minSdk 26, targetSdk 34, chỉ `arm64-v8a` | `product/android/build.gradle`, `product/android/src/main/java/com/postlain/launcher/PostlainActivity.java` |
 | Render Product | CPU RGBA8 Composition ghi vào `ANativeWindow` (lock/unlockAndPost) | `product/android/PHD.md`, `product/android/ANDROID_PRODUCT_RULES.md` |
@@ -99,7 +99,11 @@ python3 tools/automation/repository_intelligence.py --repo . --all --json
 
 ## 6. Workflow CI và APK
 
-- `.github/workflows/build_apk.yml` là workflow thường trực duy nhất đã được owner phê duyệt. Không tạo workflow thường trực mới.
+- Workflow thường trực: `build_apk.yml` (qualification chọn lọc, APK chỉ khi được yêu cầu) và `qualification.yml` (qualification dùng chung, chỉ `workflow_dispatch`, không APK).
+- **CI/CD tự chủ (owner đã ủy quyền):** agent được tự tạo, chỉnh sửa, kích hoạt và theo dõi workflow kiểm thử trong repository; ưu tiên tái sử dụng `qualification.yml` trước khi tạo workflow mới. Workflow tạm phải xóa trước khi hoàn tất PR.
+- Chạy qualification: `gh workflow run qualification.yml --ref <branch> -f scope=<changed|governance|host|android|all> -f base=origin/main`; theo dõi bằng `gh run list` / `gh run watch` / `gh run view --log-failed`; sửa lỗi tại nguyên nhân gốc rồi chạy lại. `scope=changed` bỏ qua thành phần không đổi; host dùng ccache. Android job chỉ `assembleDebug` để biên dịch Java/JNI arm64, **không upload APK**.
+- `workflow_dispatch` chỉ chạy được workflow đã tồn tại trên default branch; workflow mới phải được merge vào `main` (owner) trước khi dispatch theo branch.
+- Ranh giới: không mở rộng quyền `GITHUB_TOKEN` (giữ `contents: read`), không tắt kiểm tra bảo mật, không vượt qua approval gate. Run kích hoạt bởi push của Copilot actor có thể ở `action_required` (cần owner "Approve and run"); khi gặp, báo đúng nguyên nhân. Cấu hình hợp lệ giảm thao tác thủ công: Settings → Actions → General → "Fork pull request workflows"/"Approval for running workflows from contributors" chỉnh theo chính sách của owner, hoặc dùng `workflow_dispatch` thay cho trigger `push`.
 - Trigger tự động: push lên `main` (bỏ qua `*.md`, `assets/`, `feedback/`, `driver_build_only/`).
 - APK chỉ build khi: `workflow_dispatch` với `build_apk: true`, hoặc commit message chứa `[build-apk-once]`. **Không thêm `[build-apk-once]` khi chưa được yêu cầu.**
 - APK hiện tại là fixture chẩn đoán KL7 (`platform/tests/kl7/`), không phải Launcher. Không gọi là bản phát hành.
