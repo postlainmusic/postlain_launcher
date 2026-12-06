@@ -77,6 +77,8 @@ public final class PostlainActivity extends Activity
     private native int nativeInputSource(long h,int source,String name);
     private native boolean nativeTakeHaptic(long h);
     private native short[] nativeBootChime(long h);
+    private native String nativeAccessibility(long h);
+    private native int nativeSetAccessibility(long h,String text);
 
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
@@ -135,6 +137,11 @@ public final class PostlainActivity extends Activity
         if(fs!=0)fail("font",fs);
         int ms=nativeSetMode(handle,getPreferences(MODE_PRIVATE).getInt("mode",0));
         if(ms!=0){fail("mode",ms);return;}
+        String a11y=getPreferences(MODE_PRIVATE).getString("a11y",null);
+        if(a11y!=null){
+            int as=nativeSetAccessibility(handle,a11y);
+            if(as!=0)Log.w(TAG,"stored accessibility ignored: "+as);
+        }
         applyOrientation();
         if(first)playChime();
         if(nativeLibraryRejected(handle)){
@@ -232,6 +239,9 @@ public final class PostlainActivity extends Activity
             getPreferences(MODE_PRIVATE).edit().putInt("mode",mode).apply();
             applyOrientation();
         }
+        String a11y=nativeAccessibility(handle);
+        if(a11y!=null&&!a11y.equals(getPreferences(MODE_PRIVATE).getString("a11y",null)))
+            getPreferences(MODE_PRIVATE).edit().putString("a11y",a11y).apply();
         if(nativeTakeHaptic(handle))pulse();
         if(!nativeNeedsOnboarding(handle))previewEntered=true;
         boolean contrast=nativeHighContrast(handle);
