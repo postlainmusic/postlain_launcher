@@ -24,6 +24,8 @@ int main() {
     CHECK(host.bootstrap(adapter) == PLF_OK);
     CHECK(host.bootstrap(adapter) == PLF_INVALID_STATE);
     CHECK(host.ready());
+    CHECK(host.context().prepared());
+    CHECK(host.ready());
     CHECK(host.create_experience(pfa_experience_config{}) == PLF_INVALID_ARGUMENT);
     pfa_experience_config config{};
     config.struct_size = sizeof(config);
@@ -90,6 +92,7 @@ int main() {
     CHECK(host.surface_destroyed() == PLF_OK);
     CHECK(host.surface_destroyed() == PLF_OK);
     CHECK(host.surface_created(surface) != PLF_OK);
+    CHECK(!host.experience().attached());
     surface.generation = 2;
     CHECK(host.surface_created(surface) == PLF_OK);
     CHECK(host.enter_foreground() == PLF_OK);
@@ -97,6 +100,7 @@ int main() {
     CHECK(host.suspend() == PLF_OK);
     CHECK(host.resume() == PLF_OK);
     CHECK(ui_api->destroy_checked(&ui)==PLF_OK);
+    CHECK(host.shutdown(50) == PLF_OK);
     CHECK(host.shutdown(50) == PLF_OK);
     CHECK(!host.experience().valid());
     CHECK(!host.ready());
