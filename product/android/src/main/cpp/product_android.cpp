@@ -45,7 +45,7 @@ std::string ascii_label(const std::string& in,size_t max_chars){
     if(in.size()>out.size()&&out.size()>=3)out.replace(out.size()-3,3,"...");
     return out;
 }
-size_t label_chars(float width){return width>40.f?size_t(width/12.f)-1:3;}
+size_t label_chars(float width){return width>64.f?size_t(width/24.f)-1:3;}
 pfu_element el_s(uint64_t k,uint64_t p,uint32_t kind,uint32_t flags,float x,float y,float w,float h,const std::string& l){
     auto e=el(k,p,kind,flags,x,y,w,h,"");e.label={l.data(),l.size()};return e;
 }
@@ -465,13 +465,13 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_postlain_launcher_PostlainActivit
 }
 extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeFont(JNIEnv* env,jobject,jlong h,jbyteArray glyphs){
     auto* r=reinterpret_cast<R*>(h);
-    if(!r||!r->comp||!glyphs||env->GetArrayLength(glyphs)!=23040)return PLF_INVALID_ARGUMENT;
+    if(!r||!r->comp||!glyphs||env->GetArrayLength(glyphs)!=92160)return PLF_INVALID_ARGUMENT;
     jbyte* raw=env->GetByteArrayElements(glyphs,nullptr);
     if(!raw)return PLF_OUT_OF_MEMORY;
     pxc_bitmap_font atlas{};
     atlas.struct_size=sizeof(atlas);
-    atlas.glyph_width=12;atlas.glyph_height=20;atlas.columns=16;
-    atlas.first_codepoint=32;atlas.glyph_count=96;atlas.stride_bytes=192;
+    atlas.glyph_width=24;atlas.glyph_height=40;atlas.columns=16;
+    atlas.first_codepoint=32;atlas.glyph_count=96;atlas.stride_bytes=384;
     atlas.alpha8=reinterpret_cast<const uint8_t*>(raw);
     const auto status=pxc_get_api(PXC_ABI_MAJOR,PXC_ABI_MINOR)->font_set(r->comp,&atlas);
     env->ReleaseByteArrayElements(glyphs,raw,JNI_ABORT);
