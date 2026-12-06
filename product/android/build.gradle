@@ -18,7 +18,28 @@ android {
  }
  ndkVersion '27.2.12479018'
  externalNativeBuild { cmake { path 'CMakeLists.txt'; version '3.22.1' } }
- buildTypes { debug { debuggable true } }
+ signingConfigs {
+  release {
+   def ks=System.getenv('POSTLAIN_ANDROID_KEYSTORE_FILE')
+   def sp=System.getenv('POSTLAIN_ANDROID_KEYSTORE_PASSWORD')
+   def ka=System.getenv('POSTLAIN_ANDROID_KEY_ALIAS')
+   def kp=System.getenv('POSTLAIN_ANDROID_KEY_PASSWORD')
+   if(ks && sp && ka && kp) {
+    storeFile file(ks)
+    storePassword sp
+    keyAlias ka
+    keyPassword kp
+   }
+  }
+ }
+ buildTypes {
+  debug { debuggable true }
+  release {
+   debuggable false
+   minifyEnabled false
+   if(System.getenv('POSTLAIN_ANDROID_KEYSTORE_FILE')) signingConfig signingConfigs.release
+  }
+ }
 }
 
 dependencies {
