@@ -39,15 +39,14 @@ export async function completeDeviceTransfer({request,env}) {
    .bind(ts,await hash(b.transfer_token),b.device_hash,b.platform,ts).first();
   if(!transfer)return fail("transfer_expired",401);
 
-  await db.batch([
-   db.prepare("UPDATE native_sessions SET revoked_at=? WHERE user_id=? AND platform=? "+
-    "AND revoked_at IS NULL").bind(ts,transfer.user_id,b.platform),
-   db.prepare("UPDATE devices SET device_hash=?,updated_at=? WHERE user_id=? AND platform=? "+
-    "AND device_hash=?").bind(b.device_hash,ts,transfer.user_id,b.platform,transfer.from_device_hash)
-  ]);
-  const device=await db.prepare("SELECT device_hash FROM devices WHERE user_id=? AND platform=?")
-   .bind(transfer.user_id,b.platform).first();
-  if(!device||device.device_hash!==b.device_hash)return fail("transfer_conflict",409);
+  // Move the device binding first. Revoking every session before proving that move
+  // succeeded could strand the account on a stale/concurrent transfer.
+  const moved=await db.prepare("UPDATE devices SET device_hash=?,updated_at=? WHERE user_id=? "+
+    "AND platform=? AND device_hash=? RETURNING device_hash")
+    .bind(b.device_hash,ts,transfer.user_id,b.platform,transfer.from_device_hash).first();
+  if(!moved||moved.device_hash!==b.device_hash)return fail("transfer_conflict",409);
+  await db.prepare("UPDATE native_sessions SET revoked_at=? WHERE user_id=? AND platform=? "+
+    "AND revoked_at IS NULL").bind(ts,transfer.user_id,b.platform).run();
   return json({transferred:true,old_device_revoked:true,platform:b.platform});
  } catch(_) { return unavailable(); }
 }
