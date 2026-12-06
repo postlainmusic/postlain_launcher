@@ -100,6 +100,7 @@ public final class PostlainActivity extends Activity
     private native short[] nativeBootChime(long h);
     private native String nativeAccessibility(long h);
     private native int nativeSetAccessibility(long h,String text);
+    private native int nativeOverlayCapability(long h,boolean available);
 
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
@@ -170,6 +171,7 @@ public final class PostlainActivity extends Activity
         }
         int tipStatus=nativeSetTipSeen(handle,getPreferences(MODE_PRIVATE).getInt("tip_seen",0));
         if(tipStatus!=0)Log.w(TAG,"stored discovery state ignored: "+tipStatus);
+        nativeOverlayCapability(handle,canGamingOverlay());
         applyOrientation();
         if(first)playChime();
         if(nativeLibraryRejected(handle)){
@@ -496,6 +498,7 @@ public final class PostlainActivity extends Activity
     @Override protected void onResume(){
         super.onResume(); resumed=true;
         if(hasAllFilesAccess()&&!LauncherdataStore.ensureLayout())Log.w(TAG,"launcherdata layout unavailable");
+        if(handle!=0)nativeOverlayCapability(handle,canGamingOverlay());
         if(attached&&handle!=0&&!faulted){
             int st=nativeForeground(handle);
             if(st!=0){fail("resume foreground",st);return;}
