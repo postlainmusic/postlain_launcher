@@ -1,5 +1,5 @@
 import {ISSUER,now,json,fail,random,hash,body,validDevice,validPlatform,
- nativeEnv,ensureHost,verifyGoogle,session,signLease,LEASE_SECONDS}
+ nativeEnv,ensureHost,verifyGoogle,session,signLease,LEASE_SECONDS,nativeGoogleClientId}
  from "./native_security.mjs";
 
 /* Mount these exports under the first-party website's /api/native/* via
