@@ -12,7 +12,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-enum { PXC_ABI_MAJOR=1, PXC_ABI_MINOR=1, PXC_MAX_NODES=512,
+enum { PXC_ABI_MAJOR=1, PXC_ABI_MINOR=2, PXC_MAX_NODES=512,
        PXC_MAX_STYLES=64, PXC_MAX_TEXTURES=32, PXC_MAX_MOTIONS=128,
        PXC_MAX_VOICES=32, PXC_MAX_HAPTICS=32, PXC_MAX_FRAME_SAMPLES=256 };
 typedef struct pxc_runtime pxc_runtime;
@@ -74,6 +74,15 @@ typedef struct pxc_bitmap_font {
   uint32_t first_codepoint, glyph_count, stride_bytes, reserved;
   const uint8_t* alpha8; /* copied, top-left origin grid atlas */
 } pxc_bitmap_font;
+/* ABI 1.2 sparse Unicode fallback. Each cell maps explicitly to a Unicode
+ * scalar, so clients can add Vietnamese or other scripts without allocating
+ * the unused codepoint range between ASCII and those glyphs. */
+typedef struct pxc_glyph_atlas {
+  uint32_t struct_size, glyph_width, glyph_height, columns;
+  uint32_t glyph_count, stride_bytes, reserved[2];
+  const uint32_t* codepoints; /* glyph_count entries, copied */
+  const uint8_t* alpha8;      /* copied grid in the same order */
+} pxc_glyph_atlas;
 typedef struct pxc_motion {
   uint32_t struct_size, property, easing, reserved;
   uint64_t id, node, start_ns, duration_ns;
@@ -207,6 +216,8 @@ typedef struct pxc_api_v1 {
    * REQUIRED returns NOT_FOUND when full scene GPU fidelity is unavailable.
    * Changing mode invalidates cached render output but not scene identity. */
   plf_status (*render_mode_set)(pxc_runtime*,uint32_t mode);
+  /* 1.2: optional sparse Unicode glyph coverage layered over font_set. */
+  plf_status (*glyph_atlas_set)(pxc_runtime*,const pxc_glyph_atlas*);
 } pxc_api_v1;
 const pxc_api_v1* pxc_get_api(uint32_t major,uint32_t minimum_minor);
 #ifdef __cplusplus
