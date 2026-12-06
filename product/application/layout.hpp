@@ -1,0 +1,29 @@
+#pragma once
+#include <cstddef>
+#include <cstdint>
+
+namespace postlain::product {
+enum class Mode : uint8_t { Personal, Console };
+
+struct Layout {
+    Mode mode = Mode::Personal;
+    uint32_t columns = 1;       // item columns in list pages
+    uint32_t rows = 1;          // item rows per page
+    float margin = 0;           // horizontal margin in render pixels
+    float top = 0;              // first content y
+    float row_height = 0;
+    [[nodiscard]] uint32_t per_page() const noexcept { return columns * rows; }
+};
+
+struct Page {
+    size_t first = 0;
+    size_t count = 0;
+    size_t page = 0;
+    size_t pages = 1;
+};
+
+// Console mode for landscape surfaces, Personal otherwise. Pure and allocation-free.
+[[nodiscard]] Layout compute_layout(uint32_t width, uint32_t height) noexcept;
+// Clamps the requested page into range.
+[[nodiscard]] Page paginate(size_t total, uint32_t per_page, size_t page) noexcept;
+} // namespace postlain::product

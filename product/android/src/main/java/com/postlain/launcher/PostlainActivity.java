@@ -2,7 +2,9 @@ package com.postlain.launcher;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.database.Cursor;
 import android.net.Uri;
+import android.provider.OpenableColumns;
 import android.provider.Settings;
 import android.widget.Toast;
 import android.graphics.Bitmap;
@@ -39,7 +41,10 @@ public final class PostlainActivity extends Activity
     private boolean nativeLoaded, resumed, attached, framePending, destroyed, surfaceReady;
     private boolean hasPresentedFrame, faulted;
 
-    private native long nativeCreate(int w,int h,boolean first,boolean contrast,int[] error);
+    private native long nativeCreate(int w,int h,boolean first,boolean contrast,String library,int[] error);
+    private native int nativeLibraryAdd(long h,String uri,String title,String mime);
+    private native String nativeTakeLibrary(long h);
+    private native String nativeTakeOpenUri(long h);
     private native int nativeTakeCommand(long h);
     private native boolean nativeHighContrast(long h);
     private native int nativeFont(long h,byte[] atlas);
@@ -101,7 +106,8 @@ public final class PostlainActivity extends Activity
         if(!nativeLoaded||handle!=0||destroyed)return;
         boolean first=!previewEntered;
         int[] error=new int[2];
-        handle=nativeCreate(renderW,renderH,first,getPreferences(MODE_PRIVATE).getBoolean("high_contrast",false),error);
+        handle=nativeCreate(renderW,renderH,first,getPreferences(MODE_PRIVATE).getBoolean("high_contrast",false),
+                getPreferences(MODE_PRIVATE).getString("library",null),error);
         if(handle==0){fail("bootstrap stage "+error[0],error[1]);return;}
         int fs=nativeFont(handle,createFont());
         if(fs!=0)fail("font",fs);
@@ -175,12 +181,19 @@ public final class PostlainActivity extends Activity
         boolean contrast=nativeHighContrast(handle);
         if(getPreferences(MODE_PRIVATE).getBoolean("high_contrast",false)!=contrast)
             getPreferences(MODE_PRIVATE).edit().putBoolean("high_contrast",contrast).apply();
+        String library=nativeTakeLibrary(handle);
+        if(library!=null)getPreferences(MODE_PRIVATE).edit().putString("library",library).apply();
         int command=nativeTakeCommand(handle);
         try{
+            if(command==3){
+                String target=nativeTakeOpenUri(handle);
+                if(target!=null)openContent(Uri.parse(target));
+                return;
+            }
             if(command==1){
                 Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);
                 pick.setType("*/*");pick.addCategory(Intent.CATEGORY_OPENABLE);
-                pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
                 startActivityForResult(pick,41);
             }else if(command==2)startActivity(new Intent(Settings.ACTION_SETTINGS));
         }catch(RuntimeException ex){Toast.makeText(this,"No compatible Android service",Toast.LENGTH_SHORT).show();}
@@ -190,12 +203,36 @@ public final class PostlainActivity extends Activity
         if(request!=41||result!=RESULT_OK||data==null)return;
         Uri uri=data.getData();
         if(uri==null||!"content".equals(uri.getScheme()))return;
+        if(handle==0)return;
+        try{
+            getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        }catch(RuntimeException ex){
+            Toast.makeText(this,"This source cannot keep read access",Toast.LENGTH_SHORT).show();
+            return;
+        }
+        int st=nativeLibraryAdd(handle,uri.toString(),displayName(uri),getContentResolver().getType(uri));
+        if(st==4)Toast.makeText(this,"Already in your Library",Toast.LENGTH_SHORT).show();
+        else if(st!=0)Toast.makeText(this,"Could not add to Library ("+st+")",Toast.LENGTH_SHORT).show();
+        handleProductAction();
+    }
+
+    private String displayName(Uri uri){
+        try(Cursor c=getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){
+            if(c!=null&&c.moveToFirst()){
+                String name=c.getString(0);
+                if(name!=null&&!name.isEmpty())return name.length()>128?name.substring(0,128):name;
+            }
+        }catch(RuntimeException ignored){}
+        return "Untitled";
+    }
+
+    private void openContent(Uri uri){
         try{
             Intent open=new Intent(Intent.ACTION_VIEW);
             open.setDataAndType(uri,getContentResolver().getType(uri));
             open.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivity(open);
-        }catch(RuntimeException ex){Toast.makeText(this,"No compatible file viewer",Toast.LENGTH_SHORT).show();}
+        }catch(RuntimeException ex){Toast.makeText(this,"No compatible app or access was revoked",Toast.LENGTH_SHORT).show();}
     }
 
     @Override public void doFrame(long t){

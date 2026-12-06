@@ -1,0 +1,188 @@
+#include "product/application/content_library.hpp"
+#include <algorithm>
+#include <cctype>
+#include <new>
+
+namespace postlain::product {
+namespace {
+constexpr std::string_view kHeader = "PLIB1";
+
+std::string lower(std::string_view s) {
+    std::string out(s);
+    for (auto& c : out) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return out;
+}
+
+bool printable(std::string_view s) {
+    for (const unsigned char c : s)
+        if (c < 0x20 || c == 0x7F) return false;
+    return true;
+}
+
+void escape(std::string& out, std::string_view s) {
+    for (const char c : s) {
+        switch (c) {
+        case '\\': out += "\\\\"; break;
+        case '\t': out += "\\t"; break;
+        case '\n': out += "\\n"; break;
+        case '\r': out += "\\r"; break;
+        default: out += c;
+        }
+    }
+}
+
+bool unescape(std::string_view in, std::string& out) {
+    out.clear();
+    for (size_t i = 0; i < in.size(); ++i) {
+        if (in[i] != '\\') { out += in[i]; continue; }
+        if (++i == in.size()) return false;
+        switch (in[i]) {
+        case '\\': out += '\\'; break;
+        case 't': out += '\t'; break;
+        case 'n': out += '\n'; break;
+        case 'r': out += '\r'; break;
+        default: return false;
+        }
+    }
+    return true;
+}
+
+bool parse_u64(std::string_view s, uint64_t& out) {
+    if (s.empty() || s.size() > 19) return false;
+    uint64_t v = 0;
+    for (const char c : s) {
+        if (c < '0' || c > '9') return false;
+        v = v * 10 + static_cast<uint64_t>(c - '0');
+    }
+    out = v;
+    return true;
+}
+
+// Only content:// URIs granted through the Android document picker are admitted.
+bool valid_uri(std::string_view uri) {
+    return uri.size() > 10 && uri.size() <= ContentLibrary::kMaxUri &&
+           uri.substr(0, 10) == "content://" && printable(uri);
+}
+} // namespace
+
+ContentKind ContentLibrary::classify(std::string_view mime) noexcept {
+    if (mime.substr(0, 6) == "video/") return ContentKind::Video;
+    if (mime.substr(0, 6) == "audio/") return ContentKind::Audio;
+    if (mime.substr(0, 6) == "image/") return ContentKind::Image;
+    if (mime == "application/vnd.android.package-archive") return ContentKind::Game;
+    if (mime.substr(0, 5) == "text/" || mime == "application/pdf") return ContentKind::Document;
+    return ContentKind::Other;
+}
+
+plf_status ContentLibrary::add(std::string_view uri, std::string_view title,
+                               std::string_view mime) noexcept {
+    if (!valid_uri(uri) || title.empty() || title.size() > kMaxTitle || !printable(title) ||
+        mime.size() > kMaxMime || !printable(mime))
+        return PLF_INVALID_ARGUMENT;
+    for (const auto& e : entries_)
+        if (e.uri == uri) return PLF_ALREADY_EXISTS;
+    if (entries_.size() >= kMaxEntries) return PLF_QUEUE_FULL;
+    try {
+        LibraryEntry entry;
+        entry.uri.assign(uri);
+        entry.title.assign(title);
+        entry.mime.assign(mime);
+        entry.kind = classify(mime);
+        entries_.push_back(std::move(entry));
+    } catch (const std::bad_alloc&) {
+        return PLF_OUT_OF_MEMORY;
+    }
+    return PLF_OK;
+}
+
+plf_status ContentLibrary::remove(std::string_view uri) noexcept {
+    const auto it = std::find_if(entries_.begin(), entries_.end(),
+                                 [&](const LibraryEntry& e) { return e.uri == uri; });
+    if (it == entries_.end()) return PLF_NOT_FOUND;
+    entries_.erase(it);
+    return PLF_OK;
+}
+
+plf_status ContentLibrary::mark_opened(std::string_view uri) noexcept {
+    for (auto& e : entries_) {
+        if (e.uri != uri) continue;
+        e.opened_seq = ++sequence_;
+        return PLF_OK;
+    }
+    return PLF_NOT_FOUND;
+}
+
+std::vector<size_t> ContentLibrary::search(std::string_view query) const noexcept {
+    std::vector<size_t> result;
+    try {
+        const std::string needle = lower(query);
+        for (size_t i = entries_.size(); i-- > 0;)
+            if (needle.empty() || lower(entries_[i].title).find(needle) != std::string::npos)
+                result.push_back(i);
+    } catch (const std::bad_alloc&) {
+        result.clear();
+    }
+    return result;
+}
+
+const LibraryEntry* ContentLibrary::continue_entry() const noexcept {
+    const LibraryEntry* best = nullptr;
+    for (const auto& e : entries_)
+        if (e.opened_seq && (!best || e.opened_seq > best->opened_seq)) best = &e;
+    return best;
+}
+
+std::string ContentLibrary::serialize() const noexcept {
+    try {
+        std::string out(kHeader);
+        out += '\n';
+        for (const auto& e : entries_) {
+            escape(out, e.uri); out += '\t';
+            escape(out, e.title); out += '\t';
+            escape(out, e.mime); out += '\t';
+            out += std::to_string(e.opened_seq);
+            out += '\n';
+        }
+        return out;
+    } catch (const std::bad_alloc&) {
+        return {};
+    }
+}
+
+plf_status ContentLibrary::deserialize(std::string_view data) noexcept {
+    try {
+        ContentLibrary next;
+        size_t pos = data.find('\n');
+        if (pos == std::string_view::npos || data.substr(0, pos) != kHeader)
+            return PLF_INVALID_ARGUMENT;
+        ++pos;
+        while (pos < data.size()) {
+            size_t end = data.find('\n', pos);
+            if (end == std::string_view::npos) return PLF_INVALID_ARGUMENT;
+            std::string_view line = data.substr(pos, end - pos);
+            pos = end + 1;
+            std::string_view fields[4];
+            for (int i = 0; i < 3; ++i) {
+                const size_t tab = line.find('\t');
+                if (tab == std::string_view::npos) return PLF_INVALID_ARGUMENT;
+                fields[i] = line.substr(0, tab);
+                line.remove_prefix(tab + 1);
+            }
+            fields[3] = line;
+            std::string uri, title, mime;
+            uint64_t seq = 0;
+            if (!unescape(fields[0], uri) || !unescape(fields[1], title) ||
+                !unescape(fields[2], mime) || !parse_u64(fields[3], seq))
+                return PLF_INVALID_ARGUMENT;
+            const auto status = next.add(uri, title, mime);
+            if (status != PLF_OK) return PLF_INVALID_ARGUMENT;
+            next.entries_.back().opened_seq = seq;
+            next.sequence_ = std::max(next.sequence_, seq);
+        }
+        *this = std::move(next);
+        return PLF_OK;
+    } catch (const std::bad_alloc&) {
+        return PLF_OUT_OF_MEMORY;
+    }
+}
+} // namespace postlain::product
