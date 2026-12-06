@@ -399,7 +399,21 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         if(!permissionCenter.requestNextSpecial()){
             permissionBootstrap=false;
             Log.w(TAG,"permission configuration incomplete: "+permissionCenter.status());
+            if(permissionCenter.needsUserRetry())showPermissionRetry();
         }
+    }
+    private void showPermissionRetry(){
+        if(destroyed||permissionCenter==null)return;
+        new AlertDialog.Builder(this)
+          .setTitle("Android access is incomplete")
+          .setMessage("Some POSTLAIN capabilities are still denied. You can continue now and retry the missing Android permissions when ready.")
+          .setPositiveButton("Retry",(d,w)->{
+              permissionCenter.resetRuntimePrompt();
+              permissionBootstrap=true;
+              if(!permissionCenter.requestRuntime())requestNextPermissionSpecial();
+          })
+          .setNegativeButton("Later",null)
+          .show();
     }
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
         super.onRequestPermissionsResult(request,permissions,results);
