@@ -49,6 +49,11 @@ import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.widget.EditText;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.common.BitMatrix;
+import com.google.zxing.qrcode.QRCodeWriter;
 
 /**
  * POSTLAIN Android product host.
@@ -76,6 +81,7 @@ public final class PostlainActivity extends Activity
     private PostlainNativeIdentityClient identityClient;
     private PostlainPermissionCenter permissionCenter;
     private boolean permissionBootstrap;
+    private PostlainQrScanner qrScanner;
 
     private native long nativeCreate(int w,int h,boolean first,boolean contrast,String library,int[] error);
     private native int nativeLibraryAdd(long h,String uri,String title,String mime);
@@ -137,6 +143,7 @@ public final class PostlainActivity extends Activity
         identityIo=Executors.newSingleThreadExecutor();
         identityClient=new PostlainNativeIdentityClient(this,identityIo,getMainExecutor());
         permissionCenter=new PostlainPermissionCenter(this);
+        qrScanner=new PostlainQrScanner(this);
         restoreIdentityLease();
 
         diagnostic.postDelayed(this::beginPermissionBootstrap,350);
@@ -754,25 +761,41 @@ public final class PostlainActivity extends Activity
 
     private void beginIdentityTransfer(){
         if(identityBusy||!identityUnlocked)return;
-        EditText target=new EditText(this);target.setSingleLine(true);
-        target.setHint("64-character target device code");
-        new AlertDialog.Builder(this).setTitle("Move POSTLAIN ID")
-            .setMessage("On the new device open Settings > Receive ID and copy its device code here.")
-            .setView(target).setPositiveButton("Create transfer",(d,w)->{
-                String hash=target.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
-                if(!hash.matches("[a-f0-9]{64}")){
-                    Toast.makeText(this,"Invalid target device code",Toast.LENGTH_LONG).show();return;
-                }
-                identityBusy=true;
-                identityClient.beginDeviceTransfer(hash,new PostlainNativeIdentityClient.Result(){
-                    @Override public void success(String token){
-                        identityBusy=false;
-                        String payload="POSTLAIN-ID-TRANSFER:1:android:"+hash+":"+token;
-                        showCopyableTransferPayload(payload);
-                    }
-                    @Override public void error(String reason){identityFailed(reason);}
-                });
-            }).setNegativeButton("Cancel",null).show();
+        qrScanner.scan("Scan new device QR",new PostlainQrScanner.Result(){
+            @Override public void value(String raw){
+                String hash=parseDeviceQr(raw);
+                if(hash==null){Toast.makeText(PostlainActivity.this,"Invalid device QR",Toast.LENGTH_LONG).show();return;}
+                createTransferFor(hash);
+            }
+            @Override public void error(String reason){if(!"cancelled".equals(reason))showTargetFallback();}
+        });
+    }
+    private String parseDeviceQr(String raw){
+        if(raw==null)return null;
+        String prefix="POSTLAIN-ID-DEVICE:1:android:";
+        if(!raw.startsWith(prefix))return null;
+        String hash=raw.substring(prefix.length()).toLowerCase(java.util.Locale.ROOT);
+        return hash.matches("[a-f0-9]{64}")?hash:null;
+    }
+    private void createTransferFor(String hash){
+        identityBusy=true;
+        identityClient.beginDeviceTransfer(hash,new PostlainNativeIdentityClient.Result(){
+            @Override public void success(String token){
+                identityBusy=false;
+                showQrPayload("Transfer POSTLAIN ID","POSTLAIN-ID-TRANSFER:1:android:"+hash+":"+token,
+                    "Scan this QR on the new device. It expires in 10 minutes.");
+            }
+            @Override public void error(String reason){identityFailed(reason);}
+        });
+    }
+    private void showTargetFallback(){
+        EditText target=new EditText(this);target.setSingleLine(true);target.setHint("64-character target device code");
+        new AlertDialog.Builder(this).setTitle("Enter new device code").setView(target)
+          .setPositiveButton("Create transfer",(d,w)->{
+            String hash=target.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
+            if(hash.matches("[a-f0-9]{64}"))createTransferFor(hash);
+            else Toast.makeText(this,"Invalid target device code",Toast.LENGTH_LONG).show();
+          }).setNegativeButton("Cancel",null).show();
     }
 
     private void receiveIdentityTransfer(){
@@ -784,43 +807,60 @@ public final class PostlainActivity extends Activity
             }catch(Exception ex){runOnUiThread(()->identityFailed("device_identity_failed"));}
         });
     }
-
     private void showReceiveTransferDialog(String deviceCode){
-        EditText payload=new EditText(this);payload.setSingleLine(false);
-        payload.setHint("Paste POSTLAIN-ID-TRANSFER payload");
-        new AlertDialog.Builder(this).setTitle("Receive POSTLAIN ID")
-            .setMessage("This device code:\n"+deviceCode+"\n\nCreate the transfer on the old device, then paste its payload below.")
-            .setView(payload).setPositiveButton("Transfer",(d,w)->completeIdentityTransfer(payload.getText().toString().trim(),deviceCode))
-            .setNegativeButton("Cancel",null).show();
+        String devicePayload="POSTLAIN-ID-DEVICE:1:android:"+deviceCode;
+        showQrPayload("Receive POSTLAIN ID",devicePayload,
+          "Scan this QR with the old device. Then tap Scan transfer QR.",
+          ()->qrScanner.scan("Scan transfer QR",new PostlainQrScanner.Result(){
+            @Override public void value(String raw){completeIdentityTransfer(raw,deviceCode);}
+            @Override public void error(String reason){if(!"cancelled".equals(reason))showTransferFallback(deviceCode);}
+          }));
     }
-
+    private void showTransferFallback(String deviceCode){
+        EditText payload=new EditText(this);payload.setSingleLine(false);payload.setHint("Paste transfer payload");
+        new AlertDialog.Builder(this).setTitle("Paste transfer payload").setView(payload)
+          .setPositiveButton("Transfer",(d,w)->completeIdentityTransfer(payload.getText().toString().trim(),deviceCode))
+          .setNegativeButton("Cancel",null).show();
+    }
     private void completeIdentityTransfer(String payload,String expectedDevice){
         String[] parts=payload.split(":",5);
         if(parts.length!=5||!"POSTLAIN-ID-TRANSFER".equals(parts[0])||!"1".equals(parts[1])||
            !"android".equals(parts[2])||!expectedDevice.equals(parts[3])||
            !parts[4].matches("[A-Za-z0-9_-]{32,128}")){
-            Toast.makeText(this,"Invalid or wrong-device transfer payload",Toast.LENGTH_LONG).show();return;
+            Toast.makeText(this,"Invalid or wrong-device transfer QR",Toast.LENGTH_LONG).show();return;
         }
         identityBusy=true;
         identityClient.completeDeviceTransfer(parts[4],new PostlainNativeIdentityClient.Result(){
             @Override public void success(String ignored){
-                identityBusy=false;
-                lockIdentity("device_transfer_completed");
-                Toast.makeText(PostlainActivity.this,
-                    "Device moved. Sign in with Google once on this device to finish.",Toast.LENGTH_LONG).show();
+                identityBusy=false;lockIdentity("device_transfer_completed");
+                Toast.makeText(PostlainActivity.this,"Device moved. Sign in with Google once to finish.",Toast.LENGTH_LONG).show();
             }
             @Override public void error(String reason){identityFailed(reason);}
         });
     }
-
+    private void showQrPayload(String title,String payload,String message){showQrPayload(title,payload,message,null);}
+    private void showQrPayload(String title,String payload,String message,Runnable action){
+        try{
+            BitMatrix bits=new QRCodeWriter().encode(payload,BarcodeFormat.QR_CODE,720,720);
+            Bitmap bitmap=Bitmap.createBitmap(720,720,Bitmap.Config.ARGB_8888);
+            for(int y=0;y<720;y++)for(int x=0;x<720;x++)bitmap.setPixel(x,y,bits.get(x,y)?Color.BLACK:Color.WHITE);
+            ImageView image=new ImageView(this);image.setImageBitmap(bitmap);image.setAdjustViewBounds(true);
+            EditText text=new EditText(this);text.setText(payload);text.setSelectAllOnFocus(true);
+            LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.addView(image);box.addView(text);
+            AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle(title).setMessage(message).setView(box)
+              .setNeutralButton("Copy",(d,w)->copyTransfer(payload)).setNegativeButton("Close",null);
+            if(action!=null)b.setPositiveButton("Scan transfer QR",(d,w)->action.run());
+            b.show();
+        }catch(Exception ex){showCopyableTransferPayload(payload);}
+    }
+    private void copyTransfer(String payload){
+        android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+        if(cm!=null)cm.setPrimaryClip(android.content.ClipData.newPlainText("POSTLAIN ID",payload));
+    }
     private void showCopyableTransferPayload(String payload){
         EditText value=new EditText(this);value.setText(payload);value.setSelectAllOnFocus(true);value.setSingleLine(false);
-        new AlertDialog.Builder(this).setTitle("Transfer payload")
-            .setMessage("Valid for 10 minutes and only for the target device. Copy this to the new device.")
-            .setView(value).setPositiveButton("Copy",(d,w)->{
-                android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
-                if(cm!=null)cm.setPrimaryClip(android.content.ClipData.newPlainText("POSTLAIN ID transfer",payload));
-            }).setNegativeButton("Close",null).show();
+        new AlertDialog.Builder(this).setTitle("POSTLAIN ID payload").setView(value)
+          .setPositiveButton("Copy",(d,w)->copyTransfer(payload)).setNegativeButton("Close",null).show();
     }
 
     private void signOutIdentity(){
