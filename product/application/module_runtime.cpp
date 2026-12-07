@@ -3,7 +3,11 @@
 namespace postlain::product {
 static plf_string_view sv(const std::string&s){return{s.data(),s.size()};}
 ModuleRuntime::~ModuleRuntime()noexcept{(void)shutdown();}
-plf_status ModuleRuntime::initialize(ApplicationContext&app,ModuleManager&m)noexcept{if(registry_)return PLF_INVALID_STATE;api_=pfm_get_api(PFM_ABI_MAJOR,PFM_ABI_MINOR);if(!api_)return PLF_INCOMPATIBLE_SERVICE;auto s=api_->create(app.borrowed_application(),&registry_);if(s!=PLF_OK){api_=nullptr;return s;}manager_=&m;return PLF_OK;}
+plf_status ModuleRuntime::initialize(ApplicationContext&app,ModuleManager&m,pfm_registry* existing)noexcept{
+ if(registry_)return PLF_INVALID_STATE;api_=pfm_get_api(PFM_ABI_MAJOR,PFM_ABI_MINOR);if(!api_)return PLF_INCOMPATIBLE_SERVICE;
+ if(existing){registry_=existing;owns_registry_=false;}else{auto s=api_->create(app.borrowed_application(),&registry_);if(s!=PLF_OK){api_=nullptr;return s;}owns_registry_=true;}
+ manager_=&m;return PLF_OK;
+}
 plf_status ModuleRuntime::register_downloaded(const ArtifactSpec&s)noexcept{
  if(!api_||!registry_||!manager_||s.kind!=ArtifactKind::Executable||s.id.empty()||!s.version)return PLF_INVALID_ARGUMENT;
  pfm_manifest manifest{};manifest.struct_size=sizeof(manifest);manifest.kind=PFM_EXTENSION;
@@ -20,5 +24,11 @@ plf_status ModuleRuntime::activate(const std::string&id)noexcept{if(!api_||!regi
 plf_status ModuleRuntime::suspend(const std::string&id)noexcept{if(!api_||!registry_||!manager_)return PLF_INVALID_STATE;auto s=api_->suspend(registry_,sv(id));if(s==PLF_OK&&!manager_->transition(id,ModuleState::Suspended))return PLF_INVALID_STATE;return s;}
 plf_status ModuleRuntime::resume(const std::string&id)noexcept{if(!api_||!registry_||!manager_)return PLF_INVALID_STATE;auto s=api_->resume(registry_,sv(id));if(s==PLF_OK&&!manager_->transition(id,ModuleState::Active))return PLF_INVALID_STATE;return s;}
 plf_status ModuleRuntime::stop(const std::string&id,uint32_t timeout)noexcept{if(!api_||!registry_||!manager_)return PLF_INVALID_STATE;auto s=api_->stop(registry_,sv(id),timeout);if(s==PLF_OK&&!manager_->transition(id,ModuleState::Installed))return PLF_INVALID_STATE;return s;}
-plf_status ModuleRuntime::shutdown()noexcept{if(!registry_){api_=nullptr;manager_=nullptr;return PLF_OK;}if(!api_)return PLF_INVALID_STATE;pfm_snapshot snap{};snap.struct_size=sizeof(snap);auto s=api_->snapshot(registry_,&snap);if(s!=PLF_OK)return s;if(snap.registered_modules)return PLF_INVALID_STATE;s=api_->destroy_checked(&registry_);if(s==PLF_OK){api_=nullptr;manager_=nullptr;}return s;}
+plf_status ModuleRuntime::shutdown()noexcept{
+ if(!registry_){api_=nullptr;manager_=nullptr;owns_registry_=false;return PLF_OK;}if(!api_)return PLF_INVALID_STATE;
+ pfm_snapshot snap{};snap.struct_size=sizeof(snap);auto s=api_->snapshot(registry_,&snap);if(s!=PLF_OK)return s;
+ if(manager_&&!manager_->modules().empty())return PLF_INVALID_STATE;
+ if(owns_registry_){if(snap.registered_modules)return PLF_INVALID_STATE;s=api_->destroy_checked(&registry_);if(s!=PLF_OK)return s;}
+ registry_=nullptr;api_=nullptr;manager_=nullptr;owns_registry_=false;return PLF_OK;
+}
 }
