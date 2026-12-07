@@ -16,7 +16,7 @@ plf_status CatalogManifest::register_with(pfed_catalog*c,const pfed_trust&t)cons
  const auto*api=pfed_get_api(PFED_ABI_MAJOR,PFED_ABI_MINOR);if(!api||!c)return PLF_INVALID_ARGUMENT;
  for(const auto&e:entries_){
   pfed_package p{};p.struct_size=sizeof(p);p.kind=e.artifact.kind==ArtifactKind::Apk?PFED_TYPE_UPDATE:(e.artifact.kind==ArtifactKind::Executable?PFED_TYPE_EXTENSION:PFED_TYPE_THEME);
-  p.channel=e.channel;p.id={e.artifact.id.data(),e.artifact.id.size()};p.issuer={e.issuer.data(),e.issuer.size()};p.version=e.artifact.version;p.minimum_abi=e.artifact.minimum_abi;p.capabilities=e.capabilities;p.protected_brand_id=e.protected_brand_id;p.byte_size=e.artifact.byte_size;p.hash=e.artifact.digest;
+  p.channel=e.channel;p.id={e.artifact.id.data(),e.artifact.id.size()};p.issuer={e.issuer.data(),e.issuer.size()};p.version=e.artifact.version;p.minimum_abi=e.artifact.minimum_abi;p.capabilities=e.capabilities;p.protected_brand_id=e.protected_brand_id;p.byte_size=e.artifact.byte_size;p.hash=e.artifact.digest;p.signature={reinterpret_cast<const char*>(e.signature.data()),e.signature.size()};
   auto s=api->register_signed(c,&p,e.signed_payload.data(),e.signed_payload.size(),&t);if(s!=PLF_OK)return s;
  }return PLF_OK;
 }
