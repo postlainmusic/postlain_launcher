@@ -82,6 +82,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private PostlainPermissionCenter permissionCenter;
     private boolean permissionBootstrap;
     private PostlainQrScanner qrScanner;
+    private DistributionCoordinator distribution;
 
     private native long nativeCreate(int w,int h,boolean first,boolean contrast,String library,int[] error);
     private native int nativeLibraryAdd(long h,String uri,String title,String mime);
@@ -121,6 +122,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private native int nativeNotificationCapability(long h,boolean available);
     private native int nativeInstalledAdd(long h,String pkg,String label);
     private native String nativeTakeLaunchPackage(long h);
+    private native int nativeActivateDownloadedModule(long h,String id,long version,long capabilities);
 
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
@@ -144,6 +146,8 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         identityClient=new PostlainNativeIdentityClient(this,identityIo,getMainExecutor());
         permissionCenter=new PostlainPermissionCenter(this);
         qrScanner=new PostlainQrScanner(this);
+        distribution=new DistributionCoordinator(this,identityIo,getMainExecutor(),
+            (id,version,capabilities)->handle==0?1:nativeActivateDownloadedModule(handle,id,version,capabilities));
         restoreIdentityLease();
 
         // PermissionCenter is the sole bootstrap orchestrator. Do not launch a second
@@ -175,6 +179,12 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
                 Log.e(TAG,"startup",t);
             }
         });
+    }
+
+    /** Explicit Product update/module entrypoint. Never called by permission bootstrap. */
+    void installSignedArtifact(String artifactId,long currentVersion,long platformAbi,DistributionCoordinator.Result result){
+        if(distribution==null)throw new IllegalStateException("distribution unavailable");
+        distribution.install(artifactId,currentVersion,platformAbi,result);
     }
 
     private void createSession(){
