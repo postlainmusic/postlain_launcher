@@ -25,6 +25,7 @@ final class PostlainPermissionCenter {
   static final int SPECIAL_REQUEST=0x5042;
   private final Activity activity;
   private int specialCursor;
+  private int specialAttemptedMask;
   private boolean runtimePrompted;
   PostlainPermissionCenter(Activity activity){this.activity=activity;}
 
@@ -61,8 +62,8 @@ final class PostlainPermissionCenter {
   }
   boolean runtimePrompted(){return runtimePrompted;}
   boolean runtimeComplete(){return missingRuntime().length==0;}
-  boolean needsUserRetry(){return runtimePrompted&&!runtimeComplete();}
-  void resetRuntimePrompt(){runtimePrompted=false;}
+  boolean needsUserRetry(){return (runtimePrompted&&!runtimeComplete())||(specialAttemptedMask!=0&&!complete());}
+  void resetRuntimePrompt(){runtimePrompted=false;specialCursor=0;specialAttemptedMask=0;}
 
   boolean allFiles(){
     return Build.VERSION.SDK_INT<30||Environment.isExternalStorageManager();
@@ -95,6 +96,7 @@ final class PostlainPermissionCenter {
   boolean requestNextSpecial(){
     for(int n=0;n<6;n++){
       int which=(specialCursor++)%6;
+      if((specialAttemptedMask&(1<<which))!=0)continue;
       Intent i=null;
       if(which==0&&!allFiles()&&Build.VERSION.SDK_INT>=30)
         i=new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,packageUri());
@@ -109,6 +111,7 @@ final class PostlainPermissionCenter {
       else if(which==5&&!exactAlarms()&&Build.VERSION.SDK_INT>=31)
         i=new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,packageUri());
       if(i!=null){
+        specialAttemptedMask|=1<<which;
         try{activity.startActivityForResult(i,SPECIAL_REQUEST);return true;}
         catch(RuntimeException ignored){}
       }
