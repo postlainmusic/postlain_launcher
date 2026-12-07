@@ -182,7 +182,14 @@ public final class PostlainNativeIdentityClient {
       if(claims.revision<previous)throw new SecurityException("Entitlement revision rollback");
     }
     long elapsed=SystemClock.elapsedRealtime()/1000L;
-    store.write("postlain_trusted_clock",(observedNow+":"+elapsed).getBytes(StandardCharsets.US_ASCII));
+    long anchorWall=observedNow;
+    byte[] clockBytes=store.read("postlain_trusted_clock");
+    if(clockBytes!=null){
+      String[] clock=new String(clockBytes,StandardCharsets.US_ASCII).split(":",-1);
+      if(clock.length!=2)throw new SecurityException("Corrupt trusted clock");
+      anchorWall=Math.max(anchorWall,Long.parseLong(clock[0]));
+    }
+    store.write("postlain_trusted_clock",(anchorWall+":"+elapsed).getBytes(StandardCharsets.US_ASCII));
     store.write("postlain_trusted_revision",Long.toString(claims.revision).getBytes(StandardCharsets.US_ASCII));
   }
 
