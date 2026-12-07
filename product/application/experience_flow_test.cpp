@@ -82,7 +82,7 @@ int main() {
     }
 
     // Home requires both a finished boot and the POSTLAIN ID gate. Production gate stays closed.
-    UnconfiguredIdentityProvider closed_provider;
+    RuntimeIdentityProvider closed_provider;
     IdentityGate closed(closed_provider);
     (void)closed.authenticate();
     CHECK(!home_reachable(BootPhase::Ready, closed));
