@@ -5,11 +5,15 @@ import java.security.MessageDigest;
 final class DistributionDownloader {
  static final class Result { final File file;final long size;final byte[] sha256;Result(File f,long s,byte[] h){file=f;size=s;sha256=h;} }
  static Result download(String baseUrl,String objectKey,String artifactId,long expectedSize)throws IOException{
-  if(baseUrl==null||!baseUrl.startsWith("https://")||!safeKey(objectKey)||!safeId(artifactId)||expectedSize<=0)throw new IOException("invalid download request");
+  if(baseUrl==null||!baseUrl.equals(BuildConfig.POSTLAIN_DISTRIBUTION_ORIGIN)||!safeKey(objectKey)||!safeId(artifactId)||expectedSize<=0)throw new IOException("invalid download request");
   if(!LauncherdataStore.ensureLayout())throw new IOException("launcherdata unavailable");
-  URL u=new URL(baseUrl+"/v1/artifacts/"+encodePath(objectKey));URLConnection raw=u.openConnection();if(!(raw instanceof HttpURLConnection))throw new IOException("https required");
+  URL root=new URL(baseUrl),u=new URL(root,"/v1/artifacts/"+encodePath(objectKey));
+  if(!"https".equalsIgnoreCase(root.getProtocol())||root.getUserInfo()!=null||root.getPort()!=-1||
+     !root.getHost().equalsIgnoreCase(u.getHost())||u.getUserInfo()!=null||u.getPort()!=-1)throw new IOException("untrusted artifact origin");
+  URLConnection raw=u.openConnection();if(!(raw instanceof HttpURLConnection))throw new IOException("https required");
   HttpURLConnection c=(HttpURLConnection)raw;c.setConnectTimeout(15000);c.setReadTimeout(30000);c.setInstanceFollowRedirects(false);c.setRequestProperty("Accept","application/octet-stream");
   int status=c.getResponseCode();if(status!=200)throw new IOException("http "+status);
+  String type=c.getContentType();if(type==null||!type.toLowerCase(java.util.Locale.ROOT).startsWith("application/octet-stream"))throw new IOException("artifact content type");
   long declared=c.getContentLengthLong();if(declared>0&&declared!=expectedSize)throw new IOException("size mismatch");
   File dst=LauncherdataStore.stage(artifactId),tmp=new File(dst.getParentFile(),dst.getName()+".tmp");if(tmp.exists()&&!tmp.delete())throw new IOException("stale temp");
   long total=0;MessageDigest md;try{md=MessageDigest.getInstance("SHA-256");}catch(Exception e){throw new IOException(e);}
