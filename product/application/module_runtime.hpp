@@ -7,10 +7,10 @@
 namespace postlain::product {
 struct ArtifactSpec;
 class ModuleRuntime final{
- const pfm_api_v1* api_=nullptr;pfm_registry* registry_=nullptr;ModuleManager* manager_=nullptr;
+ const pfm_api_v1* api_=nullptr;pfm_registry* registry_=nullptr;ModuleManager* manager_=nullptr;bool owns_registry_=false;
 public:
  ~ModuleRuntime()noexcept;
- [[nodiscard]] plf_status initialize(ApplicationContext&,ModuleManager&)noexcept;
+ [[nodiscard]] plf_status initialize(ApplicationContext&,ModuleManager&,pfm_registry* existing=nullptr)noexcept;
  [[nodiscard]] plf_status register_downloaded(const ArtifactSpec&)noexcept;
  [[nodiscard]] plf_status unregister_downloaded(const std::string&)noexcept;
  [[nodiscard]] plf_status activate(const std::string&)noexcept;
