@@ -54,7 +54,7 @@ Use `python3 tools/automation/repository_intelligence.py --repo . --all --json`;
 - Ecosystem ABI: 1.1
 - Ecosystem Local ABI: 1.1
 - Ecosystem Trust ABI: 1.0
-- Ecosystem Distribution ABI: 1.0
+- Ecosystem Distribution ABI: 2.0
 - Ecosystem Social ABI: 1.0
 - Ecosystem Governance ABI: 1.0
 - Ecosystem Orchestration ABI: 1.0
@@ -64,7 +64,8 @@ Use `python3 tools/automation/repository_intelligence.py --repo . --all --json`;
 - Platform CTest registrations: 19
 - Experience CTest registrations: 8
 - Framework CTest registrations: 33
-- Total CTest registrations: 79
+- Product CTest registrations: 33
+- Total CTest registrations: 112
 <!-- POSTLAIN-FACTS:END -->
 
 - `framework/ecosystem/backend/functions/`: standalone Pages-compatible first-party native auth and signed entitlement routes. Code is **not** deployed to the protected separate website; D1 migration not applied.
