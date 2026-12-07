@@ -23,17 +23,20 @@ enum class ControllerFamily : uint8_t { Touch, PlayStation, Xbox, Nintendo, Keyb
 // Entry prompt for the first screen, e.g. "Press A or touch anywhere to enter".
 [[nodiscard]] std::string enter_prompt(ControllerFamily family);
 
-// Source of a verified POSTLAIN ID session. Production wiring is UnconfiguredIdentityProvider
-// until the backend exists; tests inject their own provider. Never a local or guest value.
+// Source of a verified POSTLAIN ID session. Production wiring starts locked and may only
+// be marked verified after the Android host has cryptographically verified a server lease.
 class IdentityProvider {
 public:
     virtual ~IdentityProvider() = default;
     [[nodiscard]] virtual plf_status verify() noexcept = 0;
 };
 
-class UnconfiguredIdentityProvider final : public IdentityProvider {
+class RuntimeIdentityProvider final : public IdentityProvider {
 public:
-    [[nodiscard]] plf_status verify() noexcept override { return PLF_INCOMPATIBLE_SERVICE; }
+    [[nodiscard]] plf_status verify() noexcept override { return verified_ ? PLF_OK : PLF_INCOMPATIBLE_SERVICE; }
+    void set_verified(bool verified) noexcept { verified_ = verified; }
+private:
+    bool verified_ = false;
 };
 
 // Mandatory gate: access is granted only after the provider returns PLF_OK.
@@ -43,6 +46,7 @@ public:
     [[nodiscard]] plf_status authenticate() noexcept;
     [[nodiscard]] bool authenticated() const noexcept { return authenticated_; }
     [[nodiscard]] plf_status last_status() const noexcept { return last_; }
+    void lock() noexcept { authenticated_ = false; last_ = PLF_INCOMPATIBLE_SERVICE; }
 
 private:
     IdentityProvider* provider_;
