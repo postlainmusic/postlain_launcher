@@ -16,6 +16,10 @@ class DistributionCatalogReleaseTests(unittest.TestCase):
    first=out.read_bytes();e=json.loads(first)[0]
    self.assertEqual(e["kind"],2);self.assertEqual(e["channel"],1);self.assertEqual(len(e["sha256"]),64);self.assertEqual(len(base64.b64decode(e["signature"])),64)
    subprocess.run(cmd,check=True,capture_output=True,text=True);self.assertEqual(first,out.read_bytes())
+   # The emitted signature must not verify after canonical payload tampering.
+   e["version"]+=1
+   sys.path.insert(0,str(TOOL.parent));import build_distribution_catalog as release
+   with self.assertRaises(RuntimeError): release.verify(release.canonical(e),e["signature"],pub)
  def test_unsafe_object_key_fails_closed(self):
   with tempfile.TemporaryDirectory() as td:
    d=Path(td);a=d/"a";a.write_bytes(b"x");priv=d/"p";pub=d/"q";out=d/"o"
