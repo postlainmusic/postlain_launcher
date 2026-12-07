@@ -2,7 +2,9 @@ plugins { id 'com.android.application' version '8.7.3' }
 android {
  namespace 'com.postlain.launcher'; compileSdk 35
  defaultConfig {
-  applicationId 'com.postlain.launcher'; minSdk 26; targetSdk 34; versionCode 114; versionName '1.0.14-dev-preview'
+  def releaseVersionCode=(project.findProperty('postlainVersionCode') ?: '114') as Integer
+  def releaseVersionName=(project.findProperty('postlainVersionName') ?: '1.0.14-dev-preview') as String
+  applicationId 'com.postlain.launcher'; minSdk 26; targetSdk 34; versionCode releaseVersionCode; versionName releaseVersionName
   buildConfigField 'String','POSTLAIN_CATALOG_KEY_ID','"'+(project.findProperty('postlainCatalogKeyId') ?: '')+'"'
   buildConfigField 'String','POSTLAIN_CATALOG_PUBLIC_KEY','"'+(project.findProperty('postlainCatalogPublicKey') ?: '')+'"'
   buildConfigField 'String','POSTLAIN_DISTRIBUTION_ORIGIN','"'+(project.findProperty('postlainDistributionOrigin') ?: '')+'"'
