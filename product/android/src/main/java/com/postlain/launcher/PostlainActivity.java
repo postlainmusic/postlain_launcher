@@ -146,9 +146,10 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         qrScanner=new PostlainQrScanner(this);
         restoreIdentityLease();
 
+        // PermissionCenter is the sole bootstrap orchestrator. Do not launch a second
+        // All Files/SAF surface on a timer while Android Settings may already be active.
         diagnostic.postDelayed(this::beginPermissionBootstrap,350);
-        if(!hasAllFilesAccess())diagnostic.postDelayed(this::ensureLauncherdataAccess,650);
-        else if(!LauncherdataStore.ensureLayout())Log.w(TAG,"launcherdata layout unavailable");
+        if(hasAllFilesAccess()&&!LauncherdataStore.ensureLayout())Log.w(TAG,"launcherdata layout unavailable");
         surface.setOnTouchListener((v,e)->{
             if(!resumed||faulted||!attached||handle==0)return false;
             stopChime();
