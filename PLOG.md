@@ -301,3 +301,11 @@ Verification: source commit `03d1dde903cad5f69f8aafd50337797657bb7384`, host CI 
 
 ## 2026-12-07 | Product Phase 01-04 rules/documentation reconciliation
 Re-audited current Product architecture after Phase 04 identity, QR transfer and broad Android permission work. Updated Android Product rules to replace the obsolete broad-storage prohibition with the owner-approved broad user-grantable capability envelope while preserving consent, no automatic sensitive-data collection/scanning, explicit retry after denial and fail-closed system-only privileges. Refreshed Product, Product Application and Android PHD maps for current Library/search/gaming/spaces/module/distribution/identity/permission wiring. Reconciled tracker evidence for PF-08, PX-08 and PX-14 without promoting implementation status from documentation alone. Last shared qualification remains run 47698044609 at 88cff9d; current post-repair/documentation HEAD still requires fresh qualification before Phase 04 VERIFIED.
+
+## 2026-12-07 | Product Phase 03-04 post-audit source hardening
+
+A source-only audit found trust-chain gaps that were not acceptable as completion evidence. Repairs now route Android identity through one native RuntimeIdentityProvider/IdentityGate authority; offline tier leases are no longer truncated by the seven-day online session; trusted wall/elapsed time and per-subject entitlement revision watermarks are persisted in Android Keystore-backed storage; and special Android access prompts are bounded to one attempt per bootstrap with explicit user retry.
+
+Distribution was hardened end-to-end at source level: signed-APK origin pinning, response-type checks, deterministic catalog SHA-256 binding, issuer-signature exposure through controlled Ecosystem Distribution ABI v2, signed capability propagation, authoritative host module registry reuse, legal module state transitions, launcherdata canonical containment, and APK package/signer/version verification before PackageInstaller. Tests were expanded for the new contracts.
+
+No fresh CI result, APK, physical-device PASS or production deployment is claimed by this entry. Any automatic push-triggered workflow produced while source was still changing is not acceptance evidence; qualification begins only after the owner-approved source audit is closed.
