@@ -9,6 +9,7 @@ struct pfed_catalog {
   pfed_package data{};
   char id[PFED_MAX_NAME+1]{};
   char issuer[PFED_MAX_NAME+1]{};
+  char signature[129]{};
   bool signed_valid=false;
  };
  std::array<entry,PFED_MAX_PACKAGES> packages{};
@@ -57,7 +58,7 @@ plf_status register_signed(pfed_catalog* c,const pfed_package* p,
  return with(c,[&]() -> plf_status {
   if(!p||p->struct_size!=sizeof(*p)||p->flags||!valid(p->id)||
      !valid(p->issuer)||!signed_bytes||n<64||n>65536||!p->version||
-     !p->hash||!p->byte_size||p->kind<PFED_TYPE_THEME||
+     !p->hash||!p->byte_size||!p->signature.data||!p->signature.size||p->signature.size>128||p->kind<PFED_TYPE_THEME||
      p->kind>PFED_TYPE_UPDATE||
      p->channel<PFED_CHANNEL_STABLE||p->channel>PFED_CHANNEL_EXPERIMENTAL||
      !trust||trust->struct_size!=sizeof(*trust)||trust->strict_signature!=1||
@@ -77,8 +78,9 @@ plf_status register_signed(pfed_catalog* c,const pfed_package* p,
   for(auto& e:c->packages)if(!e.data.version){
    std::memcpy(e.id,p->id.data,p->id.size);
    std::memcpy(e.issuer,p->issuer.data,p->issuer.size);
+   std::memcpy(e.signature,p->signature.data,p->signature.size);
    e.data=*p;e.data.id={e.id,p->id.size};
-   e.data.issuer={e.issuer,p->issuer.size};
+   e.data.issuer={e.issuer,p->issuer.size};e.data.signature={e.signature,p->signature.size};
    e.signed_valid=true;return PLF_OK;
   }
   return PLF_QUEUE_FULL;
