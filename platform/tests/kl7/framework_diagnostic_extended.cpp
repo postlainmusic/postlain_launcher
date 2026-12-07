@@ -221,9 +221,9 @@ std::string postlain_framework_extended_json(){
   const bool valid=api&&api->major==1u&&api->struct_size==sizeof(*api)&&
    pfet_get_api(0u,0u)==nullptr&&pfet_get_api(1u,api->minor+1u)==nullptr;
   probes[20]={valid,api?api->minor:0u};}
- {const auto* api=pfed_get_api(1u,0u);
-  const bool valid=api&&api->major==1u&&api->struct_size==sizeof(*api)&&
-   pfed_get_api(0u,0u)==nullptr&&pfed_get_api(1u,api->minor+1u)==nullptr;
+ {const auto* api=pfed_get_api(PFED_ABI_MAJOR,PFED_ABI_MINOR);
+  const bool valid=api&&api->major==PFED_ABI_MAJOR&&api->struct_size==sizeof(*api)&&
+   pfed_get_api(0u,0u)==nullptr&&pfed_get_api(PFED_ABI_MAJOR,api->minor+1u)==nullptr;
   probes[21]={valid,api?api->minor:0u};}
  {const auto* api=pfes_get_api(1u,0u);
   const bool valid=api&&api->major==1u&&api->struct_size==sizeof(*api)&&
