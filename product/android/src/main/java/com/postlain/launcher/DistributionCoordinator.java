@@ -10,10 +10,13 @@ import java.util.concurrent.Executor;
 
 /** End-to-end fail-closed Android distribution transaction. */
 final class DistributionCoordinator {
- interface NativeModuleActivator { int activate(String id,long version,long capabilities); }
+ interface NativeTransaction {
+  int begin(String id,String objectKey,String targetDirectory,long version,long size,long digest,long minimumAbi,int kind,long capabilities,String sha256,long platformAbi);
+  int commit(String sha256,boolean activationOk);
+ }
  interface Result { void complete(boolean ok,String reason); }
- private final Activity activity;private final Executor worker,callbacks;private final NativeModuleActivator nativeModules;
- DistributionCoordinator(Activity a,Executor w,Executor cb,NativeModuleActivator n){activity=a;worker=w;callbacks=cb;nativeModules=n;}
+ private final Activity activity;private final Executor worker,callbacks;private final NativeTransaction nativeTransaction;
+ DistributionCoordinator(Activity a,Executor w,Executor cb,NativeTransaction n){activity=a;worker=w;callbacks=cb;nativeTransaction=n;}
  void install(String artifactId,long currentVersion,long platformAbi,Result result){
   if(result==null||artifactId==null||!artifactId.matches("[A-Za-z0-9_.-]{1,128}")||currentVersion<0||platformAbi<=0)throw new IllegalArgumentException();
   worker.execute(()->{
@@ -24,37 +27,36 @@ final class DistributionCoordinator {
     for(int i=0;i<catalog.length();i++){JSONObject e=catalog.getJSONObject(i);if(artifactId.equals(e.optString("id"))){if(entry!=null)throw new SecurityException("duplicate artifact");entry=e;}}
     if(entry==null)throw new SecurityException("artifact unavailable");
     Verified v=verifyEntry(entry,currentVersion,platformAbi);
+    if(nativeTransaction.begin(v.id,v.objectKey,v.targetDirectory,v.version,v.size,v.digest,v.minimumAbi,v.kind,v.capabilities,v.sha256,platformAbi)!=0)
+      throw new SecurityException("native distribution rejected");
     DistributionDownloader.Result downloaded=DistributionDownloader.download(BuildConfig.POSTLAIN_DISTRIBUTION_ORIGIN,v.objectKey,v.id,v.size);
     if(!MessageDigest.isEqual(downloaded.sha256,hex(v.sha256)))throw new SecurityException("artifact SHA-256 mismatch");
-    boolean ok;
-    if(v.kind==2)ok=ApkUpdater.installVerified(activity,downloaded.file);
-    else {
-      ok=LauncherdataStore.promote(v.targetDirectory,v.id);
-      if(ok&&v.kind==1){
-        int status=nativeModules.activate(v.id,v.version,v.capabilities);
-        if(status!=0){LauncherdataStore.rollback(v.targetDirectory,v.id);ok=false;}
-      }
+    boolean activated=v.kind==2?ApkUpdateVerifier.verify(activity,downloaded.file):LauncherdataStore.promote(v.targetDirectory,v.id);
+    int nativeStatus=nativeTransaction.commit(v.sha256,activated);
+    if(nativeStatus!=0){
+      if(activated&&v.kind!=2)LauncherdataStore.rollback(v.targetDirectory,v.id);
+      throw new SecurityException("native distribution commit failed");
     }
-    if(!ok)throw new SecurityException("activation failed");
+    if(v.kind==2&&!ApkUpdater.installVerified(activity,downloaded.file))throw new SecurityException("APK install handoff failed");
     callbacks.execute(()->result.complete(true,"installed"));
    }catch(Exception ex){callbacks.execute(()->result.complete(false,ex.getMessage()==null?"distribution failed":ex.getMessage()));}
   });
  }
- private static final class Verified{String id,objectKey,targetDirectory,sha256;long version,size,capabilities;int kind;}
+ private static final class Verified{String id,objectKey,targetDirectory,sha256;long version,size,digest,minimumAbi,capabilities;int kind;}
  private static Verified verifyEntry(JSONObject e,long current,long abi)throws Exception{
   String[] required={"id","issuer","object_key","target_directory","version","byte_size","digest","sha256","minimum_abi","kind","channel","capabilities","protected_brand_id","signature"};
   if(e.length()!=required.length)throw new SecurityException("catalog schema");
   for(String k:required)if(!e.has(k))throw new SecurityException("catalog field");
   Verified v=new Verified();v.id=e.getString("id");v.objectKey=e.getString("object_key");v.targetDirectory=e.getString("target_directory");
   v.version=e.getLong("version");v.size=e.getLong("byte_size");v.sha256=e.getString("sha256").toLowerCase(Locale.ROOT);
-  long digest=e.getLong("digest"),minimumAbi=e.getLong("minimum_abi"),channel=e.getLong("channel"),brand=e.getLong("protected_brand_id");
+  v.digest=e.getLong("digest");v.minimumAbi=e.getLong("minimum_abi");long channel=e.getLong("channel"),brand=e.getLong("protected_brand_id");
   v.capabilities=e.getLong("capabilities");v.kind=e.getInt("kind");
   String issuer=e.getString("issuer"),signature=e.getString("signature");
-  if(!v.id.matches("[A-Za-z0-9_.-]{1,128}")||issuer.isEmpty()||v.version<=current||v.size<=0||digest<=0||
-     v.sha256.length()!=64||!v.sha256.matches("[0-9a-f]{64}")||minimumAbi>abi||v.kind<0||v.kind>2||
+  if(!v.id.matches("[A-Za-z0-9_.-]{1,128}")||issuer.isEmpty()||v.version<=current||v.size<=0||v.digest<=0||
+     v.sha256.length()!=64||!v.sha256.matches("[0-9a-f]{64}")||v.minimumAbi>abi||v.kind<0||v.kind>2||
      channel<1||channel>3||v.capabilities<0||brand<0)throw new SecurityException("catalog policy");
   byte[] sig=Base64.decode(signature,Base64.NO_WRAP);
-  if(sig.length!=64||!ReleaseCatalogTrust.verify(canonical(v,issuer,digest,minimumAbi,channel,brand),sig))throw new SecurityException("catalog signature");
+  if(sig.length!=64||!ReleaseCatalogTrust.verify(canonical(v,issuer,v.digest,v.minimumAbi,channel,brand),sig))throw new SecurityException("catalog signature");
   return v;
  }
  private static byte[] canonical(Verified v,String issuer,long digest,long abi,long channel,long brand){
