@@ -35,11 +35,12 @@ final class DistributionCoordinator {
     DistributionDownloader.Result downloaded=DistributionDownloader.download(BuildConfig.POSTLAIN_DISTRIBUTION_ORIGIN,v.objectKey,v.id,v.size);
     if(!MessageDigest.isEqual(downloaded.sha256,hex(v.sha256)))throw new SecurityException("artifact SHA-256 mismatch");
     boolean activated=v.kind==2?ApkUpdateVerifier.verify(activity,downloaded.file):LauncherdataStore.promote(v.targetDirectory,v.id);
-    int nativeStatus=nativeTransaction.commit(v.sha256,activated);begun=false;
+    int nativeStatus=nativeTransaction.commit(v.sha256,activated);
     if(nativeStatus!=0){
       if(activated&&v.kind!=2)LauncherdataStore.rollback(v.targetDirectory,v.id);
       throw new SecurityException("native distribution commit failed");
     }
+    begun=false;
     if(v.kind==2&&!ApkUpdater.installVerified(activity,downloaded.file))throw new SecurityException("APK install handoff failed");
     callbacks.execute(()->result.complete(true,"installed"));
    }catch(Exception ex){if(begun)nativeTransaction.abort();callbacks.execute(()->result.complete(false,ex.getMessage()==null?"distribution failed":ex.getMessage()));}
