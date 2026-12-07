@@ -307,7 +307,7 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_postlain_launcher_PostlainActivity_n
     status=r->host.bootstrap(r->adapter);
     if(status!=PLF_OK){write(4,status);kill(r);return 0;}
     r->gate.mark(postlain::product::Critical::Bootstrap);
-    status=r->module_runtime.initialize(r->host.context(),r->modules);
+    status=r->module_runtime.initialize(r->host.context(),r->modules,r->host.services().modules());
     if(status!=PLF_OK){write(4,status);kill(r);return 0;}
     r->module_runtime_ready=true;
     pfa_experience_config c{};
