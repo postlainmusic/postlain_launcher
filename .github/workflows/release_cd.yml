@@ -1,0 +1,144 @@
+name: POSTLAIN Production Release CD
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: 'Strictly increasing Android versionCode'
+        required: true
+        type: number
+      channel:
+        description: 'Release channel'
+        required: true
+        type: choice
+        options: [stable, beta, experimental]
+        default: stable
+      publish:
+        description: 'Publish immutable artifact and signed catalog to production R2'
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: postlain-production-release
+  cancel-in-progress: false
+
+jobs:
+  qualify-build-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 2}
+
+      - name: Governance and release-tool tests
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests/engineering_quality -v
+          python3 tools/automation/dependency_guard.py --repo . --json
+          python3 tools/automation/repository_intelligence.py --repo . --all --json
+
+      - name: Set up Java and Gradle
+        uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.9', cache-read-only: false}
+
+      - name: Install Android native toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018' 'cmake;3.22.1'
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq glslang-tools spirv-tools ninja-build ccache
+
+      - name: Materialize signing material
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.POSTLAIN_ANDROID_KEYSTORE_B64 }}
+          CATALOG_PRIVATE_KEY_B64: ${{ secrets.POSTLAIN_CATALOG_PRIVATE_KEY_B64 }}
+          CATALOG_PUBLIC_KEY_B64: ${{ secrets.POSTLAIN_CATALOG_PUBLIC_KEY_B64 }}
+        run: |
+          set -euo pipefail
+          test -n "$KEYSTORE_B64" && test -n "$CATALOG_PRIVATE_KEY_B64" && test -n "$CATALOG_PUBLIC_KEY_B64"
+          umask 077
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/postlain-release.jks"
+          printf '%s' "$CATALOG_PRIVATE_KEY_B64" | base64 --decode > "$RUNNER_TEMP/catalog-private.pem"
+          printf '%s' "$CATALOG_PUBLIC_KEY_B64" | base64 --decode > "$RUNNER_TEMP/catalog-public.pem"
+          openssl pkey -in "$RUNNER_TEMP/catalog-private.pem" -pubout -out "$RUNNER_TEMP/derived-public.pem"
+          cmp "$RUNNER_TEMP/derived-public.pem" "$RUNNER_TEMP/catalog-public.pem"
+
+      - name: Build signed Product APK with production trust
+        env:
+          POSTLAIN_ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/postlain-release.jks
+          POSTLAIN_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.POSTLAIN_ANDROID_KEYSTORE_PASSWORD }}
+          POSTLAIN_ANDROID_KEY_ALIAS: ${{ secrets.POSTLAIN_ANDROID_KEY_ALIAS }}
+          POSTLAIN_ANDROID_KEY_PASSWORD: ${{ secrets.POSTLAIN_ANDROID_KEY_PASSWORD }}
+          ORIGIN: ${{ vars.POSTLAIN_DISTRIBUTION_ORIGIN }}
+          KEY_ID: ${{ vars.POSTLAIN_CATALOG_KEY_ID }}
+          PUBLIC_KEY: ${{ secrets.POSTLAIN_CATALOG_PUBLIC_KEY_SPKI_B64 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$POSTLAIN_ANDROID_KEYSTORE_PASSWORD" && test -n "$POSTLAIN_ANDROID_KEY_ALIAS" && test -n "$POSTLAIN_ANDROID_KEY_PASSWORD"
+          [[ "$ORIGIN" == https://* ]] && test -n "$KEY_ID" && test -n "$PUBLIC_KEY"
+          gradle -p product/android assembleRelease --build-cache --no-daemon \
+            -PpostlainDistributionOrigin="$ORIGIN" -PpostlainCatalogKeyId="$KEY_ID" -PpostlainCatalogPublicKey="$PUBLIC_KEY"
+
+      - name: Verify APK and create signed catalog
+        id: release
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version_code }}
+          CHANNEL: ${{ inputs.channel }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          apks=(product/android/build/outputs/apk/release/*.apk); test "${#apks[@]}" -eq 1
+          apk="${apks[0]}"; APKSIGNER="${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools/35.0.0/apksigner"
+          unzip -tq "$apk"; "$APKSIGNER" verify --verbose --print-certs "$apk"
+          current=$(grep -oE 'versionCode [0-9]+' product/android/build.gradle | awk '{print $2}' | head -1)
+          test "$VERSION" -gt "$current"
+          case "$CHANNEL" in stable) channel_id=1;; beta) channel_id=2;; experimental) channel_id=3;; *) exit 2;; esac
+          sha=$(sha256sum "$apk"|awk '{print $1}')
+          key="apk/$CHANNEL/$VERSION/postlain-$sha.apk"
+          mkdir -p "$RUNNER_TEMP/release"
+          cp "$apk" "$RUNNER_TEMP/release/postlain.apk"
+          python3 tools/release/build_distribution_catalog.py --artifact "$RUNNER_TEMP/release/postlain.apk" \
+            --private-key "$RUNNER_TEMP/catalog-private.pem" --public-key "$RUNNER_TEMP/catalog-public.pem" \
+            --output "$RUNNER_TEMP/release/catalog.json" --id postlain.apk --object-key "$key" \
+            --version "$VERSION" --kind 2 --channel "$channel_id" --target-directory Updates
+          catalog_sha=$(sha256sum "$RUNNER_TEMP/release/catalog.json"|awk '{print $1}')
+          echo "object_key=$key" >> "$GITHUB_OUTPUT"; echo "catalog_sha=$catalog_sha" >> "$GITHUB_OUTPUT"
+          echo "artifact_sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Upload release candidate evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: POSTLAIN-Production-Release-Candidate-${{ inputs.version_code }}
+          path: |
+            ${{ runner.temp }}/release/postlain.apk
+            ${{ runner.temp }}/release/catalog.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish immutable artifact, history, then catalog pointer
+        if: inputs.publish == true
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          OBJECT_KEY: ${{ steps.release.outputs.object_key }}
+          CATALOG_SHA: ${{ steps.release.outputs.catalog_sha }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" && test -n "$CLOUDFLARE_ACCOUNT_ID"
+          npx --yes wrangler@4 r2 object put "postlain-official-downloads/artifacts/$OBJECT_KEY" --file "$RUNNER_TEMP/release/postlain.apk" --content-type application/octet-stream --remote
+          npx --yes wrangler@4 r2 object put "postlain-official-downloads/catalog/v1/history/$CATALOG_SHA.json" --file "$RUNNER_TEMP/release/catalog.json" --content-type application/json --remote
+          npx --yes wrangler@4 r2 object put "postlain-official-downloads/catalog/v1/catalog.json" --file "$RUNNER_TEMP/release/catalog.json" --content-type application/json --remote
+          echo "Published artifact first, immutable catalog history second, live catalog pointer last." >> "$GITHUB_STEP_SUMMARY"
