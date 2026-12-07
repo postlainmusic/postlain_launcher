@@ -722,14 +722,15 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
     const char* raw=env->GetStringUTFChars(sha256,nullptr);if(!raw)return PLF_OUT_OF_MEMORY;
     const std::string digest(raw);env->ReleaseStringUTFChars(sha256,raw);
     auto st=r->distribution.commit_verified_sha256(r->distribution.expected_size(),digest,true,activationOk==JNI_TRUE);
-    if(st!=PLF_OK){r->distribution_pending=false;return st;}
+    if(st!=PLF_OK)return st; // Keep pending so Java catch -> abort can reset native state.
     if(r->distribution.artifact_kind()==postlain::product::ArtifactKind::Executable)st=r->distribution.activate();
-    r->distribution_pending=false;return st;
+    if(st!=PLF_OK)return st; // Activation failure also remains abortable.
+    r->distribution_pending=false;return PLF_OK;
 }
 extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeDistributionAbort(JNIEnv*,jobject,jlong h){
     auto* r=reinterpret_cast<R*>(h);if(!r)return PLF_INVALID_ARGUMENT;
-    if(!r->distribution_pending)return PLF_OK;
-    r->distribution=postlain::product::DistributionTransaction(&r->module_runtime);r->distribution_pending=false;return PLF_OK;
+    // Abort is idempotent and authoritative even after a partial/failed commit.
+    r->distribution.reset();r->distribution_pending=false;return PLF_OK;
 }
 extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeDestroy(JNIEnv*,jobject,jlong h){return kill(reinterpret_cast<R*>(h));}
 
