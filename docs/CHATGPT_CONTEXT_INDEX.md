@@ -59,7 +59,7 @@ Protected archives: `assets/`, `feedback/`, `driver_build_only/`, `docs/guides/`
 - Ecosystem ABI: 1.1
 - Ecosystem Local ABI: 1.1
 - Ecosystem Trust ABI: 1.0
-- Ecosystem Distribution ABI: 1.0
+- Ecosystem Distribution ABI: 2.0
 - Ecosystem Social ABI: 1.0
 - Ecosystem Governance ABI: 1.0
 - Ecosystem Orchestration ABI: 1.0
@@ -69,7 +69,8 @@ Protected archives: `assets/`, `feedback/`, `driver_build_only/`, `docs/guides/`
 - Platform CTest registrations: 19
 - Experience CTest registrations: 8
 - Framework CTest registrations: 33
-- Total CTest registrations: 79
+- Product CTest registrations: 33
+- Total CTest registrations: 112
 <!-- POSTLAIN-FACTS:END -->
 
 ## Latest physical-device evidence
