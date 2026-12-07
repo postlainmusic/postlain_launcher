@@ -725,7 +725,9 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
     if(st!=PLF_OK)return st; // Keep pending so Java catch -> abort can reset native state.
     if(r->distribution.artifact_kind()==postlain::product::ArtifactKind::Executable)st=r->distribution.activate();
     if(st!=PLF_OK)return st; // Activation failure also remains abortable.
-    r->distribution_pending=false;return PLF_OK;
+    // Native trust/activation is complete. APK ownership transfers to PackageInstaller next;
+    // no stale Activated/AwaitingOsInstall transaction may survive the handoff.
+    r->distribution.reset();r->distribution_pending=false;return PLF_OK;
 }
 extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeDistributionAbort(JNIEnv*,jobject,jlong h){
     auto* r=reinterpret_cast<R*>(h);if(!r)return PLF_INVALID_ARGUMENT;
