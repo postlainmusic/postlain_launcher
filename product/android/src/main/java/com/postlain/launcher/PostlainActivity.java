@@ -124,6 +124,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private native String nativeTakeLaunchPackage(long h);
     private native int nativeDistributionBegin(long h,String id,String objectKey,String targetDirectory,long version,long size,long digest,long minimumAbi,int kind,long capabilities,String sha256,long platformAbi);
     private native int nativeDistributionCommit(long h,String sha256,boolean activationOk);
+    private native int nativeDistributionAbort(long h);
 
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
@@ -154,6 +155,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             @Override public int commit(String sha256,boolean activationOk){
                 return handle==0?1:nativeDistributionCommit(handle,sha256,activationOk);
             }
+            @Override public void abort(){if(handle!=0)nativeDistributionAbort(handle);}
         });
         restoreIdentityLease();
 
