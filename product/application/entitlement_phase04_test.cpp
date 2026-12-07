@@ -9,6 +9,7 @@ struct ProviderState {
     uint64_t issued = 100;
     uint64_t expires = 1000;
     uint64_t revision = 1;
+    uint32_t server_verified = 1;
 };
 plf_status verify(void* user, const uint8_t*, size_t, uint32_t kind, pfet_verified* out) {
     auto& state = *static_cast<ProviderState*>(user);
@@ -16,7 +17,7 @@ plf_status verify(void* user, const uint8_t*, size_t, uint32_t kind, pfet_verifi
     static constexpr char subject[] = "postlain.user.1";
     out->struct_size = sizeof(*out);
     out->kind = kind;
-    out->server_verified = 1;
+    out->server_verified = state.server_verified;
     out->issued_ns = state.issued;
     out->expires_ns = state.expires;
     out->revision = state.revision;
@@ -63,6 +64,11 @@ int main() {
     state.tier = PFET_TIER_PRO;
     state.revision = 2;
     if (entitlement.accept_lease(&blob, 1, 201) != PLF_OK) return 10;
+    state.revision = 1;
+    if (entitlement.accept_lease(&blob, 1, 202) == PLF_OK) return 20;
+    state.revision = 3; state.server_verified = 0;
+    if (entitlement.accept_lease(&blob, 1, 202) == PLF_OK) return 21;
+    state.server_verified = 1; state.revision = 2;
 
     pfet_identity identity{};
     if (entitlement.identity(300, identity) != PLF_OK) return 11;
