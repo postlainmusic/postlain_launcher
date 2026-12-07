@@ -1,6 +1,7 @@
 #include "product/application/distribution_transaction.hpp"
 namespace postlain::product {
 plf_status DistributionTransaction::begin(const ArtifactSpec&s,uint64_t abi,const std::string&root)noexcept{
+ if(distribution_.record().phase!=InstallPhase::Idle)return PLF_INVALID_STATE;
  artifact_=s;return distribution_.begin(s,abi,root);
 }
 plf_status DistributionTransaction::commit_verified_sha256(uint64_t size,const std::string& digest,bool signature_valid,bool atomic_swap_ok)noexcept{
