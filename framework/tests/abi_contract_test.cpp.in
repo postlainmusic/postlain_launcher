@@ -4,10 +4,17 @@
 
 // Executed contract test. ABI registration alone does not establish production acceptance.
 int main() {
-    const auto* api = @POSTLAIN_TEST_FUNCTION@(1u, 0u);
-    if (!api || api->struct_size != sizeof(*api) || api->major != 1u) return 1;
+#if defined(POSTLAIN_FRAMEWORK_TEST_ecosystem_distribution)
+    constexpr uint32_t expected_major = PFED_ABI_MAJOR;
+    constexpr uint32_t expected_minor = PFED_ABI_MINOR;
+#else
+    constexpr uint32_t expected_major = 1u;
+    constexpr uint32_t expected_minor = 0u;
+#endif
+    const auto* api = @POSTLAIN_TEST_FUNCTION@(expected_major, expected_minor);
+    if (!api || api->struct_size != sizeof(*api) || api->major != expected_major) return 1;
     if (@POSTLAIN_TEST_FUNCTION@(0u, 0u) != nullptr) return 2;
-    if (@POSTLAIN_TEST_FUNCTION@(1u, api->minor + 1u) != nullptr) return 3;
+    if (@POSTLAIN_TEST_FUNCTION@(expected_major, api->minor + 1u) != nullptr) return 3;
 
 #if defined(POSTLAIN_FRAMEWORK_TEST_information)
     pfi_store* store = nullptr;
