@@ -7,7 +7,7 @@ import java.io.*;
 final class ApkUpdater {
  static final String ACTION_RESULT="com.postlain.launcher.APK_INSTALL_RESULT";
  static boolean installVerified(Activity activity,File apk){
-  if(activity==null||apk==null||!apk.isFile()||apk.length()<=0)return false;
+  if(activity==null||apk==null||!apk.isFile()||apk.length()<=0||!ApkUpdateVerifier.verify(activity,apk))return false;
   PackageInstaller installer=activity.getPackageManager().getPackageInstaller();PackageInstaller.Session session=null;
   try{
    PackageInstaller.SessionParams p=new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
