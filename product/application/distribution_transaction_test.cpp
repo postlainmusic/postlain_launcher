@@ -23,6 +23,7 @@ int main() {
     ArtifactSpec bad=module;bad.id="theme.bad";
     if(transaction.begin(bad,1,"/storage/emulated/0/POSTLAIN_LAUNCHER/launcherdata") != PLF_OK) return 14;
     if(transaction.commit_verified_sha256(127,bad.sha256,true,true) == PLF_OK) return 15;
+    if(transaction.begin(module,1,"/storage/emulated/0/POSTLAIN_LAUNCHER/launcherdata") == PLF_OK) return 17;
     transaction.reset();
     if(transaction.record().phase != InstallPhase::Idle || transaction.expected_size()!=0) return 16;
     if (transaction.begin(module,1,"/storage/emulated/0/POSTLAIN_LAUNCHER/launcherdata") != PLF_OK) return 5;
