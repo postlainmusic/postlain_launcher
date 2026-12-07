@@ -65,7 +65,7 @@ bool orchestration_consent_and_budget(){
  return (api->destroy_checked(&obj)==PLF_OK&&!obj)&&pass;
 }
 bool install_requires_crypto_verifier(){
- const auto* api=pfed_get_api(1,0);if(!api)return false;
+ const auto* api=pfed_get_api(PFED_ABI_MAJOR,PFED_ABI_MINOR);if(!api)return false;
  pfed_catalog* catalog=nullptr;
  if(api->create(42,&catalog)!=PLF_OK||!catalog)return false;
  pfed_package pkg{};pkg.struct_size=sizeof(pkg);pkg.kind=PFED_TYPE_THEME;
