@@ -3,6 +3,7 @@
 #include <new>
 namespace postlain::product {
 plf_status CatalogManifest::add(CatalogEntry e)noexcept{
+ e.artifact.capabilities=e.capabilities;
  if(e.artifact.id.empty()||e.artifact.id.size()>PFED_MAX_NAME||e.issuer.empty()||e.signature.empty()||!e.artifact.version||!e.artifact.byte_size||!e.artifact.digest)return PLF_INVALID_ARGUMENT;
  try{auto canonical=canonical_catalog_entry(e);e.signed_payload.assign(canonical.begin(),canonical.end());}catch(const std::bad_alloc&){return PLF_OUT_OF_MEMORY;}
  for(const auto&x:entries_)if(x.artifact.id==e.artifact.id)return PLF_ALREADY_EXISTS;
