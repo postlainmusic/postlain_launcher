@@ -1,6 +1,7 @@
 package com.postlain.framework.ecosystem;
 
 import android.app.Activity;
+import android.os.SystemClock;
 import com.postlain.framework.PostlainSecureStore;
 import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
@@ -157,6 +158,34 @@ public final class PostlainNativeIdentityClient {
     });
   }
 
+  private long trustedNowSeconds() throws Exception {
+    final long tolerance=300L;
+    long wall=System.currentTimeMillis()/1000L;
+    long elapsed=SystemClock.elapsedRealtime()/1000L;
+    byte[] saved=store.read("postlain_trusted_clock");
+    if(saved==null)return wall;
+    String[] parts=new String(saved,StandardCharsets.US_ASCII).split(":",-1);
+    if(parts.length!=2)throw new SecurityException("Corrupt trusted clock");
+    long trustedWall=Long.parseLong(parts[0]),trustedElapsed=Long.parseLong(parts[1]);
+    if(trustedWall<=0||trustedElapsed<0)throw new SecurityException("Corrupt trusted clock");
+    // elapsedRealtime resets on reboot. Within one boot it gives a wall-clock-independent
+    // lower bound; across reboot the last signed/server-trusted wall time remains the floor.
+    long floor=trustedWall;
+    if(elapsed>=trustedElapsed)floor=trustedWall+(elapsed-trustedElapsed);
+    if(wall+tolerance<floor)throw new SecurityException("Clock rollback detected");
+    return wall;
+  }
+  private void commitTrustedLease(PostlainSignedLease.Claims claims,long observedNow) throws Exception {
+    byte[] revisionBytes=store.read("postlain_trusted_revision");
+    if(revisionBytes!=null){
+      long previous=Long.parseLong(new String(revisionBytes,StandardCharsets.US_ASCII));
+      if(claims.revision<previous)throw new SecurityException("Entitlement revision rollback");
+    }
+    long elapsed=SystemClock.elapsedRealtime()/1000L;
+    store.write("postlain_trusted_clock",(observedNow+":"+elapsed).getBytes(StandardCharsets.US_ASCII));
+    store.write("postlain_trusted_revision",Long.toString(claims.revision).getBytes(StandardCharsets.US_ASCII));
+  }
+
   public PostlainSignedLease.Claims verifiedLease(byte[] pinnedSpki,String kid)
       throws Exception {
     byte[] token=store.read("postlain_native_bearer");
@@ -164,9 +193,10 @@ public final class PostlainNativeIdentityClient {
     if(token==null||subject==null)throw new SecurityException("Not signed in");
     JSONObject lease=call("lease",null,new String(token,StandardCharsets.US_ASCII));
     String signed=lease.getString("lease");
+    long trustedNow=trustedNowSeconds();
     PostlainSignedLease.Claims claims=PostlainSignedLease.verify(signed,pinnedSpki,kid,
-      new String(subject,StandardCharsets.UTF_8),deviceHash(),"android",
-      System.currentTimeMillis()/1000L);
+      new String(subject,StandardCharsets.UTF_8),deviceHash(),"android",trustedNow);
+    commitTrustedLease(claims,trustedNow);
     store.write("postlain_native_lease",signed.getBytes(StandardCharsets.US_ASCII));
     store.write("postlain_native_lease_kid",kid.getBytes(StandardCharsets.US_ASCII));
     return claims;
@@ -179,9 +209,12 @@ public final class PostlainNativeIdentityClient {
     if(signed==null||storedKid==null||subject==null)throw new SecurityException("No offline lease");
     if(!kid.equals(new String(storedKid,StandardCharsets.US_ASCII)))
       throw new SecurityException("Lease key rotated");
-    return PostlainSignedLease.verify(new String(signed,StandardCharsets.US_ASCII),
-      pinnedSpki,kid,new String(subject,StandardCharsets.UTF_8),deviceHash(),
-      "android",System.currentTimeMillis()/1000L);
+    long trustedNow=trustedNowSeconds();
+    PostlainSignedLease.Claims claims=PostlainSignedLease.verify(
+      new String(signed,StandardCharsets.US_ASCII),pinnedSpki,kid,
+      new String(subject,StandardCharsets.UTF_8),deviceHash(),"android",trustedNow);
+    commitTrustedLease(claims,trustedNow);
+    return claims;
   }
   public void refreshLease(byte[] pinnedSpki,String kid,Result callback) {
     if(callback==null)throw new IllegalArgumentException();
