@@ -206,6 +206,8 @@ def main():
     result["targets"] = [TARGETS[x] for x in result["components"]] + component_tests
     result["test_regex"] = "^(" + "|".join(re.escape(x) for x in names) + ")$" if names else ""
     result["files"] = files
+    android_roots=("product/android/","framework/ecosystem/android/","framework/integration/android/")
+    result["android_unit"] = files is None or any(path.replace("\\","/").startswith(android_roots) for path in files)
     result["fallback_full"] = files is None
     print(json.dumps(result, indent=2))
     if args.output:
@@ -214,6 +216,7 @@ def main():
             out.write("targets=" + " ".join(result["targets"]) + "\n")
             out.write("test_regex=" + result["test_regex"] + "\n")
             out.write("components=" + ",".join(result["components"]) + "\n")
+            out.write("android_unit=" + ("true" if result["android_unit"] else "false") + "\n")
 
 
 if __name__ == "__main__":
