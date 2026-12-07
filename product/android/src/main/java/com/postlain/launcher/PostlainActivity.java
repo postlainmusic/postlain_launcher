@@ -122,7 +122,8 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private native int nativeNotificationCapability(long h,boolean available);
     private native int nativeInstalledAdd(long h,String pkg,String label);
     private native String nativeTakeLaunchPackage(long h);
-    private native int nativeActivateDownloadedModule(long h,String id,long version,long capabilities);
+    private native int nativeDistributionBegin(long h,String id,String objectKey,String targetDirectory,long version,long size,long digest,long minimumAbi,int kind,long capabilities,String sha256,long platformAbi);
+    private native int nativeDistributionCommit(long h,String sha256,boolean activationOk);
 
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
@@ -146,8 +147,14 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         identityClient=new PostlainNativeIdentityClient(this,identityIo,getMainExecutor());
         permissionCenter=new PostlainPermissionCenter(this);
         qrScanner=new PostlainQrScanner(this);
-        distribution=new DistributionCoordinator(this,identityIo,getMainExecutor(),
-            (id,version,capabilities)->handle==0?1:nativeActivateDownloadedModule(handle,id,version,capabilities));
+        distribution=new DistributionCoordinator(this,identityIo,getMainExecutor(),new DistributionCoordinator.NativeTransaction(){
+            @Override public int begin(String id,String objectKey,String targetDirectory,long version,long size,long digest,long minimumAbi,int kind,long capabilities,String sha256,long platformAbi){
+                return handle==0?1:nativeDistributionBegin(handle,id,objectKey,targetDirectory,version,size,digest,minimumAbi,kind,capabilities,sha256,platformAbi);
+            }
+            @Override public int commit(String sha256,boolean activationOk){
+                return handle==0?1:nativeDistributionCommit(handle,sha256,activationOk);
+            }
+        });
         restoreIdentityLease();
 
         // PermissionCenter is the sole bootstrap orchestrator. Do not launch a second
