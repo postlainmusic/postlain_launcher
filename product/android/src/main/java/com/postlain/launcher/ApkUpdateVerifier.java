@@ -6,7 +6,6 @@ import android.content.pm.Signature;
 import android.os.Build;
 import java.io.File;
 import java.security.MessageDigest;
-import java.util.Arrays;
 
 /** Verifies package identity, signer continuity and anti-downgrade before PackageInstaller. */
 final class ApkUpdateVerifier {
@@ -26,15 +25,10 @@ final class ApkUpdateVerifier {
  }
  private static boolean sameSigner(PackageInfo a,PackageInfo b)throws Exception{
   Signature[] left=signers(a),right=signers(b);
-  if(left==null||right==null||left.length==0||left.length!=right.length)return false;
-  byte[][] l=digests(left),r=digests(right);
-  java.util.Comparator<byte[]> cmp=(x,y)->{
-   for(int i=0;i<Math.min(x.length,y.length);i++){int d=(x[i]&255)-(y[i]&255);if(d!=0)return d;}
-   return x.length-y.length;
-  };
-  Arrays.sort(l,cmp);Arrays.sort(r,cmp);
-  for(int i=0;i<l.length;i++)if(!MessageDigest.isEqual(l[i],r[i]))return false;
-  return true;
+  return SignerContinuityPolicy.compatible(digests(left),multiple(a),digests(right),multiple(b));
+ }
+ private static boolean multiple(PackageInfo p){
+  return Build.VERSION.SDK_INT>=28&&p.signingInfo!=null&&p.signingInfo.hasMultipleSigners();
  }
  private static Signature[] signers(PackageInfo p){
   if(Build.VERSION.SDK_INT>=28){
@@ -44,6 +38,7 @@ final class ApkUpdateVerifier {
   return p.signatures;
  }
  private static byte[][] digests(Signature[] signatures)throws Exception{
+  if(signatures==null)return null;
   byte[][] out=new byte[signatures.length][];MessageDigest md=MessageDigest.getInstance("SHA-256");
   for(int i=0;i<signatures.length;i++)out[i]=md.digest(signatures[i].toByteArray());
   return out;
