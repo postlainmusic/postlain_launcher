@@ -71,4 +71,10 @@ class TransferDb{
  r=await completeDeviceTransfer({request:jsonReq("transfer/complete",{transfer_token:token,device_hash:target,platform:"android"}),env});
  assert.equal(r.status,401,"transfer replay must fail");
 }
+{
+ const token="C".repeat(32),target="2".repeat(64),db=new TransferDb(),env={POSTLAIN_ID_DB:db,POSTLAIN_NATIVE_GOOGLE_CLIENT_ID:"client.apps.googleusercontent.com"};
+ db.device="9".repeat(64); // Old binding changed after token issuance: stale/concurrent transfer.
+ const r=await completeDeviceTransfer({request:jsonReq("transfer/complete",{transfer_token:token,device_hash:target,platform:"android"}),env});
+ assert.equal(r.status,409,"stale concurrent transfer must conflict");assert.equal(db.revoked,false,"conflict must not revoke live sessions");
+}
 console.log("native identity adversarial contracts: PASS");
