@@ -168,14 +168,7 @@ public final class PostlainNativeIdentityClient {
     if(parts.length!=3)throw new SecurityException("Corrupt trusted clock");
     long trustedWall=Long.parseLong(parts[0]),trustedElapsed=Long.parseLong(parts[1]),trustedBoot=Long.parseLong(parts[2]);
     if(trustedWall<=0||trustedElapsed<0||trustedBoot<=0)throw new SecurityException("Corrupt trusted clock");
-    long bootEpoch=wall-elapsed;
-    // Only derive a monotonic wall lower-bound when the persisted boot epoch matches.
-    // Across reboot, elapsedRealtime is unrelated and the last trusted wall remains the floor.
-    long floor=trustedWall;
-    if(Math.abs(bootEpoch-trustedBoot)<=tolerance&&elapsed>=trustedElapsed)
-      floor=trustedWall+(elapsed-trustedElapsed);
-    if(wall+tolerance<floor)throw new SecurityException("Clock rollback detected");
-    return wall;
+    return PostlainTrustedClockPolicy.validate(wall,elapsed,trustedWall,trustedElapsed,trustedBoot,tolerance);
   }
   private static String revisionKey(String subject)throws Exception{
     byte[] digest=MessageDigest.getInstance("SHA-256").digest(subject.getBytes(StandardCharsets.UTF_8));
