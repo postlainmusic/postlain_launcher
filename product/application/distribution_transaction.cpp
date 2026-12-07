@@ -7,6 +7,10 @@ plf_status DistributionTransaction::commit_verified(uint64_t size,uint64_t diges
  auto st=distribution_.verified(size,digest,signature_valid);if(st!=PLF_OK)return st;
  return distribution_.activated(atomic_swap_ok);
 }
+plf_status DistributionTransaction::commit_verified_sha256(uint64_t size,const std::string& digest,bool signature_valid,bool atomic_swap_ok)noexcept{
+ auto st=distribution_.verified_sha256(size,digest,signature_valid);if(st!=PLF_OK)return st;
+ return distribution_.activated(atomic_swap_ok);
+}
 plf_status DistributionTransaction::activate()noexcept{
  if(distribution_.record().phase!=InstallPhase::Activated)return PLF_INVALID_STATE;
  if(artifact_.kind!=ArtifactKind::Executable)return PLF_OK;
