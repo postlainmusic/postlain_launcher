@@ -1,0 +1,70 @@
+package com.postlain.launcher;
+import android.app.Activity;
+import android.util.Base64;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.Locale;
+import java.util.concurrent.Executor;
+
+/** End-to-end fail-closed Android distribution transaction. */
+final class DistributionCoordinator {
+ interface NativeModuleActivator { int activate(String id,long version,long capabilities); }
+ interface Result { void complete(boolean ok,String reason); }
+ private final Activity activity;private final Executor worker,callbacks;private final NativeModuleActivator nativeModules;
+ DistributionCoordinator(Activity a,Executor w,Executor cb,NativeModuleActivator n){activity=a;worker=w;callbacks=cb;nativeModules=n;}
+ void install(String artifactId,long currentVersion,long platformAbi,Result result){
+  if(result==null||artifactId==null||!artifactId.matches("[A-Za-z0-9_.-]{1,128}")||currentVersion<0||platformAbi<=0)throw new IllegalArgumentException();
+  worker.execute(()->{
+   try{
+    if(!ReleaseCatalogTrust.provisioned()||BuildConfig.POSTLAIN_DISTRIBUTION_ORIGIN.isEmpty())throw new SecurityException("distribution trust not provisioned");
+    JSONArray catalog=new JSONArray(new String(DistributionCatalogClient.fetch(BuildConfig.POSTLAIN_DISTRIBUTION_ORIGIN,262144),StandardCharsets.UTF_8));
+    JSONObject entry=null;
+    for(int i=0;i<catalog.length();i++){JSONObject e=catalog.getJSONObject(i);if(artifactId.equals(e.optString("id"))){if(entry!=null)throw new SecurityException("duplicate artifact");entry=e;}}
+    if(entry==null)throw new SecurityException("artifact unavailable");
+    Verified v=verifyEntry(entry,currentVersion,platformAbi);
+    DistributionDownloader.Result downloaded=DistributionDownloader.download(BuildConfig.POSTLAIN_DISTRIBUTION_ORIGIN,v.objectKey,v.id,v.size);
+    if(!MessageDigest.isEqual(downloaded.sha256,hex(v.sha256)))throw new SecurityException("artifact SHA-256 mismatch");
+    boolean ok;
+    if(v.kind==2)ok=ApkUpdater.installVerified(activity,downloaded.file);
+    else {
+      ok=LauncherdataStore.promote(v.targetDirectory,v.id);
+      if(ok&&v.kind==1){
+        int status=nativeModules.activate(v.id,v.version,v.capabilities);
+        if(status!=0){LauncherdataStore.rollback(v.targetDirectory,v.id);ok=false;}
+      }
+    }
+    if(!ok)throw new SecurityException("activation failed");
+    callbacks.execute(()->result.complete(true,"installed"));
+   }catch(Exception ex){callbacks.execute(()->result.complete(false,ex.getMessage()==null?"distribution failed":ex.getMessage()));}
+  });
+ }
+ private static final class Verified{String id,objectKey,targetDirectory,sha256;long version,size,capabilities;int kind;}
+ private static Verified verifyEntry(JSONObject e,long current,long abi)throws Exception{
+  String[] required={"id","issuer","object_key","target_directory","version","byte_size","digest","sha256","minimum_abi","kind","channel","capabilities","protected_brand_id","signature"};
+  if(e.length()!=required.length)throw new SecurityException("catalog schema");
+  for(String k:required)if(!e.has(k))throw new SecurityException("catalog field");
+  Verified v=new Verified();v.id=e.getString("id");v.objectKey=e.getString("object_key");v.targetDirectory=e.getString("target_directory");
+  v.version=e.getLong("version");v.size=e.getLong("byte_size");v.sha256=e.getString("sha256").toLowerCase(Locale.ROOT);
+  long digest=e.getLong("digest"),minimumAbi=e.getLong("minimum_abi"),channel=e.getLong("channel"),brand=e.getLong("protected_brand_id");
+  v.capabilities=e.getLong("capabilities");v.kind=e.getInt("kind");
+  String issuer=e.getString("issuer"),signature=e.getString("signature");
+  if(!v.id.matches("[A-Za-z0-9_.-]{1,128}")||issuer.isEmpty()||v.version<=current||v.size<=0||digest<=0||
+     v.sha256.length()!=64||!v.sha256.matches("[0-9a-f]{64}")||minimumAbi>abi||v.kind<0||v.kind>2||
+     channel<1||channel>3||v.capabilities<0||brand<0)throw new SecurityException("catalog policy");
+  byte[] sig=Base64.decode(signature,Base64.NO_WRAP);
+  if(sig.length!=64||!ReleaseCatalogTrust.verify(canonical(v,issuer,digest,minimumAbi,channel,brand),sig))throw new SecurityException("catalog signature");
+  return v;
+ }
+ private static byte[] canonical(Verified v,String issuer,long digest,long abi,long channel,long brand){
+  StringBuilder o=new StringBuilder(640);o.append("POSTLAIN-CATALOG-ENTRY-V1\n");
+  field(o,"id",v.id);field(o,"issuer",issuer);field(o,"object_key",v.objectKey);field(o,"target_directory",v.targetDirectory);
+  number(o,"version",v.version);number(o,"byte_size",v.size);number(o,"digest",digest);field(o,"sha256",v.sha256);
+  number(o,"minimum_abi",abi);number(o,"kind",v.kind);number(o,"channel",channel);number(o,"capabilities",v.capabilities);number(o,"protected_brand_id",brand);
+  return o.toString().getBytes(StandardCharsets.UTF_8);
+ }
+ private static void field(StringBuilder o,String k,String v){o.append(k).append('=').append(v.getBytes(StandardCharsets.UTF_8).length).append(':').append(v).append('\n');}
+ private static void number(StringBuilder o,String k,long v){o.append(k).append('=').append(v).append('\n');}
+ private static byte[] hex(String s){byte[] out=new byte[32];for(int i=0;i<32;i++)out[i]=(byte)Integer.parseInt(s.substring(i*2,i*2+2),16);return out;}
+}
