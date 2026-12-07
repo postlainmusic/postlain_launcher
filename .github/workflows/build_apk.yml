@@ -69,6 +69,24 @@ jobs:
           python3 tools/automation/dependency_guard.py --repo . --json
           python3 tools/automation/repository_intelligence.py --repo . --all --json
 
+      - name: Set up Java for Android Product unit tests
+        if: steps.plan.outputs.android_unit == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle for Android Product unit tests
+        if: steps.plan.outputs.android_unit == 'true'
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-read-only: false
+
+      - name: Run Android Product JVM unit tests
+        if: steps.plan.outputs.android_unit == 'true'
+        run: gradle -p product/android testDebugUnitTest --build-cache --no-daemon
+
       - name: Install fast native build tools
         if: steps.plan.outputs.native == 'true'
         run: |
