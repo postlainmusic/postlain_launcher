@@ -175,8 +175,15 @@ public final class PostlainNativeIdentityClient {
     if(wall+tolerance<floor)throw new SecurityException("Clock rollback detected");
     return wall;
   }
+  private static String revisionKey(String subject)throws Exception{
+    byte[] digest=MessageDigest.getInstance("SHA-256").digest(subject.getBytes(StandardCharsets.UTF_8));
+    StringBuilder out=new StringBuilder("rev.");
+    for(int i=0;i<16;i++)out.append(String.format(Locale.ROOT,"%02x",digest[i]&255));
+    return out.toString();
+  }
   private void commitTrustedLease(PostlainSignedLease.Claims claims,long observedNow) throws Exception {
-    byte[] revisionBytes=store.read("postlain_trusted_revision");
+    String revKey=revisionKey(claims.subject);
+    byte[] revisionBytes=store.read(revKey);
     if(revisionBytes!=null){
       long previous=Long.parseLong(new String(revisionBytes,StandardCharsets.US_ASCII));
       if(claims.revision<previous)throw new SecurityException("Entitlement revision rollback");
@@ -190,7 +197,7 @@ public final class PostlainNativeIdentityClient {
       anchorWall=Math.max(anchorWall,Long.parseLong(clock[0]));
     }
     store.write("postlain_trusted_clock",(anchorWall+":"+elapsed).getBytes(StandardCharsets.US_ASCII));
-    store.write("postlain_trusted_revision",Long.toString(claims.revision).getBytes(StandardCharsets.US_ASCII));
+    store.write(revKey,Long.toString(claims.revision).getBytes(StandardCharsets.US_ASCII));
   }
 
   public PostlainSignedLease.Claims verifiedLease(byte[] pinnedSpki,String kid)
