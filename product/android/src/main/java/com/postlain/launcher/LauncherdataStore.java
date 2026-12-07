@@ -17,8 +17,9 @@ final class LauncherdataStore {
   if(!directAvailable())return false;
   String[] dirs={"Analyzer","Artwork","Backups","Cache","Cinema","Config","Drivers","Languages","Logs","Manifests","Media","Mods","Modules","Music","Profiles","Runtimes","Saves","Screenshots","Themes","Updates"};
   try{
-   File r=root().getCanonicalFile();if(Files.isSymbolicLink(r.toPath()))return false;
+   File r=root().getCanonicalFile();
    if(!r.exists()&&!r.mkdirs())return false;
+   if(Files.isSymbolicLink(r.toPath())||!r.isDirectory())return false;
    for(String d:dirs){File x=contained(r,d);if(x.exists()&&!x.isDirectory())return false;if(!x.exists()&&!x.mkdirs())return false;}return true;
   }catch(IOException|RuntimeException e){return false;}
  }
@@ -31,7 +32,7 @@ final class LauncherdataStore {
   try{
    File r=root().getCanonicalFile(),staged=contained(contained(r,"Updates"),id+".part"),dir=contained(r,directory);
    File active=contained(dir,id),previous=contained(dir,".previous-"+id);
-   if(!staged.isFile()||Files.isSymbolicLink(staged.toPath())||Files.isSymbolicLink(dir.toPath()))return false;
+   if(!staged.isFile()||Files.isSymbolicLink(staged.toPath())||Files.isSymbolicLink(dir.toPath())||!dir.isDirectory())return false;
    if(previous.exists()&&!previous.delete())return false;
    if(active.exists()&&(Files.isSymbolicLink(active.toPath())||!active.renameTo(previous)))return false;
    if(!staged.renameTo(active)){if(previous.exists())previous.renameTo(active);return false;}
@@ -42,7 +43,7 @@ final class LauncherdataStore {
   if(!safe(directory)||!safe(id)||!ensureLayout())return false;
   try{
    File r=root().getCanonicalFile(),dir=contained(r,directory),active=contained(dir,id),previous=contained(dir,".previous-"+id);
-   if(!previous.isFile()||Files.isSymbolicLink(previous.toPath())||Files.isSymbolicLink(dir.toPath()))return false;
+   if(!previous.isFile()||Files.isSymbolicLink(previous.toPath())||Files.isSymbolicLink(dir.toPath())||!dir.isDirectory())return false;
    File failed=contained(dir,".failed-"+id);
    if(failed.exists()&&!failed.delete())return false;
    if(active.exists()&&(Files.isSymbolicLink(active.toPath())||!active.renameTo(failed)))return false;
