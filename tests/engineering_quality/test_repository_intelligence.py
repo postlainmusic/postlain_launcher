@@ -159,8 +159,17 @@ class RepositoryIntelligenceTests(unittest.TestCase):
             text = (root / 'PHD.md').read_text()
             self.assertIn('# My manually written map', text)
             self.assertIn('Foundation ABI: 1.6', text)
+            self.assertIn('Ecosystem Distribution ABI: 1.0', text)
             self.assertIn('Total CTest registrations: 2', text)
             self.assertEqual(self.run_check(root).returncode, 0)
+            # Public ecosystem ABI changes must stale the generated facts until synced.
+            dist = root / 'framework/ecosystem/abi/postlain_ecosystem_distribution.h'
+            dist.write_text('enum { PFED_ABI_MAJOR = 2, PFED_ABI_MINOR = 0 };', encoding='utf-8')
+            stale_dist = self.run_check(root)
+            self.assertEqual(stale_dist.returncode, 1, stale_dist.stdout)
+            self.assertIn('repository_facts_stale', [x['kind'] for x in json.loads(stale_dist.stdout)['issues']])
+            self.assertEqual(self.run_check(root, '--sync-docs').returncode, 0)
+            self.assertIn('Ecosystem Distribution ABI: 2.0', (root / 'PHD.md').read_text())
             file = root / 'controllers/master/postlain_controller.h'
             file.write_text('enum { PLC_ABI_MAJOR = 1, PLC_ABI_MINOR = 7 };', encoding='utf-8')
             stale = self.run_check(root)
