@@ -165,13 +165,15 @@ public final class PostlainNativeIdentityClient {
     byte[] saved=store.read("postlain_trusted_clock");
     if(saved==null)return wall;
     String[] parts=new String(saved,StandardCharsets.US_ASCII).split(":",-1);
-    if(parts.length!=2)throw new SecurityException("Corrupt trusted clock");
-    long trustedWall=Long.parseLong(parts[0]),trustedElapsed=Long.parseLong(parts[1]);
-    if(trustedWall<=0||trustedElapsed<0)throw new SecurityException("Corrupt trusted clock");
-    // elapsedRealtime resets on reboot. Within one boot it gives a wall-clock-independent
-    // lower bound; across reboot the last signed/server-trusted wall time remains the floor.
+    if(parts.length!=3)throw new SecurityException("Corrupt trusted clock");
+    long trustedWall=Long.parseLong(parts[0]),trustedElapsed=Long.parseLong(parts[1]),trustedBoot=Long.parseLong(parts[2]);
+    if(trustedWall<=0||trustedElapsed<0||trustedBoot<=0)throw new SecurityException("Corrupt trusted clock");
+    long bootEpoch=wall-elapsed;
+    // Only derive a monotonic wall lower-bound when the persisted boot epoch matches.
+    // Across reboot, elapsedRealtime is unrelated and the last trusted wall remains the floor.
     long floor=trustedWall;
-    if(elapsed>=trustedElapsed)floor=trustedWall+(elapsed-trustedElapsed);
+    if(Math.abs(bootEpoch-trustedBoot)<=tolerance&&elapsed>=trustedElapsed)
+      floor=trustedWall+(elapsed-trustedElapsed);
     if(wall+tolerance<floor)throw new SecurityException("Clock rollback detected");
     return wall;
   }
@@ -193,10 +195,11 @@ public final class PostlainNativeIdentityClient {
     byte[] clockBytes=store.read("postlain_trusted_clock");
     if(clockBytes!=null){
       String[] clock=new String(clockBytes,StandardCharsets.US_ASCII).split(":",-1);
-      if(clock.length!=2)throw new SecurityException("Corrupt trusted clock");
+      if(clock.length!=3)throw new SecurityException("Corrupt trusted clock");
       anchorWall=Math.max(anchorWall,Long.parseLong(clock[0]));
     }
-    store.write("postlain_trusted_clock",(anchorWall+":"+elapsed).getBytes(StandardCharsets.US_ASCII));
+    long bootEpoch=observedNow-elapsed;
+    store.write("postlain_trusted_clock",(anchorWall+":"+elapsed+":"+bootEpoch).getBytes(StandardCharsets.US_ASCII));
     store.write(revKey,Long.toString(claims.revision).getBytes(StandardCharsets.US_ASCII));
   }
 
