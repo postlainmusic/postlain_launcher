@@ -51,7 +51,7 @@ int main() {
     CHECK(enter_prompt(ControllerFamily::Touch) == "Touch anywhere to enter");
 
     // Identity gate: production default never grants access; only a verified provider does.
-    UnconfiguredIdentityProvider unconfigured;
+    RuntimeIdentityProvider unconfigured;
     IdentityGate closed(unconfigured);
     CHECK(closed.authenticate() == PLF_INCOMPATIBLE_SERVICE && !closed.authenticated());
 
