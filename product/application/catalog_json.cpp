@@ -45,11 +45,11 @@ bool read_number(Cursor& cursor, uint64_t& out) noexcept {
 
 enum Field : uint32_t {
     Id=1u<<0, Issuer=1u<<1, ObjectKey=1u<<2, TargetDirectory=1u<<3,
-    Version=1u<<4, ByteSize=1u<<5, Digest=1u<<6, MinimumAbi=1u<<7,
-    Kind=1u<<8, Channel=1u<<9, Capabilities=1u<<10, ProtectedBrand=1u<<11,
-    Signature=1u<<12
+    Version=1u<<4, ByteSize=1u<<5, Digest=1u<<6, Sha256=1u<<7, MinimumAbi=1u<<8,
+    Kind=1u<<9, Channel=1u<<10, Capabilities=1u<<11, ProtectedBrand=1u<<12,
+    Signature=1u<<13
 };
-constexpr uint32_t kAllFields=(1u<<13)-1u;
+constexpr uint32_t kAllFields=(1u<<14)-1u;
 
 bool claim(uint32_t& seen, Field field) noexcept {
     const auto bit=static_cast<uint32_t>(field);
@@ -94,6 +94,7 @@ plf_status decode_catalog_json(std::string_view input, CatalogManifest& out) noe
                 else if (name == "version" && claim(seen, Version)) ok = read_number(cursor, entry.artifact.version);
                 else if (name == "byte_size" && claim(seen, ByteSize)) ok = read_number(cursor, entry.artifact.byte_size);
                 else if (name == "digest" && claim(seen, Digest)) ok = read_number(cursor, entry.artifact.digest);
+                else if (name == "sha256" && claim(seen, Sha256)) ok = read_string(cursor, entry.artifact.sha256);
                 else if (name == "minimum_abi" && claim(seen, MinimumAbi)) ok = read_number(cursor, entry.artifact.minimum_abi);
                 else if (name == "kind" && claim(seen, Kind)) ok = read_number(cursor, kind);
                 else if (name == "channel" && claim(seen, Channel)) ok = read_number(cursor, channel);
