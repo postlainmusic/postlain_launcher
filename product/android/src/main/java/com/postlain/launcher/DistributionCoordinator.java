@@ -13,6 +13,7 @@ final class DistributionCoordinator {
  interface NativeTransaction {
   int begin(String id,String objectKey,String targetDirectory,long version,long size,long digest,long minimumAbi,int kind,long capabilities,String sha256,long platformAbi);
   int commit(String sha256,boolean activationOk);
+  void abort();
  }
  interface Result { void complete(boolean ok,String reason); }
  private final Activity activity;private final Executor worker,callbacks;private final NativeTransaction nativeTransaction;
@@ -20,6 +21,7 @@ final class DistributionCoordinator {
  void install(String artifactId,long currentVersion,long platformAbi,Result result){
   if(result==null||artifactId==null||!artifactId.matches("[A-Za-z0-9_.-]{1,128}")||currentVersion<0||platformAbi<=0)throw new IllegalArgumentException();
   worker.execute(()->{
+   boolean begun=false;
    try{
     if(!ReleaseCatalogTrust.provisioned()||BuildConfig.POSTLAIN_DISTRIBUTION_ORIGIN.isEmpty())throw new SecurityException("distribution trust not provisioned");
     JSONArray catalog=new JSONArray(new String(DistributionCatalogClient.fetch(BuildConfig.POSTLAIN_DISTRIBUTION_ORIGIN,262144),StandardCharsets.UTF_8));
@@ -29,17 +31,18 @@ final class DistributionCoordinator {
     Verified v=verifyEntry(entry,currentVersion,platformAbi);
     if(nativeTransaction.begin(v.id,v.objectKey,v.targetDirectory,v.version,v.size,v.digest,v.minimumAbi,v.kind,v.capabilities,v.sha256,platformAbi)!=0)
       throw new SecurityException("native distribution rejected");
+    begun=true;
     DistributionDownloader.Result downloaded=DistributionDownloader.download(BuildConfig.POSTLAIN_DISTRIBUTION_ORIGIN,v.objectKey,v.id,v.size);
     if(!MessageDigest.isEqual(downloaded.sha256,hex(v.sha256)))throw new SecurityException("artifact SHA-256 mismatch");
     boolean activated=v.kind==2?ApkUpdateVerifier.verify(activity,downloaded.file):LauncherdataStore.promote(v.targetDirectory,v.id);
-    int nativeStatus=nativeTransaction.commit(v.sha256,activated);
+    int nativeStatus=nativeTransaction.commit(v.sha256,activated);begun=false;
     if(nativeStatus!=0){
       if(activated&&v.kind!=2)LauncherdataStore.rollback(v.targetDirectory,v.id);
       throw new SecurityException("native distribution commit failed");
     }
     if(v.kind==2&&!ApkUpdater.installVerified(activity,downloaded.file))throw new SecurityException("APK install handoff failed");
     callbacks.execute(()->result.complete(true,"installed"));
-   }catch(Exception ex){callbacks.execute(()->result.complete(false,ex.getMessage()==null?"distribution failed":ex.getMessage()));}
+   }catch(Exception ex){if(begun)nativeTransaction.abort();callbacks.execute(()->result.complete(false,ex.getMessage()==null?"distribution failed":ex.getMessage()));}
   });
  }
  private static final class Verified{String id,objectKey,targetDirectory,sha256;long version,size,digest,minimumAbi,capabilities;int kind;}
