@@ -17,9 +17,11 @@ int main() {
 
     ArtifactSpec module{"theme.engine","modules/theme.engine","Modules",
         0x0000000100000001ULL,128,77,1,ArtifactKind::Executable};
+    module.sha256="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
     DistributionTransaction transaction(&runtime);
     if (transaction.begin(module,1,"/storage/emulated/0/POSTLAIN_LAUNCHER/launcherdata") != PLF_OK) return 5;
-    if (transaction.commit_verified(128,77,true,true) != PLF_OK) return 6;
+    if (transaction.commit_verified(128,77,true,true) == PLF_OK) return 6;
+    if (transaction.commit_verified_sha256(128,module.sha256,true,true) != PLF_OK) return 14;
     if (transaction.activate() != PLF_OK) return 7;
     if (manager.modules().size()!=1 || manager.modules()[0].state!=ModuleState::Active) return 8;
     if (runtime.stop(module.id,10) != PLF_OK) return 9;
