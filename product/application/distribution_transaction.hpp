@@ -9,7 +9,6 @@ class DistributionTransaction final {
 public:
  explicit DistributionTransaction(ModuleRuntime* modules=nullptr)noexcept:modules_(modules){}
  [[nodiscard]] plf_status begin(const ArtifactSpec&,uint64_t,const std::string&)noexcept;
- [[nodiscard]] plf_status commit_verified(uint64_t,uint64_t,bool,bool)noexcept;
  [[nodiscard]] plf_status commit_verified_sha256(uint64_t,const std::string&,bool,bool)noexcept;
  [[nodiscard]] plf_status activate()noexcept;
  [[nodiscard]] plf_status rollback(bool)noexcept;
