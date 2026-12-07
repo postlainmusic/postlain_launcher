@@ -8,5 +8,10 @@ int main(){
  if(!m.transition("core.ext",ModuleState::Installed))return 5;
  if(!m.transition("core.ext",ModuleState::Failed))return 6;
  if(m.transition("core.ext",ModuleState::Active))return 7;
+ if(!m.transition("core.ext",ModuleState::Installed))return 8;
+ if(!m.transition("core.ext",ModuleState::Active))return 9;
+ if(!m.mark_rollback("core.ext",false))return 10;
+ if(!m.transition("core.ext",ModuleState::Failed))return 11;
+ if(m.transition("core.ext",ModuleState::Installed))return 12;
  return 0;
 }
