@@ -1,7 +1,6 @@
 package com.postlain.framework.ecosystem;
 
-import android.os.Build;
-import android.util.Base64;
+import java.util.Base64;
 import org.json.JSONObject;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyFactory;
@@ -22,7 +21,7 @@ public final class PostlainSignedLease {
   private static byte[] base64url(String value) {
     if(value==null||value.length()>32768||
        !value.matches("[A-Za-z0-9_-]+"))throw new SecurityException("Invalid JWS");
-    return Base64.decode(value,Base64.URL_SAFE|Base64.NO_PADDING|Base64.NO_WRAP);
+    try{return Base64.getUrlDecoder().decode(value);}catch(IllegalArgumentException ex){throw new SecurityException("Invalid JWS",ex);}
   }
   private static long maximum(String tier){
     switch(tier){
