@@ -4,7 +4,9 @@ namespace postlain::product {
 static plf_string_view sv(const std::string&s){return{s.data(),s.size()};}
 ModuleRuntime::~ModuleRuntime()noexcept{(void)shutdown();}
 plf_status ModuleRuntime::initialize(ApplicationContext&app,ModuleManager&m,pfm_registry* existing)noexcept{
- if(registry_)return PLF_INVALID_STATE;api_=pfm_get_api(PFM_ABI_MAJOR,PFM_ABI_MINOR);if(!api_)return PLF_INCOMPATIBLE_SERVICE;
+ if(registry_)return PLF_INVALID_STATE;
+ api_=pfm_get_api(PFM_ABI_MAJOR,PFM_ABI_MINOR);
+ if(!api_)return PLF_INCOMPATIBLE_SERVICE;
  if(existing){registry_=existing;owns_registry_=false;}else{auto s=api_->create(app.borrowed_application(),&registry_);if(s!=PLF_OK){api_=nullptr;return s;}owns_registry_=true;}
  manager_=&m;return PLF_OK;
 }
