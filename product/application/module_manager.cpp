@@ -6,4 +6,6 @@ namespace postlain::product {bool ModuleManager::upsert(ManagedModule m){for(aut
   (from==ModuleState::Installed&&(s==ModuleState::Active||s==ModuleState::Failed))||
   (from==ModuleState::Active&&(s==ModuleState::Suspended||s==ModuleState::Installed||s==ModuleState::Failed))||
   (from==ModuleState::Suspended&&(s==ModuleState::Active||s==ModuleState::Installed||s==ModuleState::Failed));
- if(!allowed)return false;x.state=s;return true;}return false;}bool ModuleManager::mark_rollback(const std::string&id,bool v)noexcept{for(auto&x:modules_)if(x.id==id){x.rollback_available=v;return true;}return false;}}
+ if(!allowed)return false;
+ x.state=s;
+ return true;}return false;}bool ModuleManager::mark_rollback(const std::string&id,bool v)noexcept{for(auto&x:modules_)if(x.id==id){x.rollback_available=v;return true;}return false;}}
