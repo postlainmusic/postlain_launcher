@@ -73,6 +73,13 @@ class CIPlanTests(unittest.TestCase):
         self.assertIn("postlain_product_bootstrap_test", binaries)
         self.assertIn("postlain_product_bootstrap", names)
 
+    def test_android_unit_tests_selected_only_for_android_jvm_contracts(self):
+        self.assertTrue(ci.android_unit_required(["product/android/src/main/java/com/postlain/launcher/X.java"]))
+        self.assertTrue(ci.android_unit_required(["framework/ecosystem/android/java/X.java"]))
+        self.assertTrue(ci.android_unit_required(None))
+        self.assertFalse(ci.android_unit_required(["product/application/module_runtime.cpp"]))
+        self.assertFalse(ci.android_unit_required(["docs/PHD.md"]))
+
     def test_empty_changes(self):
         self.assertEqual(ci.plan_files([])["components"], [])
 
