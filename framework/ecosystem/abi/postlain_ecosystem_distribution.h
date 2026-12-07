@@ -4,7 +4,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-enum { PFED_ABI_MAJOR=1,PFED_ABI_MINOR=0,PFED_MAX_PACKAGES=64,
+enum { PFED_ABI_MAJOR=1,PFED_ABI_MINOR=1,PFED_MAX_PACKAGES=64,
        PFED_MAX_NAME=96 };
 enum { PFED_TYPE_THEME=1,PFED_TYPE_EXTENSION=2,PFED_TYPE_UPDATE=3 };
 enum { PFED_CHANNEL_STABLE=1,PFED_CHANNEL_BETA=2,PFED_CHANNEL_EXPERIMENTAL=3 };
@@ -14,6 +14,7 @@ typedef struct pfed_package {
  plf_string_view id,issuer;
  uint64_t version,minimum_abi,capabilities,protected_brand_id;
  uint64_t byte_size,hash;
+ plf_string_view signature; /* encoded issuer signature, copied by catalog */
 } pfed_package;
 typedef struct pfed_trust {
  uint32_t struct_size,strict_signature,owner_approval,host_permission;
