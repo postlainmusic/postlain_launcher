@@ -26,7 +26,7 @@ export async function issueChallenge({request,env}) {
  }catch(_){return unavailable();}
 }
 
-export async function exchangeGoogleIdToken({request,env}) {
+export async function exchangeGoogleIdToken({request,env,verifyGoogleFn=verifyGoogle}) {
  if(!ready(request,env))return unavailable();
  try{
   const b=await body(request,18000);
@@ -41,7 +41,7 @@ export async function exchangeGoogleIdToken({request,env}) {
    .bind(await hash(b.nonce),ts).first();
   if(!challenge||challenge.device_hash!==b.device_hash||
      challenge.platform!==b.platform)return fail("challenge_expired",401);
-  const g=await verifyGoogle(b.id_token,b.nonce,nativeGoogleClientId(env));
+  const g=await verifyGoogleFn(b.id_token,b.nonce,nativeGoogleClientId(env));
   const userId=crypto.randomUUID();
   await db.prepare("INSERT INTO users(id,google_sub,email,email_verified,created_at,updated_at) "+
    "VALUES(?,?,?,1,?,?) ON CONFLICT(google_sub) DO UPDATE SET "+
