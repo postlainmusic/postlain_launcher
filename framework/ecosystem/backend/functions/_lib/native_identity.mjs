@@ -126,7 +126,10 @@ export async function signedEntitlement({request,env}) {
     "WHERE user_id=? AND status='active' AND expires_at>? "+
     "ORDER BY revision DESC LIMIT 1").bind(user.user_id,ts).first();
   const tier=grant&&LEASE_SECONDS[grant.tier]?grant.tier:"free";
-  const expires=Math.min(ts+LEASE_SECONDS[tier],user.expires_at,
+  // The online session authenticates issuance only. The signed offline lease is
+  // intentionally allowed to outlive that session, bounded by the tier policy
+  // and, for paid tiers, the authoritative paid entitlement expiry.
+  const expires=Math.min(ts+LEASE_SECONDS[tier],
     grant?grant.expires_at:Number.MAX_SAFE_INTEGER);
   if(expires<=ts)return fail("lease_unavailable",503);
   const claims={iss:ISSUER,aud:"postlain-native",sub:user.user_id,
