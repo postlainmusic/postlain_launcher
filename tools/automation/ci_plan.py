@@ -177,6 +177,11 @@ def test_targets(repo, components):
     return list(dict.fromkeys(result)), list(dict.fromkeys(tests))
 
 
+def android_unit_required(paths):
+    if paths is None:return True
+    roots=("product/android/","framework/ecosystem/android/","framework/integration/android/")
+    return any(path.replace("\\","/").startswith(roots) for path in paths)
+
 def changed_paths(repo, base, head):
     if not base or re.fullmatch("0{40}", base):
         return None
@@ -206,8 +211,7 @@ def main():
     result["targets"] = [TARGETS[x] for x in result["components"]] + component_tests
     result["test_regex"] = "^(" + "|".join(re.escape(x) for x in names) + ")$" if names else ""
     result["files"] = files
-    android_roots=("product/android/","framework/ecosystem/android/","framework/integration/android/")
-    result["android_unit"] = files is None or any(path.replace("\\","/").startswith(android_roots) for path in files)
+    result["android_unit"] = android_unit_required(files)
     result["fallback_full"] = files is None
     print(json.dumps(result, indent=2))
     if args.output:
