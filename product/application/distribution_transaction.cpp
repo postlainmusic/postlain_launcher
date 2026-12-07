@@ -16,4 +16,8 @@ plf_status DistributionTransaction::activate()noexcept{
  return PLF_OK;
 }
 plf_status DistributionTransaction::rollback(bool ok)noexcept{return distribution_.rollback(ok);}
+void DistributionTransaction::reset()noexcept{
+ distribution_=DistributionRuntime{};
+ artifact_=ArtifactSpec{};
+}
 }
