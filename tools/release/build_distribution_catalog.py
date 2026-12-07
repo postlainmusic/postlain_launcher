@@ -22,14 +22,16 @@ def validate(e):
     return e
 
 def sign(payload,key):
-    p=subprocess.run(["openssl","pkeyutl","-sign","-rawin","-inkey",str(key)],input=payload,capture_output=True,check=False)
+    with tempfile.NamedTemporaryFile() as pf:
+        pf.write(payload);pf.flush()
+        p=subprocess.run(["openssl","pkeyutl","-sign","-rawin","-inkey",str(key),"-in",pf.name],capture_output=True,check=False)
     if p.returncode or len(p.stdout)!=64: raise RuntimeError("Ed25519 signing failed: "+p.stderr.decode(errors="replace")[:200])
     return base64.b64encode(p.stdout).decode()
 
 def verify(payload,sig,key):
-    with tempfile.NamedTemporaryFile() as sf:
-        sf.write(base64.b64decode(sig,validate=True));sf.flush()
-        p=subprocess.run(["openssl","pkeyutl","-verify","-rawin","-pubin","-inkey",str(key),"-sigfile",sf.name],input=payload,capture_output=True)
+    with tempfile.NamedTemporaryFile() as pf, tempfile.NamedTemporaryFile() as sf:
+        pf.write(payload);pf.flush();sf.write(base64.b64decode(sig,validate=True));sf.flush()
+        p=subprocess.run(["openssl","pkeyutl","-verify","-rawin","-pubin","-inkey",str(key),"-sigfile",sf.name,"-in",pf.name],capture_output=True)
     if p.returncode: raise RuntimeError("signature self-check failed")
 
 def main():
