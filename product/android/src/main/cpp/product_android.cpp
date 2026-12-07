@@ -722,8 +722,10 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
     const char* raw=env->GetStringUTFChars(sha256,nullptr);if(!raw)return PLF_OUT_OF_MEMORY;
     const std::string digest(raw);env->ReleaseStringUTFChars(sha256,raw);
     const auto& before=r->distribution.record();
-    auto st=r->distribution.commit_verified_sha256(before.id.empty()?0:0,digest,true,activationOk==JNI_TRUE);
-    return st;
+    auto st=r->distribution.commit_verified_sha256(r->distribution.expected_size(),digest,true,activationOk==JNI_TRUE);
+    if(st!=PLF_OK){r->distribution_pending=false;return st;}
+    if(r->distribution.artifact_kind()==postlain::product::ArtifactKind::Executable)st=r->distribution.activate();
+    r->distribution_pending=false;return st;
 }
 extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeDestroy(JNIEnv*,jobject,jlong h){return kill(reinterpret_cast<R*>(h));}
 
