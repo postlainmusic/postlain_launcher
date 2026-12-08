@@ -143,3 +143,21 @@ jobs:
           npx --yes wrangler@4 r2 object put "postlain-official-downloads/catalog/v1/history/$CATALOG_SHA.json" --file "$RUNNER_TEMP/release/catalog.json" --content-type application/json --remote
           npx --yes wrangler@4 r2 object put "postlain-official-downloads/catalog/v1/catalog.json" --file "$RUNNER_TEMP/release/catalog.json" --content-type application/json --remote
           echo "Published artifact first, immutable catalog history second, live catalog pointer last." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify published production endpoints
+        if: inputs.publish == true
+        shell: bash
+        env:
+          ORIGIN: ${{ vars.POSTLAIN_DISTRIBUTION_ORIGIN }}
+          OBJECT_KEY: ${{ steps.release.outputs.object_key }}
+          ARTIFACT_SHA: ${{ steps.release.outputs.artifact_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$ORIGIN" == https://* ]]
+          curl --fail --silent --show-error --location --max-redirs 0 \
+            --header 'Accept: application/json' "$ORIGIN/v1/catalog" -o "$RUNNER_TEMP/published-catalog.json"
+          cmp "$RUNNER_TEMP/published-catalog.json" "$RUNNER_TEMP/release/catalog.json"
+          curl --fail --silent --show-error --location --max-redirs 0 \
+            --header 'Accept: application/octet-stream' "$ORIGIN/v1/artifacts/$OBJECT_KEY" -o "$RUNNER_TEMP/published.apk"
+          test "$(sha256sum "$RUNNER_TEMP/published.apk" | awk '{print $1}')" = "$ARTIFACT_SHA"
+          echo "Production catalog and immutable APK endpoint verified after publish." >> "$GITHUB_STEP_SUMMARY"
