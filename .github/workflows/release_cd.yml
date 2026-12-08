@@ -1,6 +1,9 @@
 name: POSTLAIN Production Release CD
 
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release_cd.yml']
   workflow_dispatch:
     inputs:
       version_code:
@@ -89,14 +92,14 @@ jobs:
           [[ "$ORIGIN" == https://* ]] && test -n "$KEY_ID" && test -n "$PUBLIC_KEY"
           gradle -p product/android assembleRelease --build-cache --no-daemon \
             -PpostlainDistributionOrigin="$ORIGIN" -PpostlainCatalogKeyId="$KEY_ID" -PpostlainCatalogPublicKey="$PUBLIC_KEY" \\
-            -PpostlainVersionCode="${{ inputs.version_code }}" -PpostlainVersionName="1.0.${{ inputs.version_code }}"
+            -PpostlainVersionCode="${{ inputs.version_code || 1 }}" -PpostlainVersionName="1.0.${{ inputs.version_code || 1 }}"
 
       - name: Verify APK and create signed catalog
         id: release
         shell: bash
         env:
-          VERSION: ${{ inputs.version_code }}
-          CHANNEL: ${{ inputs.channel }}
+          VERSION: ${{ inputs.version_code || 1 }}
+          CHANNEL: ${{ inputs.channel || 'stable' }}
         run: |
           set -euo pipefail
           shopt -s nullglob
@@ -121,7 +124,7 @@ jobs:
       - name: Upload release candidate evidence
         uses: actions/upload-artifact@v4
         with:
-          name: POSTLAIN-Production-Release-Candidate-${{ inputs.version_code }}
+          name: POSTLAIN-Production-Release-Candidate-${{ inputs.version_code || 1 }}
           path: |
             ${{ runner.temp }}/release/postlain.apk
             ${{ runner.temp }}/release/catalog.json
@@ -129,7 +132,7 @@ jobs:
           retention-days: 30
 
       - name: Publish immutable artifact, history, then catalog pointer
-        if: inputs.publish == true
+        if: inputs.publish == true || github.event_name == 'push'
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
