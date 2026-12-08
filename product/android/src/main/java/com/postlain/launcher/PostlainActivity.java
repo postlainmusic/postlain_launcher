@@ -83,6 +83,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private boolean permissionBootstrap;
     private PostlainQrScanner qrScanner;
     private DistributionCoordinator distribution;
+    private ProductUpdateManager productUpdates;
 
     private native long nativeCreate(int w,int h,boolean first,boolean contrast,String library,int[] error);
     private native int nativeLibraryAdd(long h,String uri,String title,String mime);
@@ -157,7 +158,11 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             }
             @Override public void abort(){if(handle!=0)nativeDistributionAbort(handle);}
         });
+        productUpdates=new ProductUpdateManager(this,identityIo,getMainExecutor(),distribution);
         restoreIdentityLease();
+        // Production builds opportunistically check the signed catalog after startup.
+        // Android still owns the final install-consent UI for sideloaded updates.
+        diagnostic.postDelayed(()->checkForProductUpdate(true),2500);
 
         // PermissionCenter is the sole bootstrap orchestrator. Do not launch a second
         // All Files/SAF surface on a timer while Android Settings may already be active.
@@ -187,6 +192,28 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
                 diagnostic.setText("POSTLAIN startup error\n"+t.getClass().getSimpleName()+": "+t.getMessage());
                 Log.e(TAG,"startup",t);
             }
+        });
+    }
+
+    private void checkForProductUpdate(boolean automatic){
+        if(productUpdates==null||destroyed)return;
+        productUpdates.checkAndInstall(false,(available,reason)->{
+            if(!available){Log.i(TAG,"product update: "+reason);return;}
+            if(!automatic){
+                new AlertDialog.Builder(this).setTitle("POSTLAIN update")
+                    .setMessage("A verified POSTLAIN update is ready.")
+                    .setPositiveButton("Update",(d,w)->installProductUpdate())
+                    .setNegativeButton("Later",null).show();
+                return;
+            }
+            installProductUpdate();
+        });
+    }
+    private void installProductUpdate(){
+        if(productUpdates==null||destroyed)return;
+        productUpdates.checkAndInstall(true,(ok,reason)->{
+            if(!ok)Log.w(TAG,"product update failed: "+reason);
+            else Log.i(TAG,"verified product update handed to Android installer");
         });
     }
 
