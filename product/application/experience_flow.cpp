@@ -11,36 +11,36 @@ constexpr Tip kHomeTips[] = {Tip::PersonalSwitch, Tip::LibraryAdd};
 uint32_t bit(Tip tip) noexcept { return 1u << static_cast<uint32_t>(tip); }
 } // namespace
 
-void BootPresentation::begin(uint64_t now_ns) noexcept {
-    phase_ = BootPhase::Splash;
+void BootPresentation::begin(uint64_t now_ns, bool identity_verified) noexcept {
+    phase_ = BootPhase::Warning;
     begin_ns_ = now_ns;
-    preparing_ns_ = 0;
-    skipped_ = false;
+    identity_ns_ = 0;
+    identity_verified_ = identity_verified;
+    enter_requested_ = false;
 }
 
-void BootPresentation::skip(uint64_t) noexcept {
-    if (phase_ == BootPhase::Splash) skipped_ = true;
+void BootPresentation::identity_verified(uint64_t now_ns) noexcept {
+    identity_verified_ = true;
+    identity_ns_ = now_ns;
+    if (phase_ == BootPhase::Identity) phase_ = BootPhase::Entry;
+}
+
+void BootPresentation::request_enter(uint64_t) noexcept {
+    if (phase_ == BootPhase::Entry) enter_requested_ = true;
 }
 
 BootPhase BootPresentation::update(uint64_t now_ns, bool ready, bool timed_out) noexcept {
-    if (phase_ == BootPhase::Splash && (skipped_ || now_ns - begin_ns_ >= kSplashNs)) {
-        phase_ = BootPhase::Preparing;
-        preparing_ns_ = now_ns;
+    if (phase_ == BootPhase::Ready || phase_ == BootPhase::Recovery) return phase_;
+    if (timed_out) { phase_ = BootPhase::Recovery; return phase_; }
+    if (phase_ == BootPhase::Warning && now_ns - begin_ns_ >= kWarningNs)
+        phase_ = identity_verified_ ? BootPhase::Entry : BootPhase::Identity;
+    if (phase_ == BootPhase::Identity && identity_verified_) {
+        identity_ns_ = now_ns;
+        phase_ = BootPhase::Entry;
     }
-    if (phase_ == BootPhase::Preparing) {
-        if (ready) phase_ = BootPhase::Ready;
-        else if (timed_out) phase_ = BootPhase::Recovery;
-    }
+    if (phase_ == BootPhase::Entry && enter_requested_ && ready)
+        phase_ = BootPhase::Ready;
     return phase_;
-}
-
-uint8_t BootPresentation::preparing_alpha(uint64_t now_ns) const noexcept {
-    if (phase_ != BootPhase::Preparing) return 255;
-    const uint64_t elapsed = now_ns > preparing_ns_ ? now_ns - preparing_ns_ : 0;
-    const double phase = static_cast<double>(elapsed % kBlinkPeriodNs) /
-                         static_cast<double>(kBlinkPeriodNs);
-    const double wave = phase < 0.5 ? 2.0 * phase : 2.0 * (1.0 - phase);
-    return static_cast<uint8_t>(120 + std::lround(135.0 * wave));
 }
 
 bool home_reachable(BootPhase boot, const IdentityGate& gate) noexcept {
