@@ -4,32 +4,44 @@
 #include "product/application/experience_contract.hpp"
 
 namespace postlain::product {
-enum class BootPhase : uint8_t { Splash, Preparing, Ready, Recovery };
+enum class BootPhase : uint8_t { Warning, Identity, Entry, Ready, Recovery };
+enum class BootVisualSource : uint8_t { Fallback, Module };
 
-// Cold boot: the splash can be skipped at any time. "Preparing" shows only a soft
-// blinking label (no percentage, bar or spinner). Enter is accepted only in Ready.
-class BootPresentation final {
-public:
-    static constexpr uint64_t kSplashNs = 2400ull * 1000000ull;
-    static constexpr uint64_t kBlinkPeriodNs = 1600ull * 1000000ull;
-
-    void begin(uint64_t now_ns) noexcept;
-    void skip(uint64_t now_ns) noexcept; // Splash -> Preparing only; readiness is still required
-    // `ready` and `timed_out` come from the ReadinessGate.
-    BootPhase update(uint64_t now_ns, bool ready, bool timed_out) noexcept;
-    [[nodiscard]] BootPhase phase() const noexcept { return phase_; }
-    [[nodiscard]] bool accepts_enter() const noexcept { return phase_ == BootPhase::Ready; }
-    // Alpha of the Preparing label, 120..255, triangle wave over kBlinkPeriodNs.
-    [[nodiscard]] uint8_t preparing_alpha(uint64_t now_ns) const noexcept;
-
-private:
-    BootPhase phase_ = BootPhase::Splash;
-    uint64_t begin_ns_ = 0;
-    uint64_t preparing_ns_ = 0;
-    bool skipped_ = false;
+struct BootModuleContract {
+    static constexpr const char* kId = "postlain.boot";
+    static constexpr uint64_t kContractVersion = 1;
+    static constexpr uint64_t kRequiredCapabilities = 0; // presentation never owns Android permissions
 };
 
-// Home is reachable only after boot is Ready and the mandatory POSTLAIN ID gate authenticated.
+// Boot Core owns sequence/readiness only. Visuals, motion, shaders and audio may be supplied
+// by postlain.boot. A missing/broken module falls back to this contract without blocking launch.
+class BootPresentation final {
+public:
+    static constexpr uint64_t kWarningNs = 1800ull * 1000000ull;
+    static constexpr uint64_t kIdentityTransitionNs = 250ull * 1000000ull;
+
+    void begin(uint64_t now_ns, bool identity_verified=false) noexcept;
+    void set_module_available(bool available) noexcept { module_available_ = available; }
+    void identity_verified(uint64_t now_ns) noexcept;
+    void request_enter(uint64_t now_ns) noexcept;
+    BootPhase update(uint64_t now_ns, bool ready, bool timed_out) noexcept;
+    [[nodiscard]] BootPhase phase() const noexcept { return phase_; }
+    [[nodiscard]] BootVisualSource visual_source() const noexcept {
+        return module_available_ ? BootVisualSource::Module : BootVisualSource::Fallback;
+    }
+    [[nodiscard]] bool accepts_enter() const noexcept { return phase_ == BootPhase::Entry; }
+    [[nodiscard]] bool complete() const noexcept { return phase_ == BootPhase::Ready; }
+
+private:
+    BootPhase phase_ = BootPhase::Warning;
+    uint64_t begin_ns_ = 0;
+    uint64_t identity_ns_ = 0;
+    bool module_available_ = false;
+    bool identity_verified_ = false;
+    bool enter_requested_ = false;
+};
+
+// Home is reachable only after Boot Core is Ready and the mandatory POSTLAIN ID gate authenticated.
 [[nodiscard]] bool home_reachable(BootPhase boot, const IdentityGate& gate) noexcept;
 
 enum class TipContext : uint8_t { Identity, Home };
