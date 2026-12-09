@@ -18,7 +18,8 @@ final class DistributionCoordinator {
  interface Result { void complete(boolean ok,String reason); }
  private final Activity activity;private final Executor worker,callbacks;private final NativeTransaction nativeTransaction;
  DistributionCoordinator(Activity a,Executor w,Executor cb,NativeTransaction n){activity=a;worker=w;callbacks=cb;nativeTransaction=n;}
- void install(String artifactId,long currentVersion,long platformAbi,Result result){
+ void install(String artifactId,long currentVersion,long platformAbi,Result result){install(artifactId,currentVersion,platformAbi,0,result);}
+ void install(String artifactId,long currentVersion,long platformAbi,long expected,Result result){
   if(result==null||artifactId==null||!artifactId.matches("[A-Za-z0-9_.-]{1,128}")||currentVersion<0||platformAbi<=0)throw new IllegalArgumentException();
   worker.execute(()->{
    boolean begun=false;
@@ -29,6 +30,7 @@ final class DistributionCoordinator {
     for(int i=0;i<catalog.length();i++){JSONObject e=catalog.getJSONObject(i);if(artifactId.equals(e.optString("id"))){if(entry!=null)throw new SecurityException("duplicate artifact");entry=e;}}
     if(entry==null)throw new SecurityException("artifact unavailable");
     Verified v=verifyEntry(entry,currentVersion,platformAbi);
+    if(expected>0&&(v.version!=expected||v.kind==2))throw new SecurityException("catalog changed during discovery");
     if(nativeTransaction.begin(v.id,v.objectKey,v.targetDirectory,v.version,v.size,v.digest,v.minimumAbi,v.kind,v.capabilities,v.sha256,platformAbi)!=0)
       throw new SecurityException("native distribution rejected");
     begun=true;
@@ -38,7 +40,8 @@ final class DistributionCoordinator {
     boolean activated=v.kind==2?ApkUpdateVerifier.verify(activity,downloaded.file):privateModule?LauncherdataStore.promotePrivate(activity,v.id):LauncherdataStore.promote(v.targetDirectory,v.id);
     int nativeStatus=nativeTransaction.commit(v.sha256,activated);
     if(nativeStatus!=0){
-      if(activated&&v.kind!=2)LauncherdataStore.rollback(v.targetDirectory,v.id);
+      if(activated&&privateModule){if(!LauncherdataStore.rollbackPrivate(activity,v.id))throw new SecurityException("private rollback failed");}
+      else if(activated&&v.kind!=2)LauncherdataStore.rollback(v.targetDirectory,v.id);
       throw new SecurityException("native distribution commit failed");
     }
     begun=false;
