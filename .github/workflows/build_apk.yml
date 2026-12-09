@@ -6,6 +6,8 @@ on:
     branches: [main]
     paths-ignore:
       - '.github/workflows/release_cd.yml'
+      - '.github/workflows/module_publish.yml'
+      - 'modules/**'
       - '**/*.md'
       - 'assets/**'
       - 'feedback/**'
