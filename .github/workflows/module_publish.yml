@@ -1,27 +1,39 @@
 name: POSTLAIN Module Publisher
 on:
-  workflow_dispatch:
-    inputs:
-      module_path:
-        description: 'Repository module payload path'
-        required: true
-        default: 'modules/boot/postlain.boot.json'
-      module_id:
-        description: 'Distribution module id'
-        required: true
-        default: 'postlain.boot'
-      version:
-        description: 'Strictly increasing module version'
-        required: true
-        type: number
+  push:
+    branches: [main]
+    paths:
+      - 'modules/**'
+      - '.github/workflows/module_publish.yml'
 permissions:
   contents: read
+concurrency:
+  group: postlain-module-publisher
+  cancel-in-progress: false
 jobs:
   publish:
     runs-on: ubuntu-latest
     environment: production
     steps:
       - uses: actions/checkout@v4
+        with: {fetch-depth: 2}
+      - name: Detect changed modules
+        id: changed
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/modules"
+          if git rev-parse HEAD^ >/dev/null 2>&1; then
+            git diff --name-only HEAD^ HEAD -- 'modules/**' > "$RUNNER_TEMP/changed.txt"
+          else
+            git ls-files 'modules/**' > "$RUNNER_TEMP/changed.txt"
+          fi
+          # Workflow bootstrap: if publisher itself changed and no module changed, publish
+          # modules that do not yet have a local published marker.
+          if ! grep -q '^modules/' "$RUNNER_TEMP/changed.txt"; then
+            find modules -type f -name '*.json' -print 2>/dev/null | sort > "$RUNNER_TEMP/changed.txt"
+          fi
+          cat "$RUNNER_TEMP/changed.txt"
       - name: Materialize catalog signing keys
         env:
           PRIVATE: ${{ secrets.POSTLAIN_CATALOG_PRIVATE_KEY_B64 }}
@@ -30,34 +42,46 @@ jobs:
           set -euo pipefail; umask 077
           printf '%s' "$PRIVATE" | base64 --decode > "$RUNNER_TEMP/private.pem"
           printf '%s' "$PUBLIC" | base64 --decode > "$RUNNER_TEMP/public.pem"
-      - name: Build signed module catalog entry and merge live catalog
+      - name: Fetch live catalog
         env:
           ORIGIN: ${{ vars.POSTLAIN_DISTRIBUTION_ORIGIN }}
-          MODULE_PATH: ${{ inputs.module_path }}
-          MODULE_ID: ${{ inputs.module_id }}
-          VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          test -f "$MODULE_PATH"; [[ "$MODULE_ID" =~ ^[A-Za-z0-9_.-]+$ ]]; [[ "$VERSION" =~ ^[1-9][0-9]*$ ]]
-          sha=$(sha256sum "$MODULE_PATH"|awk '{print $1}')
-          key="modules/$MODULE_ID/$VERSION/$sha.pkg"
-          python3 tools/release/build_distribution_catalog.py --artifact "$MODULE_PATH" --private-key "$RUNNER_TEMP/private.pem" --public-key "$RUNNER_TEMP/public.pem" --output "$RUNNER_TEMP/entry.json" --id "$MODULE_ID" --object-key "$key" --version "$VERSION" --kind 0 --channel 1 --target-directory Modules --capabilities 0
-          curl --fail --silent --show-error "$ORIGIN/v1/catalog" -o "$RUNNER_TEMP/live.json"
-          python3 - "$RUNNER_TEMP/live.json" "$RUNNER_TEMP/entry.json" "$RUNNER_TEMP/catalog.json" "$MODULE_ID" <<'PY'
+          curl --fail --silent --show-error "$ORIGIN/v1/catalog" -o "$RUNNER_TEMP/catalog.json"
+      - name: Build signed entries
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp "$RUNNER_TEMP/catalog.json" "$RUNNER_TEMP/catalog.work.json"
+          while IFS= read -r path; do
+            [[ "$path" == modules/*.json ]] || continue
+            id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["id"])' "$path")
+            version=$(python3 -c 'import json,sys; print(int(json.load(open(sys.argv[1]))["version"]))' "$path")
+            [[ "$id" =~ ^[A-Za-z0-9_.-]+$ ]]; [[ "$version" =~ ^[1-9][0-9]*$ ]]
+            sha=$(sha256sum "$path"|awk '{print $1}')
+            key="modules/$id/$version/$sha.pkg"
+            python3 tools/release/build_distribution_catalog.py --artifact "$path" --private-key "$RUNNER_TEMP/private.pem" --public-key "$RUNNER_TEMP/public.pem" --output "$RUNNER_TEMP/entry.json" --id "$id" --object-key "$key" --version "$version" --kind 0 --channel 1 --target-directory Modules --capabilities 0
+            python3 - "$RUNNER_TEMP/catalog.work.json" "$RUNNER_TEMP/entry.json" "$id" <<'PY'
           import json,sys
-          live=json.load(open(sys.argv[1])); entry=json.load(open(sys.argv[2]))[0]; mid=sys.argv[4]
-          live=[e for e in live if e.get("id")!=mid]; live.append(entry)
-          json.dump(live,open(sys.argv[3],"w"),ensure_ascii=False,separators=(",",":"));open(sys.argv[3],"a").write("\n")
+          p,e,mid=sys.argv[1:]; live=json.load(open(p)); entry=json.load(open(e))[0]
+          old=next((x for x in live if x.get("id")==mid),None)
+          if old and int(old.get("version",0))>int(entry["version"]): raise SystemExit("refusing module downgrade: "+mid)
+          live=[x for x in live if x.get("id")!=mid]; live.append(entry)
+          json.dump(live,open(p,"w"),ensure_ascii=False,separators=(",",":"));open(p,"a").write("\n")
           PY
-          echo "OBJECT_KEY=$key" >> "$GITHUB_ENV"
-          echo "CATALOG_SHA=$(sha256sum "$RUNNER_TEMP/catalog.json"|awk '{print $1}')" >> "$GITHUB_ENV"
-      - name: Publish artifact then catalog atomically
+            printf '%s\t%s\n' "$path" "$key" >> "$RUNNER_TEMP/uploads.tsv"
+          done < "$RUNNER_TEMP/changed.txt"
+          test -s "$RUNNER_TEMP/uploads.tsv" || { echo "No publishable module changes"; exit 0; }
+          echo "CATALOG_SHA=$(sha256sum "$RUNNER_TEMP/catalog.work.json"|awk '{print $1}')" >> "$GITHUB_ENV"
+      - name: Publish changed artifacts and catalog
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          MODULE_PATH: ${{ inputs.module_path }}
         run: |
           set -euo pipefail
-          npx --yes wrangler@4 r2 object put "postlain-official-downloads/artifacts/$OBJECT_KEY" --file "$MODULE_PATH" --content-type application/octet-stream --remote
-          npx --yes wrangler@4 r2 object put "postlain-official-downloads/catalog/v1/history/$CATALOG_SHA.json" --file "$RUNNER_TEMP/catalog.json" --content-type application/json --remote
-          npx --yes wrangler@4 r2 object put "postlain-official-downloads/catalog/v1/catalog.json" --file "$RUNNER_TEMP/catalog.json" --content-type application/json --remote
+          test -s "$RUNNER_TEMP/uploads.tsv" || exit 0
+          while IFS=$'\t' read -r path key; do
+            npx --yes wrangler@4 r2 object put "postlain-official-downloads/artifacts/$key" --file "$path" --content-type application/octet-stream --remote
+          done < "$RUNNER_TEMP/uploads.tsv"
+          npx --yes wrangler@4 r2 object put "postlain-official-downloads/catalog/v1/history/$CATALOG_SHA.json" --file "$RUNNER_TEMP/catalog.work.json" --content-type application/json --remote
+          npx --yes wrangler@4 r2 object put "postlain-official-downloads/catalog/v1/catalog.json" --file "$RUNNER_TEMP/catalog.work.json" --content-type application/json --remote
