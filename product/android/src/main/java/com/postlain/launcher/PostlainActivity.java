@@ -84,6 +84,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private PostlainQrScanner qrScanner;
     private DistributionCoordinator distribution;
     private ProductUpdateManager productUpdates;
+    private ModuleAutoUpdateManager moduleUpdates;
 
     private native long nativeCreate(int w,int h,boolean first,boolean contrast,String library,int[] error);
     private native int nativeLibraryAdd(long h,String uri,String title,String mime);
@@ -159,10 +160,16 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             @Override public void abort(){if(handle!=0)nativeDistributionAbort(handle);}
         });
         productUpdates=new ProductUpdateManager(this,identityIo,getMainExecutor(),distribution);
+        moduleUpdates=new ModuleAutoUpdateManager(this,identityIo,distribution);
         restoreIdentityLease();
         // Production builds opportunistically check the signed catalog after startup.
         // Android still owns the final install-consent UI for sideloaded updates.
         diagnostic.postDelayed(()->checkForProductUpdate(true),2500);
+        // Downloadable modules/data update independently of the APK. A module is
+        // activated only after signed-catalog, SHA-256, ABI/policy and native checks pass.
+        diagnostic.postDelayed(()->{
+            if(moduleUpdates!=null&&!destroyed)moduleUpdates.check(1L);
+        },3200);
 
         // PermissionCenter is the sole bootstrap orchestrator. Do not launch a second
         // All Files/SAF surface on a timer while Android Settings may already be active.
