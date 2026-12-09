@@ -1,9 +1,6 @@
 name: POSTLAIN Production Release CD
 
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/release_cd.yml']
   workflow_dispatch:
     inputs:
       version_code:
@@ -38,6 +35,24 @@ jobs:
       - uses: actions/checkout@v4
         with: {fetch-depth: 2}
 
+      - name: Validate release inputs
+        env:
+          VERSION: ${{ inputs.version_code }}
+          ORIGIN: ${{ vars.POSTLAIN_DISTRIBUTION_ORIGIN }}
+          KEY_ID: ${{ vars.POSTLAIN_CATALOG_KEY_ID }}
+        run: |
+          [[ "$VERSION" =~ ^[1-9][0-9]{0,9}$ && "$VERSION" -le 2100000000 ]] || { echo "::error::Invalid Android versionCode"; exit 1; }
+          [[ "$ORIGIN" == https://?* && -n "$KEY_ID" ]] || { echo "::error::Check distribution origin and catalog key ID"; exit 1; }
+
+      - name: Check publishing credentials
+        if: inputs.publish == true
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          : "${TOKEN:?Missing CLOUDFLARE_API_TOKEN}"
+          : "${ACCOUNT:?Missing CLOUDFLARE_ACCOUNT_ID}"
+
       - name: Governance and release-tool tests
         run: |
           set -euo pipefail
@@ -50,15 +65,6 @@ jobs:
         with: {distribution: temurin, java-version: '17'}
       - uses: gradle/actions/setup-gradle@v4
         with: {gradle-version: '8.9', cache-read-only: false}
-
-      - name: Install Android native toolchain
-        shell: bash
-        run: |
-          set -euo pipefail
-          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          "$SDK/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018' 'cmake;3.22.1'
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq glslang-tools spirv-tools ninja-build ccache
 
       - name: Materialize signing material
         shell: bash
@@ -119,6 +125,15 @@ jobs:
           fi
           echo "Android PKCS12 PrivateKeyEntry and locked release certificate fingerprint validated." >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Install Android native toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018' 'cmake;3.22.1'
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq glslang-tools spirv-tools ninja-build ccache
+
       - name: Build signed Product APK with production trust
         env:
           POSTLAIN_ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/postlain-release.jks
@@ -135,13 +150,13 @@ jobs:
           [[ "$ORIGIN" == https://* ]] && test -n "$KEY_ID" && test -n "$PUBLIC_KEY"
           gradle -p product/android assembleRelease --build-cache --no-daemon \
             -PpostlainDistributionOrigin="$ORIGIN" -PpostlainCatalogKeyId="$KEY_ID" -PpostlainCatalogPublicKey="$PUBLIC_KEY" \
-            -PpostlainVersionCode="${{ inputs.version_code || 1 }}" -PpostlainVersionName="1.0.${{ inputs.version_code || 1 }}"
+            -PpostlainVersionCode="${{ inputs.version_code }}" -PpostlainVersionName="1.0.${{ inputs.version_code }}"
 
       - name: Verify APK and create signed catalog
         id: release
         shell: bash
         env:
-          VERSION: ${{ inputs.version_code || 1 }}
+          VERSION: ${{ inputs.version_code }}
           CHANNEL: ${{ inputs.channel || 'stable' }}
         run: |
           set -euo pipefail
@@ -167,7 +182,7 @@ jobs:
       - name: Upload release candidate evidence
         uses: actions/upload-artifact@v4
         with:
-          name: POSTLAIN-Production-Release-Candidate-${{ inputs.version_code || 1 }}
+          name: POSTLAIN-Production-Release-Candidate-${{ inputs.version_code }}
           path: |
             ${{ runner.temp }}/release/postlain.apk
             ${{ runner.temp }}/release/catalog.json
@@ -175,7 +190,7 @@ jobs:
           retention-days: 30
 
       - name: Publish immutable artifact, history, then catalog pointer
-        if: inputs.publish == true || github.event_name == 'push'
+        if: inputs.publish == true
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
