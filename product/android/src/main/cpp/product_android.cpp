@@ -396,6 +396,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
     if(!r->boot_started){r->boot.begin(uint64_t(now),r->identity.authenticated());r->boot_started=true;}
     const auto boot_before=r->boot.phase();
     const auto boot_after=r->boot.update(uint64_t(now),true,false);
+    if(boot_after==postlain::product::BootPhase::Ready&&r->identity.authenticated())r->first=false;
     if(boot_before!=boot_after){const auto st=scene(*r);if(st!=PLF_OK)return st;}
     pxc_frame f{};
     const auto status=r->host.experience().render(uint64_t(now),f);
