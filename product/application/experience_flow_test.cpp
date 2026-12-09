@@ -47,39 +47,35 @@ int main() {
     CHECK(render_boot_chime(nullptr, 100, kChimeSampleRate) == 0);
     CHECK(render_boot_chime(small.data(), small.size(), 0) == 0);
 
-    // Boot: splash skippable, Preparing never accepts Enter before readiness, timeout goes to Recovery.
+    // Boot Core: warning -> mandatory identity -> entry. Readiness never bypasses identity.
     BootPresentation boot;
-    boot.begin(0);
-    CHECK(boot.update(1000 * kMs, false, false) == BootPhase::Splash);
-    boot.skip(1000 * kMs);
-    CHECK(boot.update(1000 * kMs, false, false) == BootPhase::Preparing && !boot.accepts_enter());
-    CHECK(boot.update(3000 * kMs, false, false) == BootPhase::Preparing); // skip does not bypass readiness
-    CHECK(boot.update(3100 * kMs, true, false) == BootPhase::Ready && boot.accepts_enter());
-    CHECK(boot.update(3200 * kMs, false, false) == BootPhase::Ready);
+    boot.begin(0, false);
+    CHECK(boot.update(1000 * kMs, true, false) == BootPhase::Warning);
+    CHECK(boot.update(BootPresentation::kWarningNs, true, false) == BootPhase::Identity);
+    CHECK(!boot.accepts_enter());
+    boot.request_enter(BootPresentation::kWarningNs); // ignored before Entry
+    CHECK(boot.update(BootPresentation::kWarningNs + kMs, true, false) == BootPhase::Identity);
+    boot.identity_verified(BootPresentation::kWarningNs + 2 * kMs);
+    CHECK(boot.phase() == BootPhase::Entry && boot.accepts_enter());
+    CHECK(boot.visual_source() == BootVisualSource::Fallback);
+    boot.set_module_available(true);
+    CHECK(boot.visual_source() == BootVisualSource::Module);
+    boot.request_enter(BootPresentation::kWarningNs + 3 * kMs);
+    CHECK(boot.update(BootPresentation::kWarningNs + 3 * kMs, false, false) == BootPhase::Entry);
+    CHECK(boot.update(BootPresentation::kWarningNs + 4 * kMs, true, false) == BootPhase::Ready);
+
+    BootPresentation restored;
+    restored.begin(0, true);
+    CHECK(restored.update(BootPresentation::kWarningNs, true, false) == BootPhase::Entry);
 
     BootPresentation timed;
-    timed.begin(0);
-    CHECK(timed.update(BootPresentation::kSplashNs, false, false) == BootPhase::Preparing);
-    CHECK(timed.update(BootPresentation::kSplashNs + kMs, false, true) == BootPhase::Recovery);
+    timed.begin(0, false);
+    CHECK(timed.update(kMs, false, true) == BootPhase::Recovery);
     CHECK(!timed.accepts_enter());
 
-    BootPresentation splash;
-    splash.begin(0);
-    CHECK(splash.update(BootPresentation::kSplashNs - 1, true, false) == BootPhase::Splash);
-    CHECK(splash.update(BootPresentation::kSplashNs, true, false) == BootPhase::Ready);
-
-    // Preparing label blinks softly (no progress values), alpha stays in 120..255.
-    BootPresentation blink;
-    blink.begin(0);
-    blink.update(BootPresentation::kSplashNs, false, false);
-    const uint64_t t0 = BootPresentation::kSplashNs;
-    CHECK(blink.preparing_alpha(t0) == 120);
-    CHECK(blink.preparing_alpha(t0 + BootPresentation::kBlinkPeriodNs / 2) == 255);
-    CHECK(blink.preparing_alpha(t0 + BootPresentation::kBlinkPeriodNs) == 120);
-    for (uint64_t t = 0; t < BootPresentation::kBlinkPeriodNs; t += 10 * kMs) {
-        const uint8_t alpha = blink.preparing_alpha(t0 + t);
-        CHECK(alpha >= 120 && alpha <= 255);
-    }
+    CHECK(std::string(BootModuleContract::kId) == "postlain.boot");
+    CHECK(BootModuleContract::kContractVersion == 1);
+    CHECK(BootModuleContract::kRequiredCapabilities == 0);
 
     // Home requires both a finished boot and the POSTLAIN ID gate. Production gate stays closed.
     RuntimeIdentityProvider closed_provider;
@@ -90,7 +86,7 @@ int main() {
     IdentityGate test_gate(provider);
     CHECK(!home_reachable(BootPhase::Ready, test_gate));
     CHECK(test_gate.authenticate() == PLF_OK);
-    CHECK(!home_reachable(BootPhase::Preparing, test_gate));
+    CHECK(!home_reachable(BootPhase::Entry, test_gate));
     CHECK(home_reachable(BootPhase::Ready, test_gate));
 
     // Discovery tips: each tip shown once per context, in table order.
