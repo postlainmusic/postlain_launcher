@@ -91,7 +91,7 @@ jobs:
           test -n "$POSTLAIN_ANDROID_KEYSTORE_PASSWORD" && test -n "$POSTLAIN_ANDROID_KEY_ALIAS" && test -n "$POSTLAIN_ANDROID_KEY_PASSWORD"
           [[ "$ORIGIN" == https://* ]] && test -n "$KEY_ID" && test -n "$PUBLIC_KEY"
           gradle -p product/android assembleRelease --build-cache --no-daemon \
-            -PpostlainDistributionOrigin="$ORIGIN" -PpostlainCatalogKeyId="$KEY_ID" -PpostlainCatalogPublicKey="$PUBLIC_KEY" \\
+            -PpostlainDistributionOrigin="$ORIGIN" -PpostlainCatalogKeyId="$KEY_ID" -PpostlainCatalogPublicKey="$PUBLIC_KEY" \
             -PpostlainVersionCode="${{ inputs.version_code || 1 }}" -PpostlainVersionName="1.0.${{ inputs.version_code || 1 }}"
 
       - name: Verify APK and create signed catalog
