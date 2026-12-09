@@ -32,9 +32,10 @@ final class DistributionCoordinator {
     if(nativeTransaction.begin(v.id,v.objectKey,v.targetDirectory,v.version,v.size,v.digest,v.minimumAbi,v.kind,v.capabilities,v.sha256,platformAbi)!=0)
       throw new SecurityException("native distribution rejected");
     begun=true;
-    DistributionDownloader.Result downloaded=DistributionDownloader.download(BuildConfig.POSTLAIN_DISTRIBUTION_ORIGIN,v.objectKey,v.id,v.size);
+    boolean privateModule=v.kind==0&&v.targetDirectory.equals("Modules");
+    DistributionDownloader.Result downloaded=DistributionDownloader.download(activity,BuildConfig.POSTLAIN_DISTRIBUTION_ORIGIN,v.objectKey,v.id,v.size,privateModule);
     if(!MessageDigest.isEqual(downloaded.sha256,hex(v.sha256)))throw new SecurityException("artifact SHA-256 mismatch");
-    boolean activated=v.kind==2?ApkUpdateVerifier.verify(activity,downloaded.file):LauncherdataStore.promote(v.targetDirectory,v.id);
+    boolean activated=v.kind==2?ApkUpdateVerifier.verify(activity,downloaded.file):privateModule?LauncherdataStore.promotePrivate(activity,v.id):LauncherdataStore.promote(v.targetDirectory,v.id);
     int nativeStatus=nativeTransaction.commit(v.sha256,activated);
     if(nativeStatus!=0){
       if(activated&&v.kind!=2)LauncherdataStore.rollback(v.targetDirectory,v.id);
