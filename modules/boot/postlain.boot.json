@@ -1,0 +1,38 @@
+{
+  "schema": "postlain.boot.v1",
+  "id": "postlain.boot",
+  "version": 1,
+  "contract_version": 1,
+  "capabilities": [],
+  "activation": "next_launch",
+  "background": {
+    "palette": ["#17102A", "#392A86", "#5267FF"],
+    "motion": "continuous_surreal_flow"
+  },
+  "sequence": [
+    {
+      "state": "warning",
+      "transition_in": "fade",
+      "title": "CẢNH BÁO",
+      "body": "Sản phẩm này không phải là thuốc và không có tác dụng thay thế thuốc chữa bệnh",
+      "transition_out": "fade"
+    },
+    {
+      "state": "identity",
+      "transition_in": "fade",
+      "title": "Vui lòng xác minh để sử dụng dịch vụ",
+      "action": "google_sign_in",
+      "action_style": "round_google",
+      "policies": true,
+      "transition_out": "glitch"
+    },
+    {
+      "state": "entry",
+      "transition_in": "fade",
+      "mark": "P",
+      "prompt_controller": "Press O to enter",
+      "prompt_touch": "Tap anywhere to enter",
+      "transition_out": "fade"
+    }
+  ]
+}
