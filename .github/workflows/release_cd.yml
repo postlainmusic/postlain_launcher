@@ -86,6 +86,15 @@ jobs:
           set -euo pipefail
           EXPECTED_SHA256='60:FF:11:50:F2:88:AA:27:8B:1B:14:9D:95:ED:51:CF:C2:18:A9:79:BB:1B:DA:BD:1A:DB:0B:2D:18:AB:5D:EE'
           test -s "$POSTLAIN_ANDROID_KEYSTORE_FILE" || { echo "::error::Decoded Android keystore is empty."; exit 21; }
+          EXPECTED_KEYSTORE_SHA256='0e04e4064b52d961cf420c6249ceeeadfa2d95382eb42cba6b20adb8ddbcc076'
+          actual_keystore_sha256="$(sha256sum "$POSTLAIN_ANDROID_KEYSTORE_FILE" | awk '{print $1}')"
+          if [[ "$actual_keystore_sha256" != "$EXPECTED_KEYSTORE_SHA256" ]]; then
+            echo "::error::GitHub POSTLAIN_ANDROID_KEYSTORE_B64 does not decode to the locally verified POSTLAIN release keystore."
+            echo "Expected keystore SHA256: $EXPECTED_KEYSTORE_SHA256"
+            echo "Actual keystore SHA256:   $actual_keystore_sha256"
+            exit 27
+          fi
+          echo "GitHub keystore bytes match the locally verified release keystore." >> "$GITHUB_STEP_SUMMARY"
           test -n "$POSTLAIN_ANDROID_KEYSTORE_PASSWORD" || { echo "::error::Android keystore password secret is empty."; exit 22; }
           test -n "$POSTLAIN_ANDROID_KEY_ALIAS" || { echo "::error::Android key alias secret is empty."; exit 23; }
 
