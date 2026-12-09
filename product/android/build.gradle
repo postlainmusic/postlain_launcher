@@ -32,6 +32,7 @@ android {
    def kp=System.getenv('POSTLAIN_ANDROID_KEY_PASSWORD')
    if(ks && sp && ka && kp) {
     storeFile file(ks)
+    storeType 'PKCS12'
     storePassword sp
     keyAlias ka
     keyPassword kp
