@@ -1,11 +1,13 @@
 package com.postlain.launcher;
 import android.os.Environment;
+import android.content.Context;
 import java.io.*;
 import java.nio.file.Files;
 final class LauncherdataStore {
  static final String ROOT="/storage/emulated/0/POSTLAIN_LAUNCHER/launcherdata";
  static boolean directAvailable(){return android.os.Build.VERSION.SDK_INT<30||Environment.isExternalStorageManager();}
  static File root(){return new File(ROOT);}
+ static File privateModules(Context context){return new File(context.getFilesDir(),"postlain/modules");}
  private static File contained(File parent,String name)throws IOException{
   if(!safe(name))throw new IOException("unsafe path");
   File canonicalParent=parent.getCanonicalFile(),child=new File(canonicalParent,name).getCanonicalFile();
@@ -21,6 +23,27 @@ final class LauncherdataStore {
    if(!r.exists()&&!r.mkdirs())return false;
    if(Files.isSymbolicLink(r.toPath())||!r.isDirectory())return false;
    for(String d:dirs){File x=contained(r,d);if(x.exists()&&!x.isDirectory())return false;if(!x.exists()&&!x.mkdirs())return false;}return true;
+  }catch(IOException|RuntimeException e){return false;}
+ }
+ static File privateStage(Context context,String id){
+  try{
+   File root=privateModules(context).getCanonicalFile(),updates=contained(root,"Updates");
+   if(!root.exists()&&!root.mkdirs())return null;
+   if(!updates.exists()&&!updates.mkdirs())return null;
+   return contained(updates,id+".part");
+  }catch(IOException|RuntimeException e){return null;}
+ }
+ static boolean promotePrivate(Context context,String id){
+  if(!safe(id))return false;
+  try{
+   File root=privateModules(context).getCanonicalFile(),updates=contained(root,"Updates"),activeDir=contained(root,"Modules");
+   if(!activeDir.exists()&&!activeDir.mkdirs())return false;
+   File staged=contained(updates,id+".part"),active=contained(activeDir,id),previous=contained(activeDir,".previous-"+id);
+   if(!staged.isFile()||Files.isSymbolicLink(staged.toPath()))return false;
+   if(previous.exists()&&!previous.delete())return false;
+   if(active.exists()&&!active.renameTo(previous))return false;
+   if(!staged.renameTo(active)){if(previous.exists())previous.renameTo(active);return false;}
+   syncDir(activeDir);return true;
   }catch(IOException|RuntimeException e){return false;}
  }
  static File stage(String id){
