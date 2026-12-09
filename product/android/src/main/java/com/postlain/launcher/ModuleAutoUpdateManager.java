@@ -10,11 +10,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.concurrent.Executor;
 
-/**
- * Shared background updater for downloadable POSTLAIN artifacts.
- * APK entries stay owned by ProductUpdateManager/PackageInstaller.
- * Module/data entries are verified and atomically promoted by DistributionCoordinator.
- */
+/** Background updater for every downloadable POSTLAIN data/executable artifact. */
 final class ModuleAutoUpdateManager {
     private static final String TAG="POSTLAIN-ModuleUpdate";
     private static final String PREFS="postlain_module_versions";
@@ -54,7 +50,9 @@ final class ModuleAutoUpdateManager {
                 String id=e.optString("id","");
                 int kind=e.optInt("kind",-1);
                 long version=e.optLong("version",-1);
-                if(id.isEmpty()||kind==2||version<=0)continue;
+                if(kind==2)continue; // APK is owned exclusively by ProductUpdateManager.
+                if(kind<0||kind>1||!id.matches("[A-Za-z0-9_.-]{1,128}")||version<=0)
+                    throw new SecurityException("invalid module catalog candidate");
                 if(!ids.add(id))throw new SecurityException("duplicate module artifact");
                 if(version>versions.getLong(id,0))queue.add(new Candidate(id,version));
             }
@@ -68,13 +66,16 @@ final class ModuleAutoUpdateManager {
     private void installNext(ArrayList<Candidate> queue,int index,long platformAbi){
         if(index>=queue.size()){finish();return;}
         Candidate c=queue.get(index);
-        long current=activity.getSharedPreferences(PREFS,Activity.MODE_PRIVATE).getLong(c.id,0);
+        SharedPreferences versions=activity.getSharedPreferences(PREFS,Activity.MODE_PRIVATE);
+        long current=versions.getLong(c.id,0);
         distribution.install(c.id,current,platformAbi,(ok,reason)->{
             if(ok){
-                activity.getSharedPreferences(PREFS,Activity.MODE_PRIVATE).edit().putLong(c.id,c.version).apply();
+                // Persist only after the complete native verification/activation transaction.
+                versions.edit().putLong(c.id,c.version).apply();
                 Log.i(TAG,"updated "+c.id+" to "+c.version);
             }else{
-                // One bad/temporarily unavailable module must not block the rest.
+                // A failed artifact remains on the previous active version and must not
+                // prevent independent artifacts from updating.
                 Log.w(TAG,"update deferred for "+c.id+": "+reason);
             }
             installNext(queue,index+1,platformAbi);
@@ -82,5 +83,8 @@ final class ModuleAutoUpdateManager {
     }
 
     private synchronized void finish(){running=false;}
-    private static String safe(Exception ex){String s=ex.getMessage();return s==null?ex.getClass().getSimpleName():s;}
+    private static String safe(Exception ex){
+        String s=ex.getMessage();
+        return s==null?ex.getClass().getSimpleName():s;
+    }
 }
