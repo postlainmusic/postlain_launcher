@@ -49,6 +49,11 @@ int main() {
 
     // Boot Core: warning -> mandatory identity -> entry. Readiness never bypasses identity.
     BootPresentation boot;
+    // Cold-start invariant: a default Boot object is already safe to render as Warning.
+    // Android scene creation happens before the first frame callback.
+    CHECK(boot.phase() == BootPhase::Warning);
+    CHECK(boot.visual_source() == BootVisualSource::Fallback);
+    CHECK(!boot.accepts_enter());
     boot.begin(0, false);
     CHECK(boot.update(1000 * kMs, true, false) == BootPhase::Warning);
     CHECK(boot.update(BootPresentation::kWarningNs, true, false) == BootPhase::Identity);
