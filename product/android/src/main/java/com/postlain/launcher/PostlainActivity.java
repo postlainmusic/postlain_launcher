@@ -86,7 +86,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private ProductUpdateManager productUpdates;
     private ModuleAutoUpdateManager moduleUpdates;
 
-    private native long nativeCreate(int w,int h,boolean first,boolean contrast,String library,int[] error);
+    private native long nativeCreate(int w,int h,boolean first,boolean contrast,String library,String bootModule,int[] error);
     private native int nativeLibraryAdd(long h,String uri,String title,String mime);
     private native String nativeTakeLibrary(long h);
     private native String nativeTakeOpenUri(long h);
@@ -233,8 +233,9 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         if(!nativeLoaded||handle!=0||destroyed)return;
         boolean first=!identityUnlocked;
         int[] error=new int[2];
+        String bootModule=LauncherdataStore.activePrivateText(this,"postlain.boot",64*1024);
         handle=nativeCreate(renderW,renderH,first,getPreferences(MODE_PRIVATE).getBoolean("high_contrast",false),
-                getPreferences(MODE_PRIVATE).getString("library",null),error);
+                getPreferences(MODE_PRIVATE).getString("library",null),bootModule,error);
         if(handle==0){fail("bootstrap stage "+error[0],error[1]);return;}
         int fs=nativeFont(handle,createFont());
         if(fs!=0){fail("font",fs);return;}
