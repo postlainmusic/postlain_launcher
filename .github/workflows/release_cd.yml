@@ -84,13 +84,31 @@ jobs:
           POSTLAIN_ANDROID_KEY_ALIAS: ${{ secrets.POSTLAIN_ANDROID_KEY_ALIAS }}
         run: |
           set -euo pipefail
-          test -n "$POSTLAIN_ANDROID_KEYSTORE_PASSWORD" && test -n "$POSTLAIN_ANDROID_KEY_ALIAS"
-          keytool -list -v -storetype PKCS12 \
+          EXPECTED_SHA256='60:FF:11:50:F2:88:AA:27:8B:1B:14:9D:95:ED:51:CF:C2:18:A9:79:BB:1B:DA:BD:1A:DB:0B:2D:18:AB:5D:EE'
+          test -s "$POSTLAIN_ANDROID_KEYSTORE_FILE" || { echo "::error::Decoded Android keystore is empty."; exit 21; }
+          test -n "$POSTLAIN_ANDROID_KEYSTORE_PASSWORD" || { echo "::error::Android keystore password secret is empty."; exit 22; }
+          test -n "$POSTLAIN_ANDROID_KEY_ALIAS" || { echo "::error::Android key alias secret is empty."; exit 23; }
+
+          if ! keytool -list -v -storetype PKCS12 \
             -keystore "$POSTLAIN_ANDROID_KEYSTORE_FILE" \
             -storepass "$POSTLAIN_ANDROID_KEYSTORE_PASSWORD" \
-            -alias "$POSTLAIN_ANDROID_KEY_ALIAS" > "$RUNNER_TEMP/android-signing-preflight.txt"
-          grep -Fq 'Entry type: PrivateKeyEntry' "$RUNNER_TEMP/android-signing-preflight.txt"
-          echo "Android PKCS12 signing identity validated before build." >> "$GITHUB_STEP_SUMMARY"
+            -alias "$POSTLAIN_ANDROID_KEY_ALIAS" > "$RUNNER_TEMP/android-signing-preflight.txt" 2> "$RUNNER_TEMP/android-signing-preflight.err"; then
+            echo "::error::GitHub keystore could not be opened with the configured store password/alias. The secret or uploaded keystore bytes do not match the locally verified signing identity."
+            sed -E 's/(password|passphrase).*/\\1: [redacted]/I' "$RUNNER_TEMP/android-signing-preflight.err" >&2 || true
+            exit 24
+          fi
+
+          grep -Fq 'Entry type: PrivateKeyEntry' "$RUNNER_TEMP/android-signing-preflight.txt" || {
+            echo "::error::Configured alias is not a PrivateKeyEntry."; exit 25;
+          }
+          actual_sha256="$(awk '/SHA256:/{sub(/^[[:space:]]*SHA256:[[:space:]]*/, ""); print; exit}' "$RUNNER_TEMP/android-signing-preflight.txt")"
+          if [[ "$actual_sha256" != "$EXPECTED_SHA256" ]]; then
+            echo "::error::GitHub keystore certificate fingerprint does not match the locked POSTLAIN release identity."
+            echo "Expected SHA256: $EXPECTED_SHA256"
+            echo "Actual SHA256:   $actual_sha256"
+            exit 26
+          fi
+          echo "Android PKCS12 PrivateKeyEntry and locked release certificate fingerprint validated." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build signed Product APK with production trust
         env:
