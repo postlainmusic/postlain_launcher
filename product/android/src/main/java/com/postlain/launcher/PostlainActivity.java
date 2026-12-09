@@ -127,6 +127,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private native int nativeDistributionBegin(long h,String id,String objectKey,String targetDirectory,long version,long size,long digest,long minimumAbi,int kind,long capabilities,String sha256,long platformAbi);
     private native int nativeDistributionCommit(long h,String sha256,boolean activationOk);
     private native int nativeDistributionAbort(long h);
+    private native long nativePlatformAbi(long h);
 
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
@@ -168,7 +169,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         // Downloadable modules/data update independently of the APK. A module is
         // activated only after signed-catalog, SHA-256, ABI/policy and native checks pass.
         diagnostic.postDelayed(()->{
-            if(moduleUpdates!=null&&!destroyed)moduleUpdates.check(1L);
+            if(moduleUpdates!=null&&!destroyed&&handle!=0)moduleUpdates.check(nativePlatformAbi(handle));
         },3200);
 
         // PermissionCenter is the sole bootstrap orchestrator. Do not launch a second
