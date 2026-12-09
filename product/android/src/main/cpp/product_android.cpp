@@ -729,6 +729,12 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
     // no stale Activated/AwaitingOsInstall transaction may survive the handoff.
     r->distribution.reset();r->distribution_pending=false;return PLF_OK;
 }
+extern "C" JNIEXPORT jlong JNICALL Java_com_postlain_launcher_PostlainActivity_nativePlatformAbi(JNIEnv*,jobject,jlong h){
+    auto* r=reinterpret_cast<R*>(h);
+    if(!r)return 0;
+    // Distribution compatibility follows the Product platform ABI major.
+    return 1;
+}
 extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeDistributionAbort(JNIEnv*,jobject,jlong h){
     auto* r=reinterpret_cast<R*>(h);if(!r)return PLF_INVALID_ARGUMENT;
     // Abort is idempotent and authoritative even after a partial/failed commit.
