@@ -46,6 +46,15 @@ final class LauncherdataStore {
    syncDir(activeDir);return true;
   }catch(IOException|RuntimeException e){return false;}
  }
+ static String activePrivateText(Context context,String id,int maxBytes){
+  if(!safe(id)||maxBytes<=0)return null;
+  try{
+   File root=privateModules(context).getCanonicalFile(),activeDir=contained(root,"Modules"),active=contained(activeDir,id);
+   if(!active.isFile()||Files.isSymbolicLink(active.toPath())||active.length()<=0||active.length()>maxBytes)return null;
+   byte[] data=Files.readAllBytes(active.toPath());
+   return new String(data,java.nio.charset.StandardCharsets.UTF_8);
+  }catch(IOException|RuntimeException e){return null;}
+ }
  static File stage(String id){
   try{return contained(contained(root(),"Updates"),id+".part");}
   catch(IOException e){return new File(root(),"invalid-stage");}
