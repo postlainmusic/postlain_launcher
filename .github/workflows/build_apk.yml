@@ -1,7 +1,7 @@
 name: POSTLAIN Intelligent Build and Optional APK
 
 on:
-  # Automatic changed-source qualification. One explicitly authorized APK build is triggered by the special commit below.
+  # Automatic changed-source qualification. APK assembly is manual-only.
   push:
     branches: [main]
     paths-ignore:
@@ -176,117 +176,37 @@ jobs:
         if: steps.plan.outputs.native != 'true'
         run: echo 'Native component sources unchanged; governance checked, compilation and component CTests skipped.' >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Set up Java for POSTLAIN Product Developer Preview
-        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[build-product-apk-once]')
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Set up Gradle for POSTLAIN Product Developer Preview
-        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[build-product-apk-once]')
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-          cache-read-only: false
-
-      - name: Install Android toolchain for POSTLAIN Product Developer Preview
-        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[build-product-apk-once]')
-        shell: bash
-        run: |
-          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          "$SDK/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'ndk;27.2.12479018' 'cmake;3.22.1'
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq glslang-tools spirv-tools
-
-      - name: Materialize stable POSTLAIN Android signing keystore
-        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[build-product-apk-once]')
-        shell: bash
-        env:
-          KEYSTORE_B64: ${{ secrets.POSTLAIN_ANDROID_KEYSTORE_B64 }}
-        run: |
-          set -euo pipefail
-          test -n "$KEYSTORE_B64" || { echo "::error::POSTLAIN_ANDROID_KEYSTORE_B64 is required"; exit 1; }
-          umask 077
-          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/postlain-release.jks"
-          test -s "$RUNNER_TEMP/postlain-release.jks"
-
-      - name: Assemble signed POSTLAIN Product Developer Preview APK
-        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[build-product-apk-once]')
-        env:
-          POSTLAIN_ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/postlain-release.jks
-          POSTLAIN_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.POSTLAIN_ANDROID_KEYSTORE_PASSWORD }}
-          POSTLAIN_ANDROID_KEY_ALIAS: ${{ secrets.POSTLAIN_ANDROID_KEY_ALIAS }}
-          POSTLAIN_ANDROID_KEY_PASSWORD: ${{ secrets.POSTLAIN_ANDROID_KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          test -n "$POSTLAIN_ANDROID_KEYSTORE_PASSWORD"
-          test -n "$POSTLAIN_ANDROID_KEY_ALIAS"
-          test -n "$POSTLAIN_ANDROID_KEY_PASSWORD"
-          gradle -p product/android assembleRelease --build-cache --no-daemon
-
-      - name: Verify POSTLAIN Product APK
-        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[build-product-apk-once]')
-        shell: bash
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          files=(product/android/build/outputs/apk/release/*.apk)
-          test "${#files[@]}" -gt 0
-          APKSIGNER="${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools/35.0.0/apksigner"
-          test -x "$APKSIGNER"
-          for apk in "${files[@]}"; do
-            unzip -tq "$apk"
-            sha256sum "$apk"
-            "$APKSIGNER" verify --verbose --print-certs "$apk" | tee "$RUNNER_TEMP/postlain-apk-signing.txt"
-          done
-          {
-            echo '### POSTLAIN Android signing certificate'
-            echo '```text'
-            cat "$RUNNER_TEMP/postlain-apk-signing.txt"
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Upload POSTLAIN Product Developer Preview APK
-        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[build-product-apk-once]')
-        uses: actions/upload-artifact@v4
-        with:
-          name: POSTLAIN-Product-Developer-Preview-APK
-          path: product/android/build/outputs/apk/release/*.apk
-          if-no-files-found: error
-          retention-days: 30
-
       - name: Set up Java for diagnostic APK
-        if: (github.event_name == 'workflow_dispatch' && inputs.build_apk == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[build-apk-once]'))
+        if: github.event_name == 'workflow_dispatch' && inputs.build_apk == true
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Set up Gradle with dependency and build cache
-        if: (github.event_name == 'workflow_dispatch' && inputs.build_apk == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[build-apk-once]'))
+        if: github.event_name == 'workflow_dispatch' && inputs.build_apk == true
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
           cache-read-only: false
 
       - name: Install Android SDK components only when APK requested
-        if: (github.event_name == 'workflow_dispatch' && inputs.build_apk == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[build-apk-once]'))
+        if: github.event_name == 'workflow_dispatch' && inputs.build_apk == true
         shell: bash
         run: |
           SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           "$SDK/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'ndk;27.2.12479018' 'cmake;3.22.1'
 
       - name: Install host Vulkan GLSL toolchain only for APK
-        if: (github.event_name == 'workflow_dispatch' && inputs.build_apk == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[build-apk-once]'))
+        if: github.event_name == 'workflow_dispatch' && inputs.build_apk == true
         run: sudo apt-get update -qq && sudo apt-get install -y -qq glslang-tools spirv-tools
 
       - name: Assemble genuine KL7 diagnostic APK
-        if: (github.event_name == 'workflow_dispatch' && inputs.build_apk == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[build-apk-once]'))
+        if: github.event_name == 'workflow_dispatch' && inputs.build_apk == true
         run: gradle -p platform/tests/kl7 assembleDebug --build-cache --no-daemon
 
       - name: Verify APK existence and ZIP integrity
-        if: (github.event_name == 'workflow_dispatch' && inputs.build_apk == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[build-apk-once]'))
+        if: github.event_name == 'workflow_dispatch' && inputs.build_apk == true
         shell: bash
         run: |
           set -euo pipefail
@@ -296,7 +216,7 @@ jobs:
           for apk in "${files[@]}"; do unzip -tq "$apk"; sha256sum "$apk"; done
 
       - name: Upload qualified diagnostic APK
-        if: (github.event_name == 'workflow_dispatch' && inputs.build_apk == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[build-apk-once]'))
+        if: github.event_name == 'workflow_dispatch' && inputs.build_apk == true
         uses: actions/upload-artifact@v4
         with:
           name: POSTLAIN-KL7-Diagnostic-APK
