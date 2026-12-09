@@ -1,16 +1,15 @@
 package com.postlain.launcher;
 
 import static org.junit.Assert.*;
-import android.content.Context;
-import androidx.test.core.app.ApplicationProvider;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import org.junit.Test;
 
 public class PrivateModuleStoreTest {
+ @org.junit.Rule public org.junit.rules.TemporaryFolder tmp=new org.junit.rules.TemporaryFolder();
  @Test public void bootModulePromotesAndReadsWithoutSharedStorage() throws Exception {
-  Context c=ApplicationProvider.getApplicationContext();
+  File c=tmp.newFolder();
   File staged=LauncherdataStore.privateStage(c,"postlain.boot");
   assertNotNull(staged);
   Files.write(staged.toPath(),"{\"schema\":\"postlain.boot.v1\"}".getBytes(StandardCharsets.UTF_8));
@@ -18,7 +17,7 @@ public class PrivateModuleStoreTest {
   assertEquals("{\"schema\":\"postlain.boot.v1\"}",LauncherdataStore.activePrivateText(c,"postlain.boot",65536));
  }
  @Test public void privateStoreRejectsTraversalAndOversize() throws Exception {
-  Context c=ApplicationProvider.getApplicationContext();
+  File c=tmp.newFolder();
   assertNull(LauncherdataStore.privateStage(c,"../boot"));
   File staged=LauncherdataStore.privateStage(c,"postlain.big");
   assertNotNull(staged);
