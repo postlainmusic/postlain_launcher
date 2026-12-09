@@ -76,6 +76,22 @@ jobs:
           openssl pkey -in "$RUNNER_TEMP/catalog-private.pem" -pubout -out "$RUNNER_TEMP/derived-public.pem"
           cmp "$RUNNER_TEMP/derived-public.pem" "$RUNNER_TEMP/catalog-public.pem"
 
+      - name: Preflight Android PKCS12 signing identity
+        shell: bash
+        env:
+          POSTLAIN_ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/postlain-release.jks
+          POSTLAIN_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.POSTLAIN_ANDROID_KEYSTORE_PASSWORD }}
+          POSTLAIN_ANDROID_KEY_ALIAS: ${{ secrets.POSTLAIN_ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          test -n "$POSTLAIN_ANDROID_KEYSTORE_PASSWORD" && test -n "$POSTLAIN_ANDROID_KEY_ALIAS"
+          keytool -list -v -storetype PKCS12 \
+            -keystore "$POSTLAIN_ANDROID_KEYSTORE_FILE" \
+            -storepass "$POSTLAIN_ANDROID_KEYSTORE_PASSWORD" \
+            -alias "$POSTLAIN_ANDROID_KEY_ALIAS" > "$RUNNER_TEMP/android-signing-preflight.txt"
+          grep -Fq 'Entry type: PrivateKeyEntry' "$RUNNER_TEMP/android-signing-preflight.txt"
+          echo "Android PKCS12 signing identity validated before build." >> "$GITHUB_STEP_SUMMARY"
+
       - name: Build signed Product APK with production trust
         env:
           POSTLAIN_ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/postlain-release.jks
