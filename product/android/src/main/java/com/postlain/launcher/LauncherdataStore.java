@@ -25,18 +25,20 @@ final class LauncherdataStore {
    for(String d:dirs){File x=contained(r,d);if(x.exists()&&!x.isDirectory())return false;if(!x.exists()&&!x.mkdirs())return false;}return true;
   }catch(IOException|RuntimeException e){return false;}
  }
- static File privateStage(Context context,String id){
+ static File privateStage(Context context,String id){return privateStage(privateModules(context),id);}
+ static File privateStage(File base,String id){
   try{
-   File root=privateModules(context).getCanonicalFile(),updates=contained(root,"Updates");
+   File root=base.getCanonicalFile(),updates=contained(root,"Updates");
    if(!root.exists()&&!root.mkdirs())return null;
    if(!updates.exists()&&!updates.mkdirs())return null;
    return contained(updates,id+".part");
   }catch(IOException|RuntimeException e){return null;}
  }
- static boolean promotePrivate(Context context,String id){
+ static boolean promotePrivate(Context context,String id){return promotePrivate(privateModules(context),id);}
+ static boolean promotePrivate(File base,String id){
   if(!safe(id))return false;
   try{
-   File root=privateModules(context).getCanonicalFile(),updates=contained(root,"Updates"),activeDir=contained(root,"Modules");
+   File root=base.getCanonicalFile(),updates=contained(root,"Updates"),activeDir=contained(root,"Modules");
    if(!activeDir.exists()&&!activeDir.mkdirs())return false;
    File staged=contained(updates,id+".part"),active=contained(activeDir,id),previous=contained(activeDir,".previous-"+id);
    if(!staged.isFile()||Files.isSymbolicLink(staged.toPath()))return false;
@@ -46,14 +48,23 @@ final class LauncherdataStore {
    syncDir(activeDir);return true;
   }catch(IOException|RuntimeException e){return false;}
  }
- static String activePrivateText(Context context,String id,int maxBytes){
+ static String activePrivateText(Context context,String id,int maxBytes){return activePrivateText(privateModules(context),id,maxBytes);}
+ static String activePrivateText(File base,String id,int maxBytes){
   if(!safe(id)||maxBytes<=0)return null;
   try{
-   File root=privateModules(context).getCanonicalFile(),activeDir=contained(root,"Modules"),active=contained(activeDir,id);
+   File root=base.getCanonicalFile(),activeDir=contained(root,"Modules"),active=contained(activeDir,id);
    if(!active.isFile()||Files.isSymbolicLink(active.toPath())||active.length()<=0||active.length()>maxBytes)return null;
    byte[] data=Files.readAllBytes(active.toPath());
    return new String(data,java.nio.charset.StandardCharsets.UTF_8);
   }catch(IOException|RuntimeException e){return null;}
+ }
+ static boolean rollbackPrivate(Context context,String id){
+  try{
+   File dir=contained(privateModules(context),"Modules"),active=contained(dir,id),old=contained(dir,".previous-"+id);
+   if(old.exists())Files.move(old.toPath(),active.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+   else Files.deleteIfExists(active.toPath());
+   syncDir(dir);return true;
+  }catch(IOException|RuntimeException e){return false;}
  }
  static File stage(String id){
   try{return contained(contained(root(),"Updates"),id+".part");}
