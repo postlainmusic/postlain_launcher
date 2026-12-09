@@ -1,0 +1,48 @@
+name: POSTLAIN One-Shot Boot Fix v6
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/boot-fix-v6-once.yml']
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.9', cache-read-only: false}
+      - name: Install Android toolchain
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'ndk;27.2.12479018' 'cmake;3.22.1'
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq glslang-tools spirv-tools ccache
+      - name: Materialize signing keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.POSTLAIN_ANDROID_KEYSTORE_B64 }}
+        run: |
+          set -euo pipefail; umask 077
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/postlain-release.jks"
+      - name: Build signed v6
+        env:
+          POSTLAIN_ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/postlain-release.jks
+          POSTLAIN_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.POSTLAIN_ANDROID_KEYSTORE_PASSWORD }}
+          POSTLAIN_ANDROID_KEY_ALIAS: ${{ secrets.POSTLAIN_ANDROID_KEY_ALIAS }}
+          POSTLAIN_ANDROID_KEY_PASSWORD: ${{ secrets.POSTLAIN_ANDROID_KEY_PASSWORD }}
+          ORIGIN: ${{ vars.POSTLAIN_DISTRIBUTION_ORIGIN }}
+          KEY_ID: ${{ vars.POSTLAIN_CATALOG_KEY_ID }}
+          PUBLIC_KEY: ${{ secrets.POSTLAIN_CATALOG_PUBLIC_KEY_SPKI_B64 }}
+        run: |
+          gradle -p product/android assembleRelease --build-cache --no-daemon \
+            -PpostlainDistributionOrigin="$ORIGIN" -PpostlainCatalogKeyId="$KEY_ID" -PpostlainCatalogPublicKey="$PUBLIC_KEY" \
+            -PpostlainVersionCode=6 -PpostlainVersionName="1.0.6"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: POSTLAIN-Boot-Fix-v6
+          path: product/android/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 7
