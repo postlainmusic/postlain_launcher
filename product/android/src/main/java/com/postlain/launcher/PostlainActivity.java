@@ -172,9 +172,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             if(moduleUpdates!=null&&!destroyed&&handle!=0)moduleUpdates.check(nativePlatformAbi(handle));
         },3200);
 
-        // PermissionCenter is the sole bootstrap orchestrator. Do not launch a second
-        // All Files/SAF surface on a timer while Android Settings may already be active.
-        diagnostic.postDelayed(this::beginPermissionBootstrap,350);
+        // Permissions are capability-driven. Startup never requests optional module access.
         if(hasAllFilesAccess()&&!LauncherdataStore.ensureLayout())Log.w(TAG,"launcherdata layout unavailable");
         surface.setOnTouchListener((v,e)->{
             if(!resumed||faulted||!attached||handle==0)return false;
@@ -437,46 +435,6 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         if(handle==0)return;
         setRequestedOrientation(nativeMode(handle)==1?ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE:ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
     }
-    private void beginPermissionBootstrap(){
-        if(destroyed||permissionCenter==null||permissionBootstrap)return;
-        permissionBootstrap=true;
-        Log.i(TAG,"permission bootstrap: "+permissionCenter.status());
-        if(!permissionCenter.requestRuntime())requestNextPermissionSpecial();
-    }
-    private void requestNextPermissionSpecial(){
-        if(permissionCenter==null)return;
-        Log.i(TAG,"permission state: "+permissionCenter.status());
-        if(permissionCenter.complete()){
-            permissionBootstrap=false;
-            Toast.makeText(this,"POSTLAIN Android permissions configured",Toast.LENGTH_SHORT).show();
-            return;
-        }
-        if(!permissionCenter.requestNextSpecial()){
-            permissionBootstrap=false;
-            Log.w(TAG,"permission configuration incomplete: "+permissionCenter.status());
-            if(permissionCenter.needsUserRetry())showPermissionRetry();
-        }
-    }
-    private void showPermissionRetry(){
-        if(destroyed||permissionCenter==null)return;
-        new AlertDialog.Builder(this)
-          .setTitle("Android access is incomplete")
-          .setMessage("Some POSTLAIN capabilities are still denied. You can continue now and retry the missing Android permissions when ready.")
-          .setPositiveButton("Retry",(d,w)->{
-              permissionCenter.resetRuntimePrompt();
-              permissionBootstrap=true;
-              if(!permissionCenter.requestRuntime())requestNextPermissionSpecial();
-          })
-          .setNegativeButton("Later",null)
-          .show();
-    }
-    @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
-        super.onRequestPermissionsResult(request,permissions,results);
-        if(request==PostlainPermissionCenter.RUNTIME_REQUEST){
-            Log.i(TAG,"runtime permission result: "+permissionCenter.status());
-            diagnostic.postDelayed(this::requestNextPermissionSpecial,200);
-        }
-    }
     private boolean canNotify(){
         return Build.VERSION.SDK_INT<33||checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED;
     }
@@ -638,8 +596,6 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     }
     @Override protected void onResume(){
         super.onResume(); resumed=true;
-        if(permissionBootstrap&&permissionCenter!=null)
-            diagnostic.postDelayed(this::requestNextPermissionSpecial,250);
         if(hasAllFilesAccess()&&!LauncherdataStore.ensureLayout())Log.w(TAG,"launcherdata layout unavailable");
         if(handle!=0){nativeOverlayCapability(handle,canGamingOverlay());nativeNotificationCapability(handle,Build.VERSION.SDK_INT<33||canNotify());}
         if(attached&&handle!=0&&!faulted){
