@@ -68,7 +68,7 @@ final class ModuleAutoUpdateManager {
         Candidate c=queue.get(index);
         SharedPreferences versions=activity.getSharedPreferences(PREFS,Activity.MODE_PRIVATE);
         long current=versions.getLong(c.id,0);
-        distribution.install(c.id,current,platformAbi,(ok,reason)->{
+        distribution.install(c.id,current,platformAbi,c.version,(ok,reason)->{
             if(ok){
                 // Persist only after the complete native verification/activation transaction.
                 versions.edit().putLong(c.id,c.version).apply();
