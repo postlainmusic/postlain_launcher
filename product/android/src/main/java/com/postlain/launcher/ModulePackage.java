@@ -25,9 +25,16 @@ final class ModulePackage {
   if(!moduleId.equals(j.getString("id")))throw new SecurityException("package identity");
   if(j.optInt("package_format",1)!=1)throw new SecurityException("package format");
   if(j.getLong("version")<=0||j.getInt("contract_version")!=1)throw new SecurityException("package contract");
-  verifyDeclaredFiles(root,j,names);return root;
+  verifyDependencies(j);verifyBudget(j);verifyDeclaredFiles(root,j,names);return root;
  }
  static JSONObject manifest(File root,int maxBytes)throws Exception{File f=new File(root,MANIFEST).getCanonicalFile();if(!f.isFile()||f.length()<1||f.length()>maxBytes)throw new SecurityException("manifest bounds");return new JSONObject(new String(Files.readAllBytes(f.toPath()),java.nio.charset.StandardCharsets.UTF_8));}
+ private static void verifyDependencies(JSONObject j)throws Exception{
+  org.json.JSONArray a=j.optJSONArray("dependencies");if(a==null)return;if(a.length()>64)throw new SecurityException("dependency count");
+  Set<String> ids=new HashSet<>();for(int i=0;i<a.length();i++){JSONObject d=a.getJSONObject(i);String id=d.getString("id");long version=d.getLong("minimum_version");if(!safeId(id)||version<=0||!ids.add(id))throw new SecurityException("dependency declaration");if(d.has("optional")&&!(d.get("optional") instanceof Boolean))throw new SecurityException("dependency optional");}
+ }
+ private static void verifyBudget(JSONObject j)throws Exception{
+  JSONObject b=j.optJSONObject("budget");if(b==null)return;String[] keys={"ram_bytes","vram_bytes","storage_bytes","cpu_permille","gpu_permille","background_permille"};for(String k:keys)if(b.has(k)){long v=b.getLong(k);if(v<0||(k.endsWith("permille")&&v>1000))throw new SecurityException("module budget");}
+ }
  private static void verifyDeclaredFiles(File root,JSONObject j,Set<String> names)throws Exception{
   Set<String> declared=new HashSet<>();declared.add(MANIFEST);org.json.JSONArray a=j.optJSONArray("assets");if(a!=null)for(int i=0;i<a.length();i++){JSONObject x=a.getJSONObject(i);String p=x.getString("path"),sha=x.getString("sha256").toLowerCase(Locale.ROOT);long size=x.getLong("byte_size");if(!safePath(p)||!sha.matches("[0-9a-f]{64}")||size<=0||!declared.add(p))throw new SecurityException("asset declaration");File f=new File(root,p).getCanonicalFile();if(!f.isFile()||f.length()!=size||!digest(f).equals(sha))throw new SecurityException("asset integrity");}
   if(!declared.equals(names))throw new SecurityException("undeclared package file");
