@@ -30,7 +30,7 @@ void BootPresentation::request_enter(uint64_t) noexcept {
 }
 
 BootPhase BootPresentation::update(uint64_t now_ns, bool ready) noexcept {
-    if (phase_ == BootPhase::Ready) return phase_; }
+    if (phase_ == BootPhase::Ready) return phase_;
     if (phase_ == BootPhase::Warning && now_ns - begin_ns_ >= kWarningNs)
         phase_ = identity_verified_ ? BootPhase::Entry : BootPhase::Identity;
     if (phase_ == BootPhase::Identity && identity_verified_) {
