@@ -156,7 +156,6 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         SharedPreferences bootPrefs=getPreferences(MODE_PRIVATE);
         final int bootMode=bootPrefs.contains("mode")?bootPrefs.getInt("mode",1):1;
         setRequestedOrientation(bootMode==1?ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE:ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
-        applyFullscreen();
         FrameLayout root=new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
         surface=new SurfaceView(this);
@@ -172,6 +171,9 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         foundationBootstrapIcon.setVisibility(View.GONE);
         root.addView(foundationBootstrapIcon,new FrameLayout.LayoutParams(-1,-1));
         setContentView(root);
+        // WindowInsetsController is backed by DecorView. Calling it before setContentView()
+        // can crash during Activity creation on Android 11+ (observed on API 34).
+        applyFullscreen();
         identityIo=Executors.newSingleThreadExecutor();
         identityClient=new PostlainNativeIdentityClient(this,identityIo,getMainExecutor());
         permissionCenter=new PostlainPermissionCenter(this);
@@ -616,15 +618,30 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     }
 
     private void applyFullscreen(){
+        final android.view.Window window=getWindow();
+        if(window==null)return;
+        final View decor=window.getDecorView();
+        if(decor==null)return;
         if(Build.VERSION.SDK_INT>=30){
-            getWindow().setDecorFitsSystemWindows(false);
-            WindowInsetsController controller=getWindow().getInsetsController();
+            window.setDecorFitsSystemWindows(false);
+            final WindowInsetsController controller=decor.getWindowInsetsController();
             if(controller!=null){
                 controller.hide(WindowInsets.Type.statusBars()|WindowInsets.Type.navigationBars());
                 controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            }else{
+                // Decor may exist before attachment. Retry after it is attached instead of
+                // asking PhoneWindow for an InsetsController with no DecorView backing it.
+                decor.post(()->{
+                    if(destroyed)return;
+                    final WindowInsetsController attachedController=decor.getWindowInsetsController();
+                    if(attachedController!=null){
+                        attachedController.hide(WindowInsets.Type.statusBars()|WindowInsets.Type.navigationBars());
+                        attachedController.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                    }
+                });
             }
         }else{
-            getWindow().getDecorView().setSystemUiVisibility(
+            decor.setSystemUiVisibility(
                 View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|
                 View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|
                 View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
