@@ -43,14 +43,36 @@ jobs:
       - uses: actions/checkout@v4
         with: {fetch-depth: 2}
 
-      - name: Validate release inputs
+      - name: Resolve source release version
+        id: version
+        shell: bash
         env:
-          VERSION: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.run_number || inputs.version_code }}
+          MANUAL_VERSION: ${{ inputs.version_code }}
           ORIGIN: ${{ vars.POSTLAIN_DISTRIBUTION_ORIGIN }}
           KEY_ID: ${{ vars.POSTLAIN_CATALOG_KEY_ID }}
         run: |
+          set -euo pipefail
+          source_version="$(sed -n "s/.*postlainVersionCode') ?: '\\([0-9][0-9]*\\)'.*/\\1/p" product/android/build.gradle | head -1)"
+          VERSION="$source_version"
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" && -n "$MANUAL_VERSION" ]]; then VERSION="$MANUAL_VERSION"; fi
           [[ "$VERSION" =~ ^[1-9][0-9]{0,9}$ && "$VERSION" -le 2100000000 ]] || { echo "::error::Invalid Android versionCode"; exit 1; }
           [[ "$ORIGIN" == https://?* && -n "$KEY_ID" ]] || { echo "::error::Check distribution origin and catalog key ID"; exit 1; }
+          echo "code=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "name=1.0.$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Reject production downgrade or duplicate version
+        if: github.event_name == 'workflow_run' || inputs.publish == true
+        shell: bash
+        env:
+          ORIGIN: ${{ vars.POSTLAIN_DISTRIBUTION_ORIGIN }}
+          VERSION: ${{ steps.version.outputs.code }}
+        run: |
+          set -euo pipefail
+          current="$(curl --fail --silent --show-error --location --max-redirs 0 --header 'Accept: application/json' "$ORIGIN/v1/catalog" || true)"
+          if [[ -n "$current" ]]; then
+            live="$(python3 -c 'import json,sys; x=json.load(sys.stdin); print(max([int(e.get("version",0)) for e in x if e.get("id")=="postlain.apk"] or [0]))' <<<"$current")"
+            (( VERSION > live )) || { echo "::error::Refusing APK version $VERSION because production is already $live"; exit 1; }
+          fi
 
       - name: Check publishing credentials
         if: github.event_name == 'workflow_run' || inputs.publish == true
@@ -158,13 +180,13 @@ jobs:
           [[ "$ORIGIN" == https://* ]] && test -n "$KEY_ID" && test -n "$PUBLIC_KEY"
           gradle -p product/android assembleRelease --build-cache --no-daemon \
             -PpostlainDistributionOrigin="$ORIGIN" -PpostlainCatalogKeyId="$KEY_ID" -PpostlainCatalogPublicKey="$PUBLIC_KEY" \
-            -PpostlainVersionCode="${{ github.event_name == 'workflow_run' && github.event.workflow_run.run_number || inputs.version_code }}" -PpostlainVersionName="1.0.${{ github.event_name == 'workflow_run' && github.event.workflow_run.run_number || inputs.version_code }}"
+            -PpostlainVersionCode="${{ steps.version.outputs.code }}" -PpostlainVersionName="${{ steps.version.outputs.name }}"
 
       - name: Verify APK and create signed catalog
         id: release
         shell: bash
         env:
-          VERSION: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.run_number || inputs.version_code }}
+          VERSION: ${{ steps.version.outputs.code }}
           CHANNEL: ${{ github.event_name == 'workflow_run' && 'stable' || inputs.channel || 'stable' }}
         run: |
           set -euo pipefail
@@ -190,7 +212,7 @@ jobs:
       - name: Upload release candidate evidence
         uses: actions/upload-artifact@v4
         with:
-          name: POSTLAIN-Production-Release-Candidate-${{ github.event_name == 'workflow_run' && github.event.workflow_run.run_number || inputs.version_code }}
+          name: POSTLAIN-Production-Release-Candidate-${{ steps.version.outputs.code }}
           path: |
             ${{ runner.temp }}/release/postlain.apk
             ${{ runner.temp }}/release/catalog.json
