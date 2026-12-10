@@ -116,8 +116,9 @@ final class LauncherdataStore {
   if(!safe(id))return false;
   try{
    File dir=contained(base,"Modules"),active=contained(dir,id),old=contained(dir,".previous-"+id);
+   if(!old.exists())return false;
    if(active.exists())ModulePackage.deleteTree(active);
-   if(old.exists()&&!old.renameTo(active))return false;
+   if(!old.renameTo(active))return false;
    syncDir(dir);return true;
   }catch(IOException|RuntimeException e){return false;}
  }
