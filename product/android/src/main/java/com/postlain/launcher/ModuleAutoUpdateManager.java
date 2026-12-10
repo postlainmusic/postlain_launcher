@@ -29,6 +29,38 @@ final class ModuleAutoUpdateManager {
         activity=a;worker=w;distribution=d;
     }
 
+    /** First-install path: Foundation has no native Product session yet. */
+    void installBootstrapStartup(DistributionCoordinator.Result result){
+        if(result==null)return;
+        if(!running.compareAndSet(false,true)){result.complete(false,"module updater busy");return;}
+        worker.execute(()->{
+            try{
+                if(!ReleaseCatalogTrust.provisioned()||BuildConfig.POSTLAIN_DISTRIBUTION_ORIGIN.isEmpty())
+                    throw new SecurityException("distribution trust not provisioned");
+                JSONArray catalog=new JSONArray(new String(
+                    DistributionCatalogClient.fetch(BuildConfig.POSTLAIN_DISTRIBUTION_ORIGIN,262144),
+                    StandardCharsets.UTF_8));
+                long version=-1;
+                for(int i=0;i<catalog.length();i++){
+                    JSONObject e=catalog.getJSONObject(i);
+                    if("postlain.startup".equals(e.optString("id",""))){
+                        if(version>0)throw new SecurityException("duplicate startup artifact");
+                        version=e.optLong("version",-1);
+                    }
+                }
+                if(version<=0)throw new SecurityException("startup artifact unavailable");
+                final long expected=version;
+                activity.runOnUiThread(()->distribution.installBootstrapStartup(expected,(ok,reason)->{
+                    running.set(false);
+                    result.complete(ok,reason);
+                }));
+            }catch(Exception ex){
+                running.set(false);
+                activity.runOnUiThread(()->result.complete(false,safe(ex)));
+            }
+        });
+    }
+
     synchronized void check(long platformAbi){
         if(platformAbi<=0||distribution==null)return;
         if(!running.compareAndSet(false,true))return;
