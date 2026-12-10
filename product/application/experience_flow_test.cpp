@@ -54,12 +54,12 @@ int main() {
     CHECK(boot.phase() == BootPhase::Warning);
     CHECK(boot.visual_source() == BootVisualSource::Fallback);
     CHECK(!boot.accepts_enter());
-    boot.begin(0);
-    CHECK(boot.update(1000 * kMs) == BootPhase::Warning);
-    CHECK(boot.update(BootPresentation::kWarningNs) == BootPhase::Identity);
+    boot.begin(0, false);
+    CHECK(boot.update(1000 * kMs, true) == BootPhase::Warning);
+    CHECK(boot.update(BootPresentation::kWarningNs, true) == BootPhase::Identity);
     CHECK(!boot.accepts_enter());
     boot.request_enter(BootPresentation::kWarningNs); // ignored before Entry
-    CHECK(boot.update(BootPresentation::kWarningNs + kMs) == BootPhase::Identity);
+    CHECK(boot.update(BootPresentation::kWarningNs + kMs, true) == BootPhase::Identity);
     boot.identity_verified(BootPresentation::kWarningNs + 2 * kMs);
     CHECK(boot.phase() == BootPhase::Entry && boot.accepts_enter());
     CHECK(boot.visual_source() == BootVisualSource::Fallback);
@@ -67,11 +67,11 @@ int main() {
     CHECK(boot.visual_source() == BootVisualSource::Module);
     boot.request_enter(BootPresentation::kWarningNs + 3 * kMs);
     CHECK(boot.update(BootPresentation::kWarningNs + 3 * kMs, false) == BootPhase::Entry);
-    CHECK(boot.update(BootPresentation::kWarningNs + 4 * kMs) == BootPhase::Ready);
+    CHECK(boot.update(BootPresentation::kWarningNs + 4 * kMs, true) == BootPhase::Ready);
 
     BootPresentation restored;
-    restored.begin(0);
-    CHECK(restored.update(BootPresentation::kWarningNs) == BootPhase::Entry);
+    restored.begin(0, true);
+    CHECK(restored.update(BootPresentation::kWarningNs, true) == BootPhase::Entry);
 
     CHECK(std::string(BootModuleContract::kId) == "postlain.boot");
     CHECK(BootModuleContract::kContractVersion == 1);
