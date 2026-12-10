@@ -1,6 +1,8 @@
 #include "product/application/action_registry.hpp"
 namespace postlain::product {
-plf_status ActionRegistry::request(HostAction a,uint64_t required,uint64_t deadline,uint64_t&handle)noexcept{if((required&~capabilities_)!=0)return PLF_INCOMPATIBLE_SERVICE;if(count_>=kMax||!deadline)return PLF_QUEUE_FULL;const auto h=next_++;requests_[count_]={h,a,required,deadline};results_[count_]={h,AsyncState::Pending,PLF_OK};++count_;handle=h;return PLF_OK;}
+plf_status ActionRegistry::request(HostAction a,uint64_t required,uint64_t deadline,uint64_t&handle)noexcept{if(!deadline)return PLF_INVALID_ARGUMENT;if((required&~capabilities_)!=0)return PLF_INCOMPATIBLE_SERVICE;
+size_t slot=count_;if(count_>=kMax){slot=kMax;for(size_t i=0;i<kMax;++i){const auto st=results_[i].state;if(st==AsyncState::Succeeded||st==AsyncState::Failed||st==AsyncState::Cancelled||st==AsyncState::TimedOut){slot=i;break;}}if(slot==kMax)return PLF_QUEUE_FULL;}
+const auto h=next_++;requests_[slot]={h,a,required,deadline};results_[slot]={h,AsyncState::Pending,PLF_OK};if(count_<kMax)++count_;handle=h;return PLF_OK;}
 plf_status ActionRegistry::start(uint64_t h)noexcept{for(size_t i=0;i<count_;++i)if(results_[i].handle==h){if(results_[i].state!=AsyncState::Pending)return PLF_INVALID_STATE;results_[i].state=AsyncState::Running;return PLF_OK;}return PLF_NOT_FOUND;}
 plf_status ActionRegistry::complete(uint64_t h,plf_status st)noexcept{for(size_t i=0;i<count_;++i)if(results_[i].handle==h){if(results_[i].state!=AsyncState::Running)return PLF_INVALID_STATE;results_[i].status=st;results_[i].state=st==PLF_OK?AsyncState::Succeeded:AsyncState::Failed;return PLF_OK;}return PLF_NOT_FOUND;}
 plf_status ActionRegistry::cancel(uint64_t h)noexcept{for(size_t i=0;i<count_;++i)if(results_[i].handle==h){if(results_[i].state!=AsyncState::Pending&&results_[i].state!=AsyncState::Running)return PLF_INVALID_STATE;results_[i].state=AsyncState::Cancelled;return PLF_OK;}return PLF_NOT_FOUND;}
