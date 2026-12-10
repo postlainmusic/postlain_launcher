@@ -107,34 +107,32 @@ std::vector<std::string> startup_lines(const std::string& text,size_t max_codepo
 }
 void startup_elements(R& r,std::vector<pfu_element>& e,std::vector<std::string>& text,float W,float H){
     using namespace postlain::product;
-    const bool module=r.startup.visual_source()==StartupVisualSource::Module&&r.startup_module_valid;
+    if(!r.startup_module_valid)return;
     const std::string& j=r.startup_module;
-    const float inset=module?std::clamp(startup_json_number(j,"safe_horizontal_inset_dp",32.f),20.f,72.f):32.f;
-    const float maxw=module?std::clamp(startup_json_number(j,"content_max_width_dp",560.f),280.f,720.f):560.f;
+    const float inset=std::clamp(startup_json_number(j,"safe_horizontal_inset_dp",32.f),20.f,72.f);
+    const float maxw=std::clamp(startup_json_number(j,"content_max_width_dp",560.f),280.f,720.f);
     const float content=std::min(W-2.f*inset,maxw);
     const float x=(W-content)*.5f;
     const auto phase=r.startup.phase();
     if(phase==StartupPhase::Identity){
-        // Scope extraction to identity section so duplicate "title" keys never select Warning.
+        // Scope extraction to the identity section prevents duplicate keys from crossing states.
         const auto ip=j.find("\"state\": \"identity\"");const std::string identity=ip==std::string::npos?j:j.substr(ip);
-        const std::string title=module?startup_json_string(identity,"title","Vui lòng xác minh để sử dụng dịch vụ"):"Vui lòng xác minh để sử dụng dịch vụ";
-        const std::string action=module?startup_json_string(identity,"action_label","Sign in with Google"):"Sign in with Google";
+        const std::string title=startup_json_string(identity,"title","");
+        const std::string action=startup_json_string(identity,"action_label","");
         e.push_back(el_s(2,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,x,.31f*H,content,64,keep(text,title)));
         const float buttonW=std::min(content,520.f),buttonX=(W-buttonW)*.5f;
         e.push_back(el_s(4,1,PXC_COMPONENT_BUTTON,PXC_VISIBLE|PXC_FOCUSABLE|PXC_ACCESSIBLE,buttonX,.48f*H,buttonW,72,keep(text,action)));
-        const std::string policy="Bằng cách tiếp tục, bạn đồng ý với Điều khoản và Chính sách quyền riêng tư của POSTLAIN.";
-        auto lines=startup_lines(policy,std::max<size_t>(12,size_t(content/20.f)),3);
-        for(size_t i=0;i<lines.size();++i)e.push_back(el_s(20+i,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,x,.62f*H+float(i)*46.f,content,40,keep(text,lines[i])));
+        const std::string policy=startup_json_string(identity,"policy_text","");
+        if(!policy.empty()){auto lines=startup_lines(policy,std::max<size_t>(12,size_t(content/20.f)),3);
+        for(size_t i=0;i<lines.size();++i)e.push_back(el_s(20+i,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,x,.62f*H+float(i)*46.f,content,40,keep(text,lines[i]));}
     }else if(phase==StartupPhase::Entry){
         const auto ep=j.find("\"state\": \"entry\"");const std::string entry=ep==std::string::npos?j:j.substr(ep);
-        const std::string mark=module?startup_json_string(entry,"mark","P"):"P";
+        const std::string mark=startup_json_string(entry,"mark","");
         const char* promptKey=r.input.mode()==InputMode::Gamepad?"prompt_controller":"prompt_touch";
-        const char* fallback=r.input.mode()==InputMode::Gamepad?"Press O to enter":"Tap anywhere to enter";
-        const std::string prompt=module?startup_json_string(entry,promptKey,fallback):fallback;
+        const std::string prompt=startup_json_string(entry,promptKey,"");
         e.push_back(el_s(2,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,x,.34f*H,content,100,keep(text,mark)));
         e.push_back(el_s(3,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,x,.58f*H,content,48,keep(text,prompt)));
     }
-    // Fallback is intentionally quiet: never expose internal recovery/debug labels in product UI.
 }
 
 constexpr uint64_t kKeyNoticeBase=7000,kKeyHubBase=6000,kKeyOverlay=36,kKeyNotifications=35,kKeyGameHub=31,kKeyWorkspace=34,kKeySpaceBase=5000,kKeyQuickPlay=32,kKeyGameBase=4000,kKeyUndo=89,kKeyIdentityRefresh=94,kKeyIdentityTransfer=95,kKeyIdentityReceive=96,kKeyIdentitySignOut=97,kKeySearchResultBase=3000,kKeySettingsList=53,kKeySettings=73,kKeySettingBase=80,kKeyMode=70,kKeyContinue=30,kKeyAdd=63,kKeyMore=64,kKeyOpen=1000,kKeyRemove=2000;
@@ -432,7 +430,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
     if(!r||!surf||r->window)return PLF_INVALID_STATE;
     ANativeWindow* win=ANativeWindow_fromSurface(env,surf);
     if(!win)return PLF_NOT_FOUND;
-    // The canvas and Vulkan presenters are NOT used in this CPU Composition preview.
+    // The Android Surface is owned by the Product composition presenter.
     if(ANativeWindow_setBuffersGeometry(win,static_cast<int32_t>(r->w),
                                        static_cast<int32_t>(r->h),WINDOW_FORMAT_RGBA_8888)!=0){
         ANativeWindow_release(win);return PLF_INVALID_STATE;
