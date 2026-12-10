@@ -372,7 +372,7 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_postlain_launcher_PostlainActivity_n
                 module.find("\"schema\": \"postlain.startup.v1\"")!=std::string::npos&&
                 module.find("\"id\": \"postlain.startup\"")!=std::string::npos&&
                 module.find("\"contract_version\": 1")!=std::string::npos&&
-                module.find("\"host_abi\"")!=std::string::npos&&
+                startup_json_number(module,"major",0.f)==1.f&&\n                startup_json_number(module,"minimum_minor",0.f)<=0.f&&
                 module.find("\"system://app-icon\"")!=std::string::npos&&
                 module.find("\"host.identity.google_sign_in\"")!=std::string::npos&&
                 module.find("\"activation\": \"next_launch\"")!=std::string::npos;
@@ -386,9 +386,11 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_postlain_launcher_PostlainActivity_n
             std::string id=r->startup_module.substr(pos,end-pos);const auto next=r->startup_module.find("\"state\": \"",end);
             const std::string block=r->startup_module.substr(end,next==std::string::npos?std::string::npos:next-end);
             uint64_t duration=static_cast<uint64_t>(std::max(0.f,startup_json_number(block,"duration_ms",0.f)))*1000000ull;
-            auto gate=postlain::product::StateGate::None;
-            if(block.find("host.identity.google_sign_in")!=std::string::npos)gate=postlain::product::StateGate::IdentityVerified;
-            if(block.find("host.navigation.enter")!=std::string::npos)gate=postlain::product::StateGate::EnterAndReady;
+            auto gate=postlain::product::StateGate::None;const auto gateName=startup_json_string(block,"gate","");
+            if(gateName=="timer"){if(duration==0){states.clear();break;}}
+            else if(gateName=="host.identity.verified")gate=postlain::product::StateGate::IdentityVerified;
+            else if(gateName=="host.navigation.enter_and_ready")gate=postlain::product::StateGate::EnterAndReady;
+            else{states.clear();break;}
             states.push_back({std::move(id),duration,gate});pos=end+1;
         }
         r->startup_machine_ready=r->startup_machine.configure(std::move(states))==PLF_OK;
