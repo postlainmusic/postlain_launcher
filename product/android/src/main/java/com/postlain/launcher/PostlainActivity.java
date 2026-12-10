@@ -70,7 +70,6 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private SurfaceView surface;
     private TextView diagnostic;
     private long handle, generation, lastFrameTime;
-    private boolean previewEntered;
     private boolean identityUnlocked,identityBusy;
     private int surfaceW, surfaceH, renderW=640, renderH=360;
     private boolean nativeLoaded, resumed, attached, framePending, destroyed, surfaceReady;
@@ -292,8 +291,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             if(st!=0){fail("destroy for resize",st);return;}
             handle=0;
         }
-        // Phase 02 renders at the Surface's native pixel dimensions. The previous
-        // 640px preview buffer was scaled by SurfaceFlinger and made text/icons soft.
+        // Render at the Surface native pixel dimensions.
         renderW=Math.max(1,w);
         renderH=Math.max(1,h);
         hasPresentedFrame=false;
@@ -349,7 +347,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         int tipSeen=nativeTipSeen(handle);
         if(getPreferences(MODE_PRIVATE).getInt("tip_seen",0)!=tipSeen)
             getPreferences(MODE_PRIVATE).edit().putInt("tip_seen",tipSeen).apply();
-        if(!nativeNeedsOnboarding(handle))previewEntered=true;
+        if(!nativeNeedsOnboarding(handle))
         boolean contrast=nativeHighContrast(handle);
         if(getPreferences(MODE_PRIVATE).getBoolean("high_contrast",false)!=contrast)
             getPreferences(MODE_PRIVATE).edit().putBoolean("high_contrast",contrast).apply();
@@ -718,7 +716,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private void unlockVerifiedIdentity(String source){
         identityBusy=false;
         identityUnlocked=true;
-        previewEntered=true;
+        
         if(handle!=0){
             int st=nativeIdentityVerified(handle);
             if(st!=0){identityUnlocked=false;fail("identity gate",st);return;}
@@ -875,7 +873,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     }
 
     private void lockIdentity(String reason){
-        identityBusy=false;identityUnlocked=false;previewEntered=false;
+        identityBusy=false;identityUnlocked=false;
         if(handle!=0){
             int st=nativeIdentityLocked(handle);
             if(st!=0){fail("identity lock",st);return;}
