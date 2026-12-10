@@ -395,7 +395,9 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_postlain_launcher_PostlainActivity_n
                 module.find("\"schema\": \"postlain.startup.v1\"")!=std::string::npos&&
                 module.find("\"id\": \"postlain.startup\"")!=std::string::npos&&
                 module.find("\"contract_version\": 1")!=std::string::npos&&
-                module.find("\"capabilities\": []")!=std::string::npos&&
+                module.find("\"host_abi\"")!=std::string::npos&&
+                module.find("\"system://app-icon\"")!=std::string::npos&&
+                module.find("\"host.identity.google_sign_in\"")!=std::string::npos&&
                 module.find("\"activation\": \"next_launch\"")!=std::string::npos;
         }
     }
