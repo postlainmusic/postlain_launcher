@@ -47,26 +47,26 @@ int main() {
     CHECK(render_startup_chime(nullptr, 100, kChimeSampleRate) == 0);
     CHECK(render_startup_chime(small.data(), small.size(), 0) == 0);
 
-    // Startup host: mandatory identity -> entry. Readiness never bypasses identity.
+    // Startup host: warning -> mandatory identity -> entry. Readiness never bypasses identity.
     StartupPresentation startup;
-    // Cold-start invariant: a default Boot object is safe and starts at Identity.
+    // Cold-start invariant: a default Boot object is safe and starts at Warning.
     CHECK(!startup.accepts_enter());
     startup.begin(0, false);
-    CHECK(startup.update(1000 * kMs, true) == StartupPhase::Identity);
+    CHECK(startup.update(2000 * kMs, true) == StartupPhase::Warning);
     CHECK(!startup.accepts_enter());
-    startup.request_enter(1000 * kMs); // ignored before Entry
-    CHECK(startup.update(1001 * kMs, true) == StartupPhase::Identity);
-    startup.identity_verified(1002 * kMs);
+    startup.request_enter(2000 * kMs); // ignored before Entry
+    CHECK(startup.update(2200 * kMs, true) == StartupPhase::Identity);
+    startup.identity_verified(2201 * kMs);
     CHECK(startup.phase() == StartupPhase::Entry && startup.accepts_enter());
     startup.set_module_available(true);
-    startup.request_enter(1003 * kMs);
-    CHECK(startup.update(1003 * kMs, false) == StartupPhase::Entry);
-    CHECK(startup.update(1004 * kMs, true) == StartupPhase::Ready);
+    startup.request_enter(2202 * kMs);
+    CHECK(startup.update(2202 * kMs, false) == StartupPhase::Entry);
+    CHECK(startup.update(2203 * kMs, true) == StartupPhase::Ready);
 
     StartupPresentation restored;
     restored.begin(0, true);
-    CHECK(restored.phase() == StartupPhase::Entry);
-    CHECK(restored.update(kMs, true) == StartupPhase::Entry);
+    CHECK(restored.phase() == StartupPhase::Warning);
+    CHECK(restored.update(2200 * kMs, true) == StartupPhase::Entry);
 
     CHECK(std::string(StartupModuleContract::kId) == "postlain.startup");
     CHECK(StartupModuleContract::kContractVersion == 1);
