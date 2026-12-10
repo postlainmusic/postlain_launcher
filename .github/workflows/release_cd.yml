@@ -82,9 +82,16 @@ jobs:
           VERSION="$source_version"
           if [[ "${{ github.event_name }}" == "workflow_dispatch" && -n "$MANUAL_VERSION" ]]; then VERSION="$MANUAL_VERSION"; fi
           if [[ "${{ github.event_name }}" == "workflow_run" ]]; then
-            current="$(curl --fail --silent --show-error --location --max-redirs 0 --header 'Accept: application/json' "$ORIGIN/v1/catalog" || true)"
-            if [[ -n "$current" ]]; then
-              live="$(python3 -c 'import json,sys; x=json.load(sys.stdin); print(max([int(e.get("version",0)) for e in x if e.get("id")=="postlain.apk"] or [0]))' <<<"$current")"
+            curl --fail --silent --show-error --location --max-redirs 0 --header 'Accept: application/json' "$ORIGIN/v1/catalog" -o "$RUNNER_TEMP/live-version-catalog.json" || true
+            if [[ -s "$RUNNER_TEMP/live-version-catalog.json" ]]; then
+              live="$(python3 - "$RUNNER_TEMP/live-version-catalog.json" <<'PY'
+          import json,sys
+          raw=open(sys.argv[1],encoding="utf-8").read()
+          x,end=json.JSONDecoder().raw_decode(raw)
+          if not isinstance(x,list): raise SystemExit("live catalog is not an array")
+          print(max([int(e.get("version",0)) for e in x if e.get("id")=="postlain.apk"] or [0]))
+          PY
+              )"
               if (( VERSION <= live )); then VERSION=$((live+1)); fi
             fi
           fi
@@ -101,9 +108,16 @@ jobs:
           VERSION: ${{ steps.version.outputs.code }}
         run: |
           set -euo pipefail
-          current="$(curl --fail --silent --show-error --location --max-redirs 0 --header 'Accept: application/json' "$ORIGIN/v1/catalog" || true)"
-          if [[ -n "$current" ]]; then
-            live="$(python3 -c 'import json,sys; x=json.load(sys.stdin); print(max([int(e.get("version",0)) for e in x if e.get("id")=="postlain.apk"] or [0]))' <<<"$current")"
+          curl --fail --silent --show-error --location --max-redirs 0 --header 'Accept: application/json' "$ORIGIN/v1/catalog" -o "$RUNNER_TEMP/live-guard-catalog.json" || true
+          if [[ -s "$RUNNER_TEMP/live-guard-catalog.json" ]]; then
+            live="$(python3 - "$RUNNER_TEMP/live-guard-catalog.json" <<'PY'
+          import json,sys
+          raw=open(sys.argv[1],encoding="utf-8").read()
+          x,end=json.JSONDecoder().raw_decode(raw)
+          if not isinstance(x,list): raise SystemExit("live catalog is not an array")
+          print(max([int(e.get("version",0)) for e in x if e.get("id")=="postlain.apk"] or [0]))
+          PY
+            )"
             (( VERSION > live )) || { echo "::error::Refusing APK version $VERSION because production is already $live"; exit 1; }
           fi
 
@@ -256,15 +270,23 @@ jobs:
           python3 - "$RUNNER_TEMP/release/live-catalog.json" "$RUNNER_TEMP/release/apk-entry.json" "$RUNNER_TEMP/release/catalog.json" <<'PY'
           import json,sys
           live_path,entry_path,out_path=sys.argv[1:]
-          live=json.load(open(live_path,encoding="utf-8"))
-          entry=json.load(open(entry_path,encoding="utf-8"))[0]
+          raw=open(live_path,encoding="utf-8").read()
+          live,end=json.JSONDecoder().raw_decode(raw)
           if not isinstance(live,list): raise SystemExit("live catalog is not an array")
+          trailing=raw[end:].strip()
+          if trailing: print("repairing live catalog trailing bytes before merge",file=sys.stderr)
+          entry=json.load(open(entry_path,encoding="utf-8"))[0]
           ids=[x.get("id") for x in live]
           if len(ids)!=len(set(ids)): raise SystemExit("live catalog contains duplicate ids")
           merged=[x for x in live if x.get("id")!="postlain.apk"]
           merged.append(entry)
-          json.dump(merged,open(out_path,"w",encoding="utf-8"),ensure_ascii=False,separators=(",",":"))
-          open(out_path,"a").write("\n")
+          if len({x.get("id") for x in merged})!=len(merged): raise SystemExit("merged catalog contains duplicate ids")
+          payload=json.dumps(merged,ensure_ascii=False,separators=(",",":"))+"\n"
+          with open(out_path,"w",encoding="utf-8",newline="") as out: out.write(payload)
+          check=open(out_path,encoding="utf-8").read()
+          parsed,end=json.JSONDecoder().raw_decode(check)
+          if check[end:].strip(): raise SystemExit("catalog writer produced trailing data")
+          if not isinstance(parsed,list): raise SystemExit("catalog writer produced non-array")
           PY
           catalog_sha=$(sha256sum "$RUNNER_TEMP/release/catalog.json"|awk '{print $1}')
           echo "object_key=$key" >> "$GITHUB_OUTPUT"; echo "catalog_sha=$catalog_sha" >> "$GITHUB_OUTPUT"
@@ -292,6 +314,14 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$CLOUDFLARE_API_TOKEN" && test -n "$CLOUDFLARE_ACCOUNT_ID"
+          python3 - "$RUNNER_TEMP/release/catalog.json" <<'PY'
+          import json,sys
+          raw=open(sys.argv[1],encoding="utf-8").read(); data,end=json.JSONDecoder().raw_decode(raw)
+          if raw[end:].strip(): raise SystemExit("refusing catalog with trailing data")
+          if not isinstance(data,list): raise SystemExit("refusing non-array catalog")
+          ids=[x.get("id") for x in data]
+          if len(ids)!=len(set(ids)): raise SystemExit("refusing duplicate catalog ids")
+          PY
           npx --yes wrangler@4 r2 object put "postlain-official-downloads/artifacts/$OBJECT_KEY" --file "$RUNNER_TEMP/release/postlain.apk" --content-type application/octet-stream --remote
           npx --yes wrangler@4 r2 object put "postlain-official-downloads/catalog/v1/history/$CATALOG_SHA.json" --file "$RUNNER_TEMP/release/catalog.json" --content-type application/json --remote
           npx --yes wrangler@4 r2 object put "postlain-official-downloads/catalog/v1/catalog.json" --file "$RUNNER_TEMP/release/catalog.json" --content-type application/json --remote
