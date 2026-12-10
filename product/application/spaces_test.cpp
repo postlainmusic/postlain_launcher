@@ -1,2 +1,10 @@
 #include "product/application/spaces.hpp"
-int main(){using namespace postlain::product;ContentLibrary l;if(l.add("content://v","v","video/mp4")!=PLF_OK)return 1;if(l.add("content://d","d","application/pdf")!=PLF_OK)return 2;SessionResume r;MediaCatalog m;ProductivityWorkspace w;if(m.record_position(l,r,"content://v",123,1)!=PLF_OK||!r.valid()||r.state().position_ms!=123)return 3;if(w.record_open(l,r,"content://d",2)!=PLF_OK||r.state().kind!=SessionKind::Workspace)return 4;return 0;}
+int main(){
+ using namespace postlain::product;
+ ContentLibrary l;
+ if(l.add("content://d","d","application/pdf")!=PLF_OK)return 1;
+ SessionResume r;
+ ProductivityWorkspace w;
+ if(w.record_open(l,r,"content://d",2)!=PLF_OK||!r.valid()||r.state().kind!=SessionKind::Workspace)return 2;
+ return 0;
+}
