@@ -261,6 +261,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
                     if(permissionCenter==null)return false;
                     String[] missing=permissionCenter.missingRuntime();
                     if(missing.length>0){requestPermissions(missing,PostlainPermissionCenter.RUNTIME_REQUEST);return true;}
+                    if(permissionCenter.complete())return true;
                     return permissionCenter.requestNextSpecial();
                 case HOST_ACTION_SETTINGS:startActivity(new Intent(Settings.ACTION_SETTINGS));return true;
                 case HOST_ACTION_INSTALL_UPDATE:if(productUpdates==null)return false;installProductUpdate();return true;
