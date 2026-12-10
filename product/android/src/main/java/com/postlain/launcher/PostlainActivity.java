@@ -99,6 +99,9 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private ModuleAutoUpdateManager moduleUpdates;
     private ImageView foundationBootstrapIcon;
     private boolean foundationBootstrap;
+    private int foundationBootstrapAttempt;
+    private static final int FOUNDATION_BOOTSTRAP_MAX_ATTEMPTS=5;
+    private static final long[] FOUNDATION_BOOTSTRAP_RETRY_MS={1000L,2500L,5000L,10000L};
 
     private native long nativeCreate(int w,int h,boolean first,boolean contrast,String library,String startupModule,int[] error);
     private native int nativeLibraryAdd(long h,String uri,String title,String mime);
@@ -321,26 +324,41 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private void beginFoundationBootstrap(){
         if(destroyed||foundationBootstrap)return;
         foundationBootstrap=true;
+        foundationBootstrapAttempt=0;
         if(foundationBootstrapIcon!=null)foundationBootstrapIcon.setVisibility(View.VISIBLE);
-        // Foundation owns only filesystem preparation and the signed Startup Module fetch.
-        // It must not construct Product/Startup UI while the module is absent.
         if(!LauncherdataStore.ensureLayout())Log.w(TAG,"launcherdata layout unavailable during foundation bootstrap");
+        runFoundationBootstrapAttempt();
+    }
+
+    private void runFoundationBootstrapAttempt(){
+        if(destroyed||!foundationBootstrap)return;
         if(moduleUpdates==null){
-            Log.e(TAG,"startup module updater unavailable");
+            foundationBootstrap=false;
+            Log.e(TAG,"FOUNDATION_STARTUP_BLOCKED updater unavailable");
             return;
         }
+        final int attempt=++foundationBootstrapAttempt;
+        Log.i(TAG,"FOUNDATION_STARTUP_FETCH attempt="+attempt);
         moduleUpdates.installBootstrapStartup((ok,reason)->{
-            if(destroyed)return;
-            if(!ok){
-                Log.w(TAG,"startup bootstrap deferred: "+reason);
-                return; // Keep the Foundation icon alive; a later launch retries safely.
+            if(destroyed||!foundationBootstrap)return;
+            if(ok){
+                foundationBootstrap=false;
+                foundationBootstrapAttempt=0;
+                if(foundationBootstrapIcon!=null)foundationBootstrapIcon.setVisibility(View.GONE);
+                Log.i(TAG,"FOUNDATION_STARTUP_HANDOFF");
+                createSession();
+                startForSurfaceIfReady();
+                return;
             }
-            foundationBootstrap=false;
-            if(foundationBootstrapIcon!=null)foundationBootstrapIcon.setVisibility(View.GONE);
-            // Fresh install may hand off immediately because no previous Startup Module
-            // is executing. Normal module updates retain next-launch activation semantics.
-            createSession();
-            startForSurfaceIfReady();
+            final String safeReason=reason==null?"unknown":reason;
+            if(attempt>=FOUNDATION_BOOTSTRAP_MAX_ATTEMPTS){
+                foundationBootstrap=false;
+                Log.e(TAG,"FOUNDATION_STARTUP_BLOCKED attempts="+attempt+" reason="+safeReason);
+                return;
+            }
+            long delay=FOUNDATION_BOOTSTRAP_RETRY_MS[Math.min(attempt-1,FOUNDATION_BOOTSTRAP_RETRY_MS.length-1)];
+            Log.w(TAG,"FOUNDATION_STARTUP_RETRY attempt="+attempt+" delay_ms="+delay+" reason="+safeReason);
+            mainHandler.postDelayed(this::runFoundationBootstrapAttempt,delay);
         });
     }
 
