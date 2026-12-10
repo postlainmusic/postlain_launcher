@@ -38,20 +38,20 @@ final class DistributionCoordinator {
     boolean privateModule=v.kind==0&&v.targetDirectory.equals("Modules");
     DistributionDownloader.Result downloaded=DistributionDownloader.download(activity,BuildConfig.POSTLAIN_DISTRIBUTION_ORIGIN,v.objectKey,v.id,v.size,privateModule);
     if(!MessageDigest.isEqual(downloaded.sha256,hex(v.sha256)))throw new SecurityException("artifact SHA-256 mismatch");
-    if(v.id.equals("postlain.startup")){
-      if(!privateModule||downloaded.file.length()>65536)throw new SecurityException("startup location or size");
-      org.json.JSONObject scene=new org.json.JSONObject(new String(java.nio.file.Files.readAllBytes(downloaded.file.toPath()),java.nio.charset.StandardCharsets.UTF_8));
-      if(!v.id.equals(scene.getString("id"))||scene.getLong("version")!=v.version||
-         !"postlain.startup.v1".equals(scene.getString("schema"))||scene.getInt("contract_version")!=1)
-          throw new SecurityException("startup contract");
-      scene.getJSONObject("layout");
-      org.json.JSONArray pages=scene.getJSONArray("sequence"),colors=scene.getJSONObject("background").getJSONArray("palette");
-      if(pages.length()<1||pages.length()>32||colors.length()<2||colors.length()>16)
-          throw new SecurityException("startup bounds");
-      for(int i=0;i<pages.length();i++)pages.getJSONObject(i);
-      for(int i=0;i<colors.length();i++)android.graphics.Color.parseColor(colors.getString(i));
+    java.io.File unpacked=null;
+    if(privateModule){
+      java.io.File packageStage=LauncherdataStore.privatePackageStage(activity,v.id);if(packageStage==null)throw new SecurityException("module package staging");
+      unpacked=ModulePackage.unpack(downloaded.file,packageStage,v.id,Math.min(64L*1024L*1024L,Math.max(v.size*16L,v.size)));
+      org.json.JSONObject scene=ModulePackage.manifest(unpacked,256*1024);
+      if(scene.getLong("version")!=v.version||scene.getInt("contract_version")!=1)throw new SecurityException("module contract");
+      if(v.id.equals("postlain.startup")){
+        if(!"postlain.startup.v1".equals(scene.getString("schema")))throw new SecurityException("startup contract");
+        scene.getJSONObject("layout");org.json.JSONArray pages=scene.getJSONArray("sequence"),colors=scene.getJSONObject("background").getJSONArray("palette");
+        if(pages.length()<1||pages.length()>32||colors.length()<2||colors.length()>16)throw new SecurityException("startup bounds");
+        for(int i=0;i<pages.length();i++)pages.getJSONObject(i);for(int i=0;i<colors.length();i++)android.graphics.Color.parseColor(colors.getString(i));
+      }
     }
-    boolean activated=v.kind==2?ApkUpdateVerifier.verify(activity,downloaded.file):privateModule?LauncherdataStore.promotePrivate(activity,v.id):LauncherdataStore.promote(v.targetDirectory,v.id);
+    boolean activated=v.kind==2?ApkUpdateVerifier.verify(activity,downloaded.file):privateModule?LauncherdataStore.promotePrivatePackage(activity,v.id,unpacked):LauncherdataStore.promote(v.targetDirectory,v.id);
     int nativeStatus=nativeTransaction.commit(v.sha256,activated);
     if(nativeStatus!=0){
       if(activated&&privateModule){if(!LauncherdataStore.rollbackPrivate(activity,v.id))throw new SecurityException("private rollback failed");}
