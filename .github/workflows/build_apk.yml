@@ -5,7 +5,6 @@ on:
   push:
     branches: [main]
     paths-ignore:
-      - '.github/workflows/release_cd.yml'
       - '.github/workflows/module_publish.yml'
       - '.github/workflows/bootstrap-v5-once.yml'
       - 'modules/**'
