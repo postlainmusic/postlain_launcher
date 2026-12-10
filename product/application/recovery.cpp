@@ -12,6 +12,7 @@ const char* name(Component c) noexcept {
     case Component::Input: return "input";
     case Component::Library: return "library";
     case Component::Settings: return "settings";
+    case Component::Module: return "module";
     default: return "unknown";
     }
 }
@@ -31,6 +32,13 @@ RecoveryAction RecoveryManager::report(Component c, plf_status status) noexcept 
         return RecoveryAction::SafeMode;
     }
     return RecoveryAction::Retry;
+}
+
+RecoveryAction RecoveryManager::module_failure(bool quarantined,bool lkg) noexcept {
+    if (!quarantined) return RecoveryAction::Retry;
+    if (lkg) return RecoveryAction::Degrade;
+    safe_mode_ = true;
+    return RecoveryAction::SafeMode;
 }
 
 void RecoveryManager::succeeded(Component c) noexcept {
