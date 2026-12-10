@@ -132,6 +132,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private native int nativeDistributionCommit(long h,String sha256,boolean activationOk);
     private native int nativeDistributionAbort(long h);
     private native long nativePlatformAbi(long h);
+    private native int nativeModuleImage(long h,String uri,long revision,int[] argb,int width,int height);
     private native long nativeHostActionRequest(long h,int action,long requiredCapability,long deadlineNs);
     private native int nativeHostActionStart(long h,long actionHandle);
     private native int nativeHostActionComplete(long h,long actionHandle,int status);
@@ -297,6 +298,16 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
                     if(iconStatus!=0){fail("startup icon",iconStatus);return;}
                 }
             }finally{startupIcon.recycle();}
+        }
+        if(startupModule!=null){
+            try{
+                org.json.JSONObject startupJson=new org.json.JSONObject(startupModule);
+                java.io.File moduleRoot=LauncherdataStore.activePrivateModule(this,"postlain.startup");
+                if(moduleRoot!=null){
+                    ModuleAssetLoader.Image[] assets=ModuleAssetLoader.load(moduleRoot,"postlain.startup",startupJson,16L*1024L*1024L,16L*1024L*1024L);
+                    for(ModuleAssetLoader.Image asset:assets){int rs=nativeModuleImage(handle,asset.uri,asset.revision,asset.argb,asset.width,asset.height);if(rs!=0){fail("module asset",rs);return;}}
+                }
+            }catch(Exception assetError){Log.w(TAG,"startup module assets rejected",assetError);}
         }
         int fs=nativeFont(handle,createFont());
         if(fs!=0){fail("font",fs);return;}
