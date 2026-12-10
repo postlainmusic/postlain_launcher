@@ -1,0 +1,2 @@
+#include "product/application/resource_resolver.hpp"
+int main(){using namespace postlain::product;ResourceResolver r(64);std::vector<uint8_t>a(16,7),b(64,9);if(r.provide_image("system://app-icon",2,2,std::move(a),1)!=PLF_OK)return 1;auto*x=r.resolve_image("system://app-icon");if(!x||x->width!=2||x->rgba8[0]!=7)return 2;if(r.provide_image("module://x/a",4,4,std::move(b),1)!=PLF_OK)return 3;if(r.resolve_image("system://app-icon"))return 4;if(!r.resolve_image("module://x/a"))return 5;r.invalidate("module://x/a");return r.cached_bytes()==0?0:6;}
