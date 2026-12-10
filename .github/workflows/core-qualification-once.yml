@@ -1,5 +1,5 @@
 name: POSTLAIN Full APK qualification v116 Once
-# Include permission bootstrap policy in qualification
+# Full APK release qualification; retrigger after recovery-store repair
 on:
   push:
     branches: [main]
