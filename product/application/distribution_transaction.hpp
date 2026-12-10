@@ -11,6 +11,7 @@ public:
  [[nodiscard]] plf_status begin(const ArtifactSpec&,uint64_t,const std::string&)noexcept;
  [[nodiscard]] plf_status commit_verified_sha256(uint64_t,const std::string&,bool,bool)noexcept;
  [[nodiscard]] plf_status activate()noexcept;
+ [[nodiscard]] plf_status confirm_healthy()noexcept;
  [[nodiscard]] plf_status rollback(bool)noexcept;
  void reset()noexcept;
  [[nodiscard]] const InstallRecord& record()const noexcept{return distribution_.record();}
