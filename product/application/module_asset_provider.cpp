@@ -9,7 +9,7 @@ plf_status ModuleAssetProvider::publish(ModuleImageAsset a,std::string_view veri
  const auto*m=module(a.module_id);if(!m||m->state==ModuleState::Quarantined)return PLF_NOT_FOUND;
  const uint64_t bytes=uint64_t(a.width)*uint64_t(a.height)*4ull;if(!a.width||!a.height||bytes>std::numeric_limits<size_t>::max()||a.rgba8.size()!=static_cast<size_t>(bytes))return PLF_INVALID_ARGUMENT;
  if(m->budget.storage_bytes&&bytes>m->budget.storage_bytes)return PLF_QUEUE_FULL;
- if(m->budget.ram_bytes&&bytes>m->budget.ram_bytes)return PLF_RESOURCE_EXHAUSTED;
+ if(m->budget.ram_bytes&&bytes>m->budget.ram_bytes)return PLF_OUT_OF_MEMORY;
  try{return resolver_->provide_image(uri(a.module_id,a.path),a.width,a.height,std::move(a.rgba8),a.revision);}catch(const std::bad_alloc&){return PLF_OUT_OF_MEMORY;}
 }
 void ModuleAssetProvider::invalidate_module(std::string_view id)noexcept{if(!resolver_)return;const std::string prefix="module://"+std::string(id)+"/";resolver_->invalidate_prefix(prefix);}
