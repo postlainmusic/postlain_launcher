@@ -100,8 +100,15 @@ final class LauncherdataStore {
   return data!=null?data:verified(c,id,limit,true);
  }
  static boolean privateCandidatePending(Context c,String id){if(!safe(id))return false;try{return contained(contained(privateModules(c),"Modules"),".previous-"+id).exists();}catch(IOException|RuntimeException e){return false;}}
+ static int beginPrivateCandidateBoot(Context c,String id){
+  if(!privateCandidatePending(c,id))return 0;android.content.SharedPreferences p=c.getSharedPreferences("module_health",0);int attempts=p.getInt("boot:"+id,0)+1;return p.edit().putInt("boot:"+id,attempts).commit()?attempts:-1;
+ }
+ static boolean clearPrivateCandidateBoot(Context c,String id){return c.getSharedPreferences("module_health",0).edit().remove("boot:"+id).commit();}
+ static boolean recoverCrashLoopCandidate(Context c,String id,int threshold){
+  if(threshold<1||!privateCandidatePending(c,id))return true;int attempts=c.getSharedPreferences("module_health",0).getInt("boot:"+id,0);if(attempts<threshold)return true;boolean ok=rollbackPrivate(c,id);if(ok)clearPrivateCandidateBoot(c,id);return ok;
+ }
  static boolean confirmPrivateHealthy(Context c,String id){
-  if(!safe(id))return false;try{File dir=contained(privateModules(c),"Modules"),active=contained(dir,id),old=contained(dir,".previous-"+id);if(!active.exists())return false;if(old.exists())ModulePackage.deleteTree(old);android.content.SharedPreferences p=c.getSharedPreferences("verified_assets",0);if(!p.edit().remove("previous:"+id).commit())return false;syncDir(dir);return true;}catch(IOException|RuntimeException e){return false;}
+  if(!safe(id))return false;try{File dir=contained(privateModules(c),"Modules"),active=contained(dir,id),old=contained(dir,".previous-"+id);if(!active.exists())return false;if(old.exists())ModulePackage.deleteTree(old);android.content.SharedPreferences p=c.getSharedPreferences("verified_assets",0);if(!p.edit().remove("previous:"+id).commit())return false;if(!clearPrivateCandidateBoot(c,id))return false;syncDir(dir);return true;}catch(IOException|RuntimeException e){return false;}
  }
  static boolean recoverPrivateCandidate(Context c,String id){return !privateCandidatePending(c,id)||rollbackPrivate(c,id);}
  static boolean rollbackPrivate(Context context,String id){return rollbackPrivate(privateModules(context),id);}
