@@ -61,7 +61,13 @@ final class LauncherdataStore {
  static boolean remember(Context c,String id,String digest){
   android.content.SharedPreferences p=c.getSharedPreferences("verified_assets",0);
   String old=p.getString(id,null);
-  return p.edit().putString("previous:"+id,old).putString(id,digest).commit();
+  return remember(p,id,digest,old);
+ }
+ static boolean remember(android.content.SharedPreferences p,String id,String digest,String old){
+  if(p==null||!safe(id)||digest==null||!digest.matches("[0-9a-f]{64}"))return false;
+  android.content.SharedPreferences.Editor e=p.edit().putString(id,digest);
+  if(old==null)e.remove("previous:"+id);else e.putString("previous:"+id,old);
+  return e.commit();
  }
  static byte[] verified(Context c,String id,int limit,boolean previous){
   if(!safe(id)||limit<=0)return null;
