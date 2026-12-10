@@ -8,7 +8,7 @@ final class LauncherdataStore {
  static boolean directAvailable(){return android.os.Build.VERSION.SDK_INT<30||Environment.isExternalStorageManager();}
  static File root(){return new File(ROOT);}
  static File privateModules(Context context){return new File(context.getFilesDir(),"postlain/modules");}
- static File activePrivateModule(Context context,String id){if(!safe(id))return null;try{File dir=contained(privateModules(context),"Modules"),f=contained(dir,id);return f.exists()&&!Files.isSymbolicLink(f.toPath())?f:null;}catch(IOException|RuntimeException e){return null;}}
+ static File activePrivateModule(Context context,String id){if(!safe(id))return null;try{File dir=contained(privateModules(context),"Modules"),f=contained(dir,id);return f.isDirectory()&&!Files.isSymbolicLink(f.toPath())?f:null;}catch(IOException|RuntimeException e){return null;}}
  private static File contained(File parent,String name)throws IOException{
   if(!safe(name))throw new IOException("unsafe path");
   File canonicalParent=parent.getCanonicalFile(),child=new File(canonicalParent,name).getCanonicalFile();
@@ -25,6 +25,10 @@ final class LauncherdataStore {
    if(Files.isSymbolicLink(r.toPath())||!r.isDirectory())return false;
    for(String d:dirs){File x=contained(r,d);if(x.exists()&&!x.isDirectory())return false;if(!x.exists()&&!x.mkdirs())return false;}return true;
   }catch(IOException|RuntimeException e){return false;}
+ }
+ static File privatePackageStage(Context context,String id){if(!safe(id))return null;try{File root=privateModules(context).getCanonicalFile(),updates=contained(root,"Updates"),packages=contained(updates,"packages");if(!root.exists()&&!root.mkdirs())return null;if(!updates.exists()&&!updates.mkdirs())return null;if(!packages.exists()&&!packages.mkdirs())return null;return packages;}catch(IOException|RuntimeException e){return null;}}
+ static boolean promotePrivatePackage(Context context,String id,File unpacked){
+  if(!safe(id)||unpacked==null)return false;try{File root=privateModules(context).getCanonicalFile(),activeDir=contained(root,"Modules");if(!activeDir.exists()&&!activeDir.mkdirs())return false;File source=unpacked.getCanonicalFile(),active=contained(activeDir,id),previous=contained(activeDir,".previous-"+id);String updatePrefix=contained(contained(root,"Updates"),"packages").getCanonicalPath()+File.separator;if(!source.isDirectory()||!source.getPath().startsWith(updatePrefix)||Files.isSymbolicLink(source.toPath()))return false;if(previous.exists())ModulePackage.deleteTree(previous);if(active.exists()&&!active.renameTo(previous))return false;if(!source.renameTo(active)){if(previous.exists())previous.renameTo(active);return false;}syncDir(activeDir);return true;}catch(IOException|RuntimeException e){return false;}
  }
  static File privateStage(Context context,String id){return privateStage(privateModules(context),id);}
  static File privateStage(File base,String id){
