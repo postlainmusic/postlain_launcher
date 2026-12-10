@@ -1,6 +1,7 @@
 #pragma once
 #include <array>
 #include <cstdint>
+#include <cstddef>
 #include <string_view>
 #include "foundation/abi/postlain_foundation.h"
 namespace postlain::product {
