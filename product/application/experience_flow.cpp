@@ -12,7 +12,7 @@ uint32_t bit(Tip tip) noexcept { return 1u << static_cast<uint32_t>(tip); }
 } // namespace
 
 void StartupPresentation::begin(uint64_t now_ns, bool identity_verified) noexcept {
-    phase_ = identity_verified ? StartupPhase::Entry : StartupPhase::Identity;
+    phase_ = StartupPhase::Warning;
     begin_ns_ = now_ns;
     identity_ns_ = 0;
     identity_verified_ = identity_verified;
@@ -31,6 +31,8 @@ void StartupPresentation::request_enter(uint64_t) noexcept {
 
 StartupPhase StartupPresentation::update(uint64_t now_ns, bool ready) noexcept {
     if (phase_ == StartupPhase::Ready) return phase_;
+    if (phase_ == StartupPhase::Warning && now_ns - begin_ns_ >= kWarningDurationNs)
+        phase_ = identity_verified_ ? StartupPhase::Entry : StartupPhase::Identity;
     if (phase_ == StartupPhase::Identity && identity_verified_) {
         identity_ns_ = now_ns;
         phase_ = StartupPhase::Entry;
