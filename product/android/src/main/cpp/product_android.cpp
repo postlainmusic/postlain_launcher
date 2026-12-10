@@ -140,8 +140,6 @@ void boot_elements(R& r,std::vector<pfu_element>& e,std::vector<std::string>& te
         const std::string prompt=module?boot_json_string(entry,promptKey,fallback):fallback;
         e.push_back(el_s(2,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,x,.34f*H,content,100,keep(text,mark)));
         e.push_back(el_s(3,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,x,.58f*H,content,48,keep(text,prompt)));
-    }else if(phase==BootPhase::Recovery){
-        e.push_back(el(2,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,x,.45f*H,content,70,"POSTLAIN is recovering"));
     }
     // Fallback is intentionally quiet: never expose internal recovery/debug labels in product UI.
 }
@@ -478,7 +476,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
     if(!r||!r->scene||!r->window||!r->gate.ready())return PLF_INVALID_STATE;
     if(!r->boot_started){r->boot.begin(uint64_t(now),r->identity.authenticated());r->boot_started=true;}
     const auto boot_before=r->boot.phase();
-    const auto boot_after=r->boot.update(uint64_t(now),true,false);
+    const auto boot_after=r->boot.update(uint64_t(now),true);
     if(boot_after==postlain::product::BootPhase::Ready&&r->identity.authenticated())r->first=false;
     if(boot_before!=boot_after){const auto st=scene(*r);if(st!=PLF_OK)return st;}
     pxc_frame f{};
