@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 import argparse,json,re
 from pathlib import Path
-P=re.compile(r"^artifacts/apk/(stable|beta|experimental)/(\\d+)/[^/]+\\.apk$")
+P=re.compile(r"^artifacts/apk/(stable|beta|experimental)/(\d+)/[^/]+\.apk$")
 def plan(keys,max_versions=12,protect_stable=2):
  rows=[]
  for key in keys:
@@ -19,6 +19,6 @@ def main():
  objs=raw.get("objects",raw.get("result",raw)) if isinstance(raw,dict) else raw
  keys=[x.get("key","") if isinstance(x,dict) else str(x) for x in objs]
  out=plan(keys,a.max_versions,a.protect_stable)
- Path(a.delete_list).write_text("".join(x+"\\n" for x in out["delete"]))
- Path(a.summary).write_text(json.dumps(out,indent=2,sort_keys=True)+"\\n")
+ Path(a.delete_list).write_text("".join(x+"\n" for x in out["delete"]))
+ Path(a.summary).write_text(json.dumps(out,indent=2,sort_keys=True)+"\n")
 if __name__=="__main__": main()
