@@ -942,8 +942,8 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_postlain_launcher_PostlainActivit
 extern "C" JNIEXPORT jshortArray JNICALL Java_com_postlain_launcher_PostlainActivity_nativeStartupChime(JNIEnv* env,jobject,jlong h){
     auto* r=reinterpret_cast<R*>(h);
     if(!r)return nullptr;
-    std::vector<int16_t> pcm(postlain::product::boot_chime_frames(postlain::product::kChimeSampleRate));
-    const size_t written=postlain::product::render_boot_chime(pcm.data(),pcm.size(),postlain::product::kChimeSampleRate);
+    std::vector<int16_t> pcm(postlain::product::startup_chime_frames(postlain::product::kChimeSampleRate));
+    const size_t written=postlain::product::render_startup_chime(pcm.data(),pcm.size(),postlain::product::kChimeSampleRate);
     jshortArray out=env->NewShortArray(jsize(written));
     if(!out)return nullptr;
     env->SetShortArrayRegion(out,0,jsize(written),reinterpret_cast<const jshort*>(pcm.data()));
