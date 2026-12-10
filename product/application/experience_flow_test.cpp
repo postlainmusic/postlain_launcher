@@ -33,61 +33,61 @@ int main() {
     CHECK(channel(art.start, 8) > 0);
 
     // Sonic: deterministic synthesized chime, bounded, fades in and out.
-    const size_t frames = boot_chime_frames(kChimeSampleRate);
-    CHECK(frames == 76800 && boot_chime_frames(0) == 0);
+    const size_t frames = startup_chime_frames(kChimeSampleRate);
+    CHECK(frames == 76800 && startup_chime_frames(0) == 0);
     std::vector<int16_t> a(frames), b(frames);
-    CHECK(render_boot_chime(a.data(), a.size(), kChimeSampleRate) == frames);
-    CHECK(render_boot_chime(b.data(), b.size(), kChimeSampleRate) == frames && a == b);
+    CHECK(render_startup_chime(a.data(), a.size(), kChimeSampleRate) == frames);
+    CHECK(render_startup_chime(b.data(), b.size(), kChimeSampleRate) == frames && a == b);
     int peak = 0;
     for (int16_t v : a) peak = std::max(peak, std::abs(static_cast<int>(v)));
     CHECK(peak > 3000 && peak <= 0.36 * 32767);
     CHECK(std::abs(a.front()) <= 1 && std::abs(a.back()) <= 1);
     std::vector<int16_t> small(100);
-    CHECK(render_boot_chime(small.data(), small.size(), kChimeSampleRate) == 100);
-    CHECK(render_boot_chime(nullptr, 100, kChimeSampleRate) == 0);
-    CHECK(render_boot_chime(small.data(), small.size(), 0) == 0);
+    CHECK(render_startup_chime(small.data(), small.size(), kChimeSampleRate) == 100);
+    CHECK(render_startup_chime(nullptr, 100, kChimeSampleRate) == 0);
+    CHECK(render_startup_chime(small.data(), small.size(), 0) == 0);
 
-    // Boot Core: warning -> mandatory identity -> entry. Readiness never bypasses identity.
-    BootPresentation boot;
+    // Startup host: warning -> mandatory identity -> entry. Readiness never bypasses identity.
+    StartupPresentation startup;
     // Cold-start invariant: a default Boot object is already safe to render as Warning.
     // Android scene creation happens before the first frame callback.
-    CHECK(boot.phase() == BootPhase::Warning);
-    CHECK(boot.visual_source() == BootVisualSource::Fallback);
-    CHECK(!boot.accepts_enter());
-    boot.begin(0, false);
-    CHECK(boot.update(1000 * kMs, true) == BootPhase::Warning);
-    CHECK(boot.update(BootPresentation::kWarningNs, true) == BootPhase::Identity);
-    CHECK(!boot.accepts_enter());
-    boot.request_enter(BootPresentation::kWarningNs); // ignored before Entry
-    CHECK(boot.update(BootPresentation::kWarningNs + kMs, true) == BootPhase::Identity);
-    boot.identity_verified(BootPresentation::kWarningNs + 2 * kMs);
-    CHECK(boot.phase() == BootPhase::Entry && boot.accepts_enter());
-    CHECK(boot.visual_source() == BootVisualSource::Fallback);
-    boot.set_module_available(true);
-    CHECK(boot.visual_source() == BootVisualSource::Module);
-    boot.request_enter(BootPresentation::kWarningNs + 3 * kMs);
-    CHECK(boot.update(BootPresentation::kWarningNs + 3 * kMs, false) == BootPhase::Entry);
-    CHECK(boot.update(BootPresentation::kWarningNs + 4 * kMs, true) == BootPhase::Ready);
+    CHECK(startup.phase() == StartupPhase::Warning);
+    CHECK(startup.visual_source() == StartupVisualSource::Fallback);
+    CHECK(!startup.accepts_enter());
+    startup.begin(0, false);
+    CHECK(startup.update(1000 * kMs, true) == StartupPhase::Warning);
+    CHECK(startup.update(StartupPresentation::kWarningNs, true) == StartupPhase::Identity);
+    CHECK(!startup.accepts_enter());
+    startup.request_enter(StartupPresentation::kWarningNs); // ignored before Entry
+    CHECK(startup.update(StartupPresentation::kWarningNs + kMs, true) == StartupPhase::Identity);
+    startup.identity_verified(StartupPresentation::kWarningNs + 2 * kMs);
+    CHECK(startup.phase() == StartupPhase::Entry && startup.accepts_enter());
+    CHECK(startup.visual_source() == StartupVisualSource::Fallback);
+    startup.set_module_available(true);
+    CHECK(startup.visual_source() == StartupVisualSource::Module);
+    startup.request_enter(StartupPresentation::kWarningNs + 3 * kMs);
+    CHECK(startup.update(StartupPresentation::kWarningNs + 3 * kMs, false) == StartupPhase::Entry);
+    CHECK(startup.update(StartupPresentation::kWarningNs + 4 * kMs, true) == StartupPhase::Ready);
 
-    BootPresentation restored;
+    StartupPresentation restored;
     restored.begin(0, true);
-    CHECK(restored.update(BootPresentation::kWarningNs, true) == BootPhase::Entry);
+    CHECK(restored.update(StartupPresentation::kWarningNs, true) == StartupPhase::Entry);
 
-    CHECK(std::string(BootModuleContract::kId) == "postlain.boot");
-    CHECK(BootModuleContract::kContractVersion == 1);
-    CHECK(BootModuleContract::kRequiredCapabilities == 0);
+    CHECK(std::string(StartupModuleContract::kId) == "postlain.startup");
+    CHECK(StartupModuleContract::kContractVersion == 1);
+    CHECK(StartupModuleContract::kRequiredCapabilities == 0);
 
-    // Home requires both a finished boot and the POSTLAIN ID gate. Production gate stays closed.
+    // Home requires both a finished startup and the POSTLAIN ID gate. Production gate stays closed.
     RuntimeIdentityProvider closed_provider;
     IdentityGate closed(closed_provider);
     (void)closed.authenticate();
-    CHECK(!home_reachable(BootPhase::Ready, closed));
+    CHECK(!home_reachable(StartupPhase::Ready, closed));
     FakeProvider provider;
     IdentityGate test_gate(provider);
-    CHECK(!home_reachable(BootPhase::Ready, test_gate));
+    CHECK(!home_reachable(StartupPhase::Ready, test_gate));
     CHECK(test_gate.authenticate() == PLF_OK);
-    CHECK(!home_reachable(BootPhase::Entry, test_gate));
-    CHECK(home_reachable(BootPhase::Ready, test_gate));
+    CHECK(!home_reachable(StartupPhase::Entry, test_gate));
+    CHECK(home_reachable(StartupPhase::Ready, test_gate));
 
     // Discovery tips: each tip shown once per context, in table order.
     CHECK(next_tip(TipContext::Identity, 0) == Tip::ConsoleFocus);
