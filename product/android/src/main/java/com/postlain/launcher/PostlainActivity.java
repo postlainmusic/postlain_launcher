@@ -28,6 +28,8 @@ import android.provider.Settings;
 import android.graphics.PixelFormat;
 import android.view.Gravity;
 import android.view.WindowManager;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.widget.Toast;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -130,6 +132,10 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
 
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
+        // Console is the production boot mode. Lock it before creating the Surface so startup never flashes portrait.
+        getPreferences(MODE_PRIVATE).edit().putInt("mode",1).apply();
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        applyFullscreen();
         FrameLayout root=new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
         surface=new SurfaceView(this);
@@ -413,10 +419,27 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         handleProductAction();
     }
 
-    // Manual mode: Personal is portrait-locked, Console is landscape-locked; configChanges keeps the session.
+    private void applyFullscreen(){
+        if(Build.VERSION.SDK_INT>=30){
+            getWindow().setDecorFitsSystemWindows(false);
+            WindowInsetsController controller=getWindow().getInsetsController();
+            if(controller!=null){
+                controller.hide(WindowInsets.Type.statusBars()|WindowInsets.Type.navigationBars());
+                controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            }
+        }else{
+            getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+        }
+    }
+    // Personal is portrait; Console is sensor-landscape and immersive fullscreen.
     private void applyOrientation(){
         if(handle==0)return;
-        setRequestedOrientation(nativeMode(handle)==1?ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE:ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        final boolean console=nativeMode(handle)==1;
+        setRequestedOrientation(console?ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE:ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        if(console)applyFullscreen();
     }
     private boolean canNotify(){
         return Build.VERSION.SDK_INT<33||checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED;
