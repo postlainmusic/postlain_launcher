@@ -36,7 +36,7 @@ plf_status StateMigration::commit_durable(const std::string& path)noexcept{
    const uint32_t magic=0x31534c50u,schema=plan_.to_schema,size=static_cast<uint32_t>(staged_.size());const uint64_t generation=plan_.generation;
    out.write(reinterpret_cast<const char*>(&magic),sizeof(magic));out.write(reinterpret_cast<const char*>(&schema),sizeof(schema));out.write(reinterpret_cast<const char*>(&generation),sizeof(generation));out.write(reinterpret_cast<const char*>(&size),sizeof(size));out.write(staged_.data(),staged_.size());out.flush();if(!out)return PLF_INTERNAL_ERROR;}if(!durable_file(next))return PLF_INTERNAL_ERROR;
   std::remove(previous.c_str());std::rename(path.c_str(),previous.c_str());
-  if(std::rename(next.c_str(),path.c_str())!=0){std::rename(previous.c_str(),path.c_str());std::remove(next.c_str());return PLF_INTERNAL_ERROR;}if(!durable_parent(path))return PLF_INTERNAL_ERROR;
+  if(std::rename(next.c_str(),path.c_str())!=0){std::rename(previous.c_str(),path.c_str());std::remove(next.c_str());return PLF_INTERNAL_ERROR;}if(!durable_parent(path)){std::remove(path.c_str());std::rename(previous.c_str(),path.c_str());(void)durable_parent(path);return PLF_INTERNAL_ERROR;}
   rollback();return PLF_OK;
  }catch(...){std::remove(next.c_str());return PLF_INTERNAL_ERROR;}
 }
