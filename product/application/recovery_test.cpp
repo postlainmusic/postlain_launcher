@@ -21,6 +21,10 @@ int main() {
     CHECK(r.report(Component::Library, PLF_INVALID_ARGUMENT) == RecoveryAction::Degrade);
     CHECK(r.report(Component::Settings, PLF_INVALID_ARGUMENT) == RecoveryAction::Degrade);
     CHECK(r.report(Component::Bootstrap, PLF_OUT_OF_MEMORY) == RecoveryAction::Stop);
+    CHECK(r.module_failure(false,false)==RecoveryAction::Retry);
+    CHECK(r.module_failure(true,true)==RecoveryAction::Degrade);
+    CHECK(r.module_failure(true,false)==RecoveryAction::SafeMode && r.safe_mode());
+    r.leave_safe_mode();
 
     // Ledger is bounded and keeps the newest records.
     RecoveryManager many;
