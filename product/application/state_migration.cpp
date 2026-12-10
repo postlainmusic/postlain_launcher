@@ -3,6 +3,26 @@
 #include <fstream>
 #include <limits>
 #include <system_error>
+#ifndef _WIN32
+#include <fcntl.h>
+#include <unistd.h>
+#endif
+namespace {
+bool durable_file(const std::string& p) noexcept {
+#ifndef _WIN32
+ int fd=::open(p.c_str(),O_RDONLY);if(fd<0)return false;const bool ok=::fsync(fd)==0;::close(fd);return ok;
+#else
+ (void)p;return true;
+#endif
+}
+bool durable_parent(const std::string& p) noexcept {
+#ifndef _WIN32
+ const auto slash=p.find_last_of('/');const std::string dir=slash==std::string::npos?".":p.substr(0,slash);int fd=::open(dir.c_str(),O_RDONLY|O_DIRECTORY);if(fd<0)return false;const bool ok=::fsync(fd)==0;::close(fd);return ok;
+#else
+ (void)p;return true;
+#endif
+}
+}
 namespace postlain::product {
 plf_status StateMigration::begin(MigrationPlan p)noexcept{if(begun_||!p.to_schema||p.to_schema<p.from_schema||!p.generation)return PLF_INVALID_ARGUMENT;plan_=p;begun_=true;validated_=false;staged_.clear();return PLF_OK;}
 plf_status StateMigration::stage(std::string s)noexcept{if(!begun_||s.empty())return PLF_INVALID_STATE;try{staged_=std::move(s);}catch(...){return PLF_OUT_OF_MEMORY;}validated_=false;return PLF_OK;}
@@ -14,9 +34,9 @@ plf_status StateMigration::commit_durable(const std::string& path)noexcept{
  try{
   {std::ofstream out(next,std::ios::binary|std::ios::trunc);if(!out)return PLF_INTERNAL_ERROR;
    const uint32_t magic=0x31534c50u,schema=plan_.to_schema,size=static_cast<uint32_t>(staged_.size());const uint64_t generation=plan_.generation;
-   out.write(reinterpret_cast<const char*>(&magic),sizeof(magic));out.write(reinterpret_cast<const char*>(&schema),sizeof(schema));out.write(reinterpret_cast<const char*>(&generation),sizeof(generation));out.write(reinterpret_cast<const char*>(&size),sizeof(size));out.write(staged_.data(),staged_.size());out.flush();if(!out)return PLF_INTERNAL_ERROR;}
+   out.write(reinterpret_cast<const char*>(&magic),sizeof(magic));out.write(reinterpret_cast<const char*>(&schema),sizeof(schema));out.write(reinterpret_cast<const char*>(&generation),sizeof(generation));out.write(reinterpret_cast<const char*>(&size),sizeof(size));out.write(staged_.data(),staged_.size());out.flush();if(!out)return PLF_INTERNAL_ERROR;}if(!durable_file(next))return PLF_INTERNAL_ERROR;
   std::remove(previous.c_str());std::rename(path.c_str(),previous.c_str());
-  if(std::rename(next.c_str(),path.c_str())!=0){std::rename(previous.c_str(),path.c_str());std::remove(next.c_str());return PLF_INTERNAL_ERROR;}
+  if(std::rename(next.c_str(),path.c_str())!=0){std::rename(previous.c_str(),path.c_str());std::remove(next.c_str());return PLF_INTERNAL_ERROR;}if(!durable_parent(path))return PLF_INTERNAL_ERROR;
   rollback();return PLF_OK;
  }catch(...){std::remove(next.c_str());return PLF_INTERNAL_ERROR;}
 }
