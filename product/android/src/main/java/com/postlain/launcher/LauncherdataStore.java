@@ -138,9 +138,9 @@ final class LauncherdataStore {
  static boolean rollbackPrivate(File base,String id){
   if(!safe(id))return false;
   try{
-   File dir=contained(base,"Modules"),active=contained(dir,id),old=contained(dir,".previous-"+id);
-   if(active.exists())ModulePackage.deleteTree(active);
-   if(old.exists()&&!old.renameTo(active))return false;
+   File dir=contained(base,"Modules"),active=contained(dir,id),old=contained(dir,".previous-"+id),quarantined=contained(dir,".quarantined-"+id);
+   if(old.exists()){if(active.exists())ModulePackage.deleteTree(active);if(!old.renameTo(active))return false;}
+   else if(active.exists()){if(quarantined.exists())ModulePackage.deleteTree(quarantined);if(!active.renameTo(quarantined))return false;}
    syncDir(dir);return true;
   }catch(IOException|RuntimeException e){return false;}
  }
