@@ -1,7 +1,7 @@
 {
   "schema": "postlain.startup.v1",
   "id": "postlain.startup",
-  "version": 6,
+  "version": 7,
   "contract_version": 1,
   "capabilities": [],
   "activation": "next_launch",
@@ -55,10 +55,11 @@
     {
       "state": "entry",
       "transition_in": "fade",
-      "mark": "P",
       "prompt_controller": "Press O or tap anywhere to enter",
       "prompt_touch": "Press O or tap anywhere to enter",
-      "transition_out": "fade"
+      "transition_out": "fade",
+      "mark_asset": "app_icon",
+      "mark_role": "postlain_appicon"
     }
   ]
 }
