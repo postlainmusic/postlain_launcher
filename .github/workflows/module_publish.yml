@@ -29,8 +29,8 @@ jobs:
           else
             git ls-files 'modules/**' > "$RUNNER_TEMP/changed.txt"
           fi
-          # Workflow bootstrap: if publisher itself changed and no module changed, publish
-          # modules that do not yet have a local published marker.
+          # Publisher recovery: a workflow-only fix must rescan modules so a module whose
+          # previous publish failed can be reconciled against the live catalog.
           if ! grep -q '^modules/' "$RUNNER_TEMP/changed.txt"; then
             find modules -type f -name '*.json' -print 2>/dev/null | sort > "$RUNNER_TEMP/changed.txt"
           fi
