@@ -92,6 +92,8 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private DistributionCoordinator distribution;
     private ProductUpdateManager productUpdates;
     private ModuleAutoUpdateManager moduleUpdates;
+    private ImageView foundationBootstrapIcon;
+    private boolean foundationBootstrap;
 
     private native long nativeCreate(int w,int h,boolean first,boolean contrast,String library,String startupModule,int[] error);
     private native int nativeLibraryAdd(long h,String uri,String title,String mime);
@@ -158,6 +160,12 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         surface.setFocusable(true);
         surface.setFocusableInTouchMode(true);
         root.addView(surface,new FrameLayout.LayoutParams(-1,-1));
+        foundationBootstrapIcon=new ImageView(this);
+        foundationBootstrapIcon.setImageResource(R.drawable.postlain_appicon);
+        foundationBootstrapIcon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        foundationBootstrapIcon.setBackgroundColor(Color.BLACK);
+        foundationBootstrapIcon.setVisibility(View.GONE);
+        root.addView(foundationBootstrapIcon,new FrameLayout.LayoutParams(-1,-1));
         setContentView(root);
         identityIo=Executors.newSingleThreadExecutor();
         identityClient=new PostlainNativeIdentityClient(this,identityIo,getMainExecutor());
@@ -181,7 +189,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         // Downloadable modules/data update independently of the APK. A module is
         // activated only after signed-catalog, SHA-256, ABI/policy and native checks pass.
         mainHandler.postDelayed(()->{
-            if(moduleUpdates!=null&&!destroyed&&handle!=0)moduleUpdates.check(nativePlatformAbi(handle));
+            if(moduleUpdates!=null&&!destroyed&&handle!=0&&!foundationBootstrap)moduleUpdates.check(nativePlatformAbi(handle));
         },3200);
 
         // Permissions are capability-driven. Startup never requests optional module access.
@@ -302,6 +310,33 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         distribution.install(artifactId,currentVersion,platformAbi,result);
     }
 
+
+    private void beginFoundationBootstrap(){
+        if(destroyed||foundationBootstrap)return;
+        foundationBootstrap=true;
+        if(foundationBootstrapIcon!=null)foundationBootstrapIcon.setVisibility(View.VISIBLE);
+        // Foundation owns only filesystem preparation and the signed Startup Module fetch.
+        // It must not construct Product/Startup UI while the module is absent.
+        if(!LauncherdataStore.ensureLayout())Log.w(TAG,"launcherdata layout unavailable during foundation bootstrap");
+        if(moduleUpdates==null){
+            Log.e(TAG,"startup module updater unavailable");
+            return;
+        }
+        moduleUpdates.installBootstrapStartup((ok,reason)->{
+            if(destroyed)return;
+            if(!ok){
+                Log.w(TAG,"startup bootstrap deferred: "+reason);
+                return; // Keep the Foundation icon alive; a later launch retries safely.
+            }
+            foundationBootstrap=false;
+            if(foundationBootstrapIcon!=null)foundationBootstrapIcon.setVisibility(View.GONE);
+            // Fresh install may hand off immediately because no previous Startup Module
+            // is executing. Normal module updates retain next-launch activation semantics.
+            createSession();
+            startForSurfaceIfReady();
+        });
+    }
+
     private void createSession(){
         if(!nativeLoaded||handle!=0||destroyed)return;
         boolean first=!identityUnlocked;
@@ -323,6 +358,10 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             startupActive=LauncherdataStore.activeModuleText(this,"postlain.startup",64*1024);
         }
         String startupModule=startupActive==null?null:startupActive.text;
+        if(startupModule==null){
+            beginFoundationBootstrap();
+            return;
+        }
         handle=nativeCreate(renderW,renderH,first,getPreferences(MODE_PRIVATE).getBoolean("high_contrast",false),
                 getPreferences(MODE_PRIVATE).getString("library",null),startupModule,error);
         if(handle==0){fail("bootstrap stage "+error[0],error[1]);return;}
