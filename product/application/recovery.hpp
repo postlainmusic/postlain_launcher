@@ -5,7 +5,7 @@
 #include "foundation/abi/postlain_foundation.h"
 
 namespace postlain::product {
-enum class Component : uint8_t { Bootstrap, Experience, Surface, Frame, Input, Library, Settings, Count };
+enum class Component : uint8_t { Bootstrap, Experience, Surface, Frame, Input, Library, Settings, Module, Count };
 enum class RecoveryAction : uint8_t {
     Retry,    // restart the failed component (bounded)
     Degrade,  // continue without the component's persisted state, data preserved
@@ -20,6 +20,7 @@ public:
     static constexpr size_t kLedger = 16;
 
     [[nodiscard]] RecoveryAction report(Component c, plf_status status) noexcept;
+    [[nodiscard]] RecoveryAction module_failure(bool quarantined,bool lkg_available) noexcept;
     void succeeded(Component c) noexcept; // resets the consecutive-failure streak
     [[nodiscard]] bool safe_mode() const noexcept { return safe_mode_; }
     void leave_safe_mode() noexcept;
