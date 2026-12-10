@@ -56,7 +56,11 @@ final class LauncherdataStore {
  static final class ActiveModuleText{final String text;final boolean legacy;ActiveModuleText(String t,boolean l){text=t;legacy=l;}}
  static ActiveModuleText activeModuleText(Context context,String id,int maxBytes){return activeModuleText(privateModules(context),id,maxBytes);}
  static ActiveModuleText activeModuleText(File base,String id,int maxBytes){String text=activePrivateText(base,id,maxBytes);if(text==null)return null;try{File active=contained(contained(base.getCanonicalFile(),"Modules"),id);return new ActiveModuleText(text,active.isFile());}catch(IOException|RuntimeException e){return null;}}
- static String activePrivateText(Context context,String id,int maxBytes){ActiveModuleText x=activeModuleText(context,id,maxBytes);return x==null?null:x.text;}
+ static String activePrivateText(Context context,String id,int maxBytes){
+  ActiveModuleText x=activeModuleText(context,id,maxBytes);if(x==null)return null;
+  if(!x.legacy)try{File active=activePrivateModule(context,id);if(active==null)return null;String expected=context.getSharedPreferences("verified_assets",0).getString("manifest:"+id,null);if(expected==null||!expected.equals(ModulePackage.digest(new File(active,ModulePackage.MANIFEST))))return null;}catch(Exception e){return null;}
+  return x.text;
+ }
  static String activePrivateText(File base,String id,int maxBytes){
   if(!safe(id)||maxBytes<=0)return null;
   try{
@@ -68,8 +72,15 @@ final class LauncherdataStore {
  }
  static boolean remember(Context c,String id,String digest){
   android.content.SharedPreferences p=c.getSharedPreferences("verified_assets",0);
-  String old=p.getString(id,null);
-  return remember(p,id,digest,old);
+  String old=p.getString(id,null),oldManifest=p.getString("manifest:"+id,null);
+  if(!remember(p,id,digest,old))return false;
+  try{
+   File active=activePrivateModule(c,id);if(active==null)return true;
+   String manifestDigest=ModulePackage.digest(new File(active,ModulePackage.MANIFEST));
+   android.content.SharedPreferences.Editor e=p.edit().putString("manifest:"+id,manifestDigest);
+   if(oldManifest==null)e.remove("previous-manifest:"+id);else e.putString("previous-manifest:"+id,oldManifest);
+   return e.commit();
+  }catch(Exception e){return false;}
  }
  static boolean validReceipt(String id,String digest){
   return safe(id)&&digest!=null&&digest.matches("[0-9a-f]{64}");
@@ -111,15 +122,17 @@ final class LauncherdataStore {
  }
  static boolean confirmPrivateHealthy(Context c,String id){
   if(!safe(id))return false;try{File dir=contained(privateModules(c),"Modules"),active=contained(dir,id),old=contained(dir,".previous-"+id);if(!active.exists())return false;
-   android.content.SharedPreferences p=c.getSharedPreferences("verified_assets",0);if(!p.edit().remove("previous:"+id).commit())return false;
+   android.content.SharedPreferences p=c.getSharedPreferences("verified_assets",0);if(!p.edit().remove("previous:"+id).remove("previous-manifest:"+id).commit())return false;
    if(!clearPrivateCandidate(c,id))return false;if(old.exists())ModulePackage.deleteTree(old);syncDir(dir);return true;}catch(IOException|RuntimeException e){return false;}
  }
  static boolean recoverPrivateCandidate(Context c,String id){if(!privateCandidatePending(c,id))return true;boolean ok=rollbackPrivate(c,id);if(ok)clearPrivateCandidate(c,id);return ok;}
  static boolean rollbackPrivate(Context context,String id){
   if(!safe(id))return false;boolean ok=rollbackPrivate(privateModules(context),id);if(!ok)return false;
   android.content.SharedPreferences p=context.getSharedPreferences("verified_assets",0);String previous=p.getString("previous:"+id,null);
-  android.content.SharedPreferences.Editor e=p.edit().remove("previous:"+id);
+  String previousManifest=p.getString("previous-manifest:"+id,null);
+  android.content.SharedPreferences.Editor e=p.edit().remove("previous:"+id).remove("previous-manifest:"+id);
   if(previous==null)e.remove(id);else e.putString(id,previous);
+  if(previousManifest==null)e.remove("manifest:"+id);else e.putString("manifest:"+id,previousManifest);
   return e.commit()&&clearPrivateCandidate(context,id);
  }
  static boolean rollbackPrivate(File base,String id){
