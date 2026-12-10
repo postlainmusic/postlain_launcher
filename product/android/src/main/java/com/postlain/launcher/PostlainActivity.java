@@ -86,7 +86,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private ProductUpdateManager productUpdates;
     private ModuleAutoUpdateManager moduleUpdates;
 
-    private native long nativeCreate(int w,int h,boolean first,boolean contrast,String library,String bootModule,int[] error);
+    private native long nativeCreate(int w,int h,boolean first,boolean contrast,String library,String startupModule,int[] error);
     private native int nativeLibraryAdd(long h,String uri,String title,String mime);
     private native String nativeTakeLibrary(long h);
     private native String nativeTakeOpenUri(long h);
@@ -117,7 +117,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private native boolean nativeTakeHaptic(long h);
     private native int nativeTipSeen(long h);
     private native int nativeSetTipSeen(long h,int seen);
-    private native short[] nativeBootChime(long h);
+    private native short[] nativeStartupChime(long h);
     private native String nativeAccessibility(long h);
     private native int nativeSetAccessibility(long h,String text);
     private native int nativeOverlayCapability(long h,boolean available);
@@ -229,9 +229,9 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         if(!nativeLoaded||handle!=0||destroyed)return;
         boolean first=!identityUnlocked;
         int[] error=new int[2];
-        String bootModule=LauncherdataStore.activePrivateText(this,"postlain.boot",64*1024);
+        String startupModule=LauncherdataStore.activePrivateText(this,"postlain.startup",64*1024);
         handle=nativeCreate(renderW,renderH,first,getPreferences(MODE_PRIVATE).getBoolean("high_contrast",false),
-                getPreferences(MODE_PRIVATE).getString("library",null),bootModule,error);
+                getPreferences(MODE_PRIVATE).getString("library",null),startupModule,error);
         if(handle==0){fail("bootstrap stage "+error[0],error[1]);return;}
         int fs=nativeFont(handle,createFont());
         if(fs!=0){fail("font",fs);return;}
@@ -466,7 +466,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private AudioTrack chime;
     // Locally synthesized signature chime; any input stops it (boot skip).
     private void playChime(){
-        short[] pcm=nativeBootChime(handle);
+        short[] pcm=nativeStartupChime(handle);
         if(pcm==null||pcm.length==0)return;
         AudioTrack track=new AudioTrack.Builder()
                 .setAudioAttributes(new AudioAttributes.Builder()
