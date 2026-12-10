@@ -329,17 +329,16 @@ plf_status scene(R&r){if(!r.comp)return PLF_INVALID_STATE;if(!r.ui){r.uapi=pfu_g
                 e.push_back(el_s(72,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.06f*W,console?.95f*H:.92f*H,.88f*W,console?.04f*H:.06f*H,keep(text,postlain::product::tip_text(r.shown_tip))));
         }else r.shown_tip=postlain::product::Tip::None;
     }
-    if(r.first&&r.startup_machine.state()=="entry"&&!r.startup_icon_rgba.empty()){
-        pxc_texture icon{};icon.struct_size=sizeof(icon);icon.id=1;icon.width=r.startup_icon_w;icon.height=r.startup_icon_h;
-        icon.stride_bytes=r.startup_icon_w*4u;icon.rgba8=r.startup_icon_rgba.data();
-        s=r.uapi->texture(r.ui,&icon);if(s!=PLF_OK)return s;
+    const auto* startup_state=r.first?postlain::product::find_presentation_state(r.startup_states,r.startup_machine.state()):nullptr;
+    if(startup_state&&!r.startup_icon_rgba.empty()){
+        bool needs_icon=false;for(const auto& d:startup_state->elements)if(d.kind==postlain::product::PresentationElementKind::Image&&d.resource=="system://app-icon"){needs_icon=true;break;}
+        if(needs_icon){pxc_texture icon{};icon.struct_size=sizeof(icon);icon.id=1;icon.width=r.startup_icon_w;icon.height=r.startup_icon_h;icon.stride_bytes=r.startup_icon_w*4u;icon.rgba8=r.startup_icon_rgba.data();s=r.uapi->texture(r.ui,&icon);if(s!=PLF_OK)return s;}
     }
     s=r.uapi->reconcile(r.ui,e.data(),uint32_t(e.size()));
-    if(s==PLF_OK&&r.first&&r.startup.phase()==postlain::product::StartupPhase::Entry&&!r.startup_icon_rgba.empty()){
-        pfu_material m{};m.struct_size=sizeof(m);m.key=2;m.texture_id=1;m.rgba=0xffffffffu;m.opacity=1.f;m.corner_radius=0.f;
-        s=r.uapi->material(r.ui,&m);
+    if(s==PLF_OK&&startup_state&&!r.startup_icon_rgba.empty()){
+        for(const auto& d:startup_state->elements)if(d.kind==postlain::product::PresentationElementKind::Image&&d.resource=="system://app-icon"){pfu_material m{};m.struct_size=sizeof(m);m.key=d.key;m.texture_id=1;m.rgba=0xffffffffu;m.opacity=1.f;m.corner_radius=0.f;s=r.uapi->material(r.ui,&m);if(s!=PLF_OK)break;}
     }
-    r.scene=s==PLF_OK;if(s==PLF_OK){uint64_t n=0;pfn_snapshot route{};route.struct_size=sizeof(route);(void)r.napi->snapshot(r.nav,&route);uint64_t k=0;if(r.first){if(r.startup_machine.state()=="identity")k=4;}else k=route.current_route==2?kKeyAdd:route.current_route==5?kKeySettingBase:route.current_route!=1?62:(console?20:50);if(k!=0&&r.uapi->node_for_key(r.ui,k,&n)==PLF_OK){const auto* api=pxc_get_api(PXC_ABI_MAJOR,PXC_ABI_MINOR);(void)api->focus_set(r.comp,n);const uint32_t duration=postlain::product::motion_duration_ms(postlain::product::MotionKind::Focus,r.a11y);pxc_node node{};node.struct_size=sizeof(node);if(api->node_get(r.comp,n,&node)==PLF_OK){if(duration==0){if(node.opacity!=1.f){node.opacity=1.f;(void)api->node_upsert(r.comp,&node);}}else{node.opacity=.72f;if(api->node_upsert(r.comp,&node)==PLF_OK){pxc_motion motion{};motion.struct_size=sizeof(motion);motion.node=n;motion.property=PXC_PROPERTY_OPACITY;motion.easing=PXC_EASE_CUBIC;motion.duration_ns=uint64_t(duration)*1000000ull;motion.destination=1.f;(void)api->motion_start(r.comp,&motion);}}}}}return s;}
+    r.scene=s==PLF_OK;if(s==PLF_OK){uint64_t n=0;pfn_snapshot route{};route.struct_size=sizeof(route);(void)r.napi->snapshot(r.nav,&route);uint64_t k=0;if(r.first&&startup_state){for(const auto& d:startup_state->elements)if(d.kind==postlain::product::PresentationElementKind::Button){k=d.key;break;}}else k=route.current_route==2?kKeyAdd:route.current_route==5?kKeySettingBase:route.current_route!=1?62:(console?20:50);if(k!=0&&r.uapi->node_for_key(r.ui,k,&n)==PLF_OK){const auto* api=pxc_get_api(PXC_ABI_MAJOR,PXC_ABI_MINOR);(void)api->focus_set(r.comp,n);const uint32_t duration=postlain::product::motion_duration_ms(postlain::product::MotionKind::Focus,r.a11y);pxc_node node{};node.struct_size=sizeof(node);if(api->node_get(r.comp,n,&node)==PLF_OK){if(duration==0){if(node.opacity!=1.f){node.opacity=1.f;(void)api->node_upsert(r.comp,&node);}}else{node.opacity=.72f;if(api->node_upsert(r.comp,&node)==PLF_OK){pxc_motion motion{};motion.struct_size=sizeof(motion);motion.node=n;motion.property=PXC_PROPERTY_OPACITY;motion.easing=PXC_EASE_CUBIC;motion.duration_ns=uint64_t(duration)*1000000ull;motion.destination=1.f;(void)api->motion_start(r.comp,&motion);}}}}}return s;}
 plf_status kill(R*r){if(!r)return PLF_OK;
  if(r->module_runtime_ready){
   std::vector<std::string> ids;for(const auto&m:r->modules.modules())ids.push_back(m.id);
@@ -718,17 +717,15 @@ plf_status drain_activation(R* r){
             }
         }
         if(r->first&&event.kind==PXC_ACTION_ACTIVATE){
-            uint64_t sign_in_node=0;
-            if(r->uapi&&r->ui&&r->uapi->node_for_key(r->ui,4,&sign_in_node)==PLF_OK&&
-               event.node==sign_in_node){
-                if(r->startup_machine.state()!="identity")return PLF_OK;
+            const auto* state=postlain::product::find_presentation_state(r->startup_states,r->startup_machine.state());
+            if(state)for(const auto& d:state->elements){
+                if(d.kind!=postlain::product::PresentationElementKind::Button||d.action.empty())continue;
+                uint64_t node=0;if(!r->uapi||!r->ui||r->uapi->node_for_key(r->ui,d.key,&node)!=PLF_OK||event.node!=node)continue;
                 r->haptic_pending=true;
-                r->identity_attempted=true;
-                // Android owns the asynchronous Credential Manager/backend flow.
-                // Native access remains locked until Java returns a locally verified
-                // signed entitlement lease through nativeIdentityVerified().
-                r->command=8;
-                return scene(*r);
+                if(d.action=="host.identity.google_sign_in"){r->identity_attempted=true;r->command=8;return scene(*r);}
+                if(d.action=="host.navigation.enter"){r->startup_machine.request_enter();return PLF_OK;}
+                if(d.action=="host.navigation.home"){r->command=9;return PLF_OK;}
+                return PLF_NOT_FOUND;
             }
         }
     }
