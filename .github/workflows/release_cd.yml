@@ -250,7 +250,25 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          npx --yes wrangler@4 r2 object list postlain-official-downloads --prefix artifacts/apk/ --remote --json > "$RUNNER_TEMP/r2-apk-objects.json"
+          api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets/postlain-official-downloads/objects"
+          cursor=""
+          printf '[]' > "$RUNNER_TEMP/r2-apk-objects.json"
+          while :; do
+            args=(--fail --silent --show-error --get --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" --data-urlencode "prefix=artifacts/apk/" --data-urlencode "per_page=1000")
+            [[ -z "$cursor" ]] || args+=(--data-urlencode "cursor=$cursor")
+            curl "${args[@]}" "$api" -o "$RUNNER_TEMP/r2-page.json"
+            python3 - "$RUNNER_TEMP/r2-apk-objects.json" "$RUNNER_TEMP/r2-page.json" <<'PY'
+import json,sys
+out,page=sys.argv[1:]
+with open(out,encoding="utf-8") as f: objects=json.load(f)
+with open(page,encoding="utf-8") as f: payload=json.load(f)
+if not payload.get("success"): raise SystemExit("Cloudflare R2 list failed")
+objects.extend(payload.get("result",[]))
+with open(out,"w",encoding="utf-8") as f: json.dump(objects,f)
+PY
+            cursor="$(python3 -c 'import json,sys; p=json.load(open(sys.argv[1])); i=p.get("result_info") or {}; print(i.get("cursor","") if i.get("is_truncated") else "")' "$RUNNER_TEMP/r2-page.json")"
+            [[ -n "$cursor" ]] || break
+          done
           python3 tools/release/r2_retention.py --objects "$RUNNER_TEMP/r2-apk-objects.json" --max-versions 12 --protect-stable 2 --delete-list "$RUNNER_TEMP/r2-delete.txt" --summary "$RUNNER_TEMP/r2-retention.json"
           cat "$RUNNER_TEMP/r2-retention.json" >> "$GITHUB_STEP_SUMMARY"
           while IFS= read -r key; do
