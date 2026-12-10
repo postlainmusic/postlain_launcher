@@ -1,4 +1,5 @@
 name: POSTLAIN Bootstrap v8 Once
+# retry after Android compile qualification fix
 on:
   push:
     branches: [main]
