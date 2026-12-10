@@ -63,8 +63,11 @@ final class LauncherdataStore {
   String old=p.getString(id,null);
   return remember(p,id,digest,old);
  }
+ static boolean validReceipt(String id,String digest){
+  return safe(id)&&digest!=null&&digest.matches("[0-9a-f]{64}");
+ }
  static boolean remember(android.content.SharedPreferences p,String id,String digest,String old){
-  if(p==null||!safe(id)||digest==null||!digest.matches("[0-9a-f]{64}"))return false;
+  if(p==null||!validReceipt(id,digest))return false;
   android.content.SharedPreferences.Editor e=p.edit().putString(id,digest);
   if(old==null)e.remove("previous:"+id);else e.putString("previous:"+id,old);
   return e.commit();
@@ -88,9 +91,11 @@ final class LauncherdataStore {
   byte[] data=verified(c,id,limit,false);
   return data!=null?data:verified(c,id,limit,true);
  }
- static boolean rollbackPrivate(Context context,String id){
+ static boolean rollbackPrivate(Context context,String id){return rollbackPrivate(privateModules(context),id);}
+ static boolean rollbackPrivate(File base,String id){
+  if(!safe(id))return false;
   try{
-   File dir=contained(privateModules(context),"Modules"),active=contained(dir,id),old=contained(dir,".previous-"+id);
+   File dir=contained(base,"Modules"),active=contained(dir,id),old=contained(dir,".previous-"+id);
    if(old.exists())Files.move(old.toPath(),active.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
    else Files.deleteIfExists(active.toPath());
    syncDir(dir);return true;
