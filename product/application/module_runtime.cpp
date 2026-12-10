@@ -28,6 +28,14 @@ plf_status ModuleRuntime::activate(const std::string&id)noexcept{if(!api_||!regi
 plf_status ModuleRuntime::suspend(const std::string&id)noexcept{if(!api_||!registry_||!manager_)return PLF_INVALID_STATE;auto s=api_->suspend(registry_,sv(id));if(s==PLF_OK&&!manager_->transition(id,ModuleState::Suspended))return PLF_INVALID_STATE;return s;}
 plf_status ModuleRuntime::resume(const std::string&id)noexcept{if(!api_||!registry_||!manager_)return PLF_INVALID_STATE;auto s=api_->resume(registry_,sv(id));if(s==PLF_OK&&!manager_->transition(id,ModuleState::Active))return PLF_INVALID_STATE;return s;}
 plf_status ModuleRuntime::stop(const std::string&id,uint32_t timeout)noexcept{if(!api_||!registry_||!manager_)return PLF_INVALID_STATE;auto s=api_->stop(registry_,sv(id),timeout);if(s==PLF_OK&&!manager_->transition(id,ModuleState::Installed))return PLF_INVALID_STATE;return s;}
+plf_status ModuleRuntime::confirm_healthy(const std::string&id)noexcept{if(!manager_||id.empty())return PLF_INVALID_ARGUMENT;return manager_->commit_generation(id)?PLF_OK:PLF_INVALID_STATE;}
+plf_status ModuleRuntime::record_boot_failure(const std::string&id)noexcept{if(!manager_||id.empty())return PLF_INVALID_ARGUMENT;return manager_->record_boot_failure(id)?PLF_OK:PLF_NOT_FOUND;}
+plf_status ModuleRuntime::restore_last_known_good(const std::string&id)noexcept{
+ if(!api_||!registry_||!manager_||id.empty())return PLF_INVALID_ARGUMENT;
+ auto stop_status=api_->stop(registry_,sv(id),50);
+ if(stop_status!=PLF_OK&&stop_status!=PLF_INVALID_STATE)return stop_status;
+ return manager_->restore_last_known_good(id)?PLF_OK:PLF_INVALID_STATE;
+}
 plf_status ModuleRuntime::shutdown()noexcept{
  if(!registry_){api_=nullptr;manager_=nullptr;owns_registry_=false;return PLF_OK;}if(!api_)return PLF_INVALID_STATE;
  pfm_snapshot snap{};snap.struct_size=sizeof(snap);auto s=api_->snapshot(registry_,&snap);if(s!=PLF_OK)return s;
