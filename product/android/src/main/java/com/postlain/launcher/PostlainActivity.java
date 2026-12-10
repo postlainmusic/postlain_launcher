@@ -642,11 +642,42 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         else attached=false;
     }
 
+    private byte[] identityPublicKey(){
+        try{
+            String encoded=BuildConfig.POSTLAIN_IDENTITY_PUBLIC_KEY;
+            if(encoded==null||encoded.isEmpty())return null;
+            return java.util.Base64.getDecoder().decode(encoded);
+        }catch(IllegalArgumentException ex){return null;}
+    }
+
+    private boolean identityTrustConfigured(){
+        byte[] key=identityPublicKey();
+        return key!=null&&key.length>=40&&BuildConfig.POSTLAIN_IDENTITY_KEY_ID!=null&&
+               !BuildConfig.POSTLAIN_IDENTITY_KEY_ID.isEmpty();
+    }
+
     private void restoreIdentityLease(){
-        // POSTLAIN ID is the server account id. A previously authenticated local
-        // account can enter immediately; the bearer is revalidated by backend calls
-        // when an online identity operation is requested.
-        if(identityClient!=null&&identityClient.hasLocalIdentity())unlockVerifiedIdentity("local");
+        if(identityClient==null||!identityClient.hasLocalIdentity()||!identityTrustConfigured())return;
+        identityIo.execute(()->{
+            try{
+                identityClient.restoredLease(identityPublicKey(),BuildConfig.POSTLAIN_IDENTITY_KEY_ID);
+                runOnUiThread(()->{if(!destroyed)unlockVerifiedIdentity("signed-offline-lease");});
+            }catch(Exception ex){
+                Log.i(TAG,"No valid offline identity lease");
+            }
+        });
+    }
+
+    private void obtainIdentityLease(String source,Runnable success){
+        if(identityClient==null||!identityTrustConfigured()){identityFailed("identity_trust_unconfigured");return;}
+        identityClient.refreshLease(identityPublicKey(),BuildConfig.POSTLAIN_IDENTITY_KEY_ID,
+          new PostlainNativeIdentityClient.Result(){
+            @Override public void success(String tier){
+                unlockVerifiedIdentity(source);
+                if(success!=null)success.run();
+            }
+            @Override public void error(String reason){identityFailed(reason);}
+          });
     }
 
     void authenticateModuleAction(Runnable success){
@@ -656,14 +687,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         identityClient.signIn(new PostlainNativeIdentityClient.Result(){
             @Override public void success(String postlainId){
                 if(postlainId==null||postlainId.isEmpty()){identityFailed("invalid_postlain_id");return;}
-                identityBusy=false;
-                identityUnlocked=true;
-                previewEntered=true;
-                if(handle!=0){
-                    int st=nativeIdentityVerified(handle);
-                    if(st!=0){identityUnlocked=false;fail("identity gate",st);return;}
-                }
-                success.run();
+                obtainIdentityLease("module-auth",success);
             }
             @Override public void error(String reason){identityFailed(reason);}
         });
@@ -678,7 +702,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
                 identityClient.profile(new PostlainNativeIdentityClient.Result(){
                     @Override public void success(String username){
                         if(username==null||username.isEmpty())promptUsername();
-                        else unlockVerifiedIdentity("google");
+                        else obtainIdentityLease("google",null);
                     }
                     @Override public void error(String reason){identityFailed(reason);}
                 });
@@ -699,7 +723,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             .setCancelable(false)
             .setPositiveButton("Continue",(d,w)->identityClient.enrollUsername(
                 input.getText().toString().trim(),new PostlainNativeIdentityClient.Result(){
-                    @Override public void success(String accepted){unlockVerifiedIdentity("google");}
+                    @Override public void success(String accepted){obtainIdentityLease("google",null);}
                     @Override public void error(String reason){identityFailed(reason);}
                 }))
             .setNegativeButton("Cancel",(d,w)->identityBusy=false)
@@ -718,26 +742,29 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     }
 
     private void refreshIdentityLeaseOnResume(){
-        if(!identityUnlocked||identityBusy||identityClient==null)return;
-        identityClient.profile(new PostlainNativeIdentityClient.Result(){
-            @Override public void success(String username){Log.i(TAG,"POSTLAIN ID session valid");}
-            @Override public void error(String reason){Log.i(TAG,"POSTLAIN ID online refresh deferred");}
-        });
+        if(!identityUnlocked||identityBusy||identityClient==null||!identityTrustConfigured())return;
+        identityClient.refreshLease(identityPublicKey(),BuildConfig.POSTLAIN_IDENTITY_KEY_ID,
+          new PostlainNativeIdentityClient.Result(){
+            @Override public void success(String tier){Log.i(TAG,"POSTLAIN signed lease refreshed");}
+            @Override public void error(String reason){Log.i(TAG,"POSTLAIN lease refresh deferred");}
+          });
     }
 
     private void refreshIdentityLease(){
         if(identityBusy||!identityUnlocked||identityClient==null)return;
         identityBusy=true;
-        identityClient.profile(new PostlainNativeIdentityClient.Result(){
-            @Override public void success(String username){
+        if(!identityTrustConfigured()){identityFailed("identity_trust_unconfigured");return;}
+        identityClient.refreshLease(identityPublicKey(),BuildConfig.POSTLAIN_IDENTITY_KEY_ID,
+          new PostlainNativeIdentityClient.Result(){
+            @Override public void success(String tier){
                 identityBusy=false;
-                Toast.makeText(PostlainActivity.this,"POSTLAIN ID connected",Toast.LENGTH_SHORT).show();
+                Toast.makeText(PostlainActivity.this,"POSTLAIN ID lease refreshed",Toast.LENGTH_SHORT).show();
             }
             @Override public void error(String reason){
                 identityBusy=false;
-                Toast.makeText(PostlainActivity.this,"POSTLAIN ID refresh deferred",Toast.LENGTH_SHORT).show();
+                Toast.makeText(PostlainActivity.this,"POSTLAIN ID lease refresh failed",Toast.LENGTH_SHORT).show();
             }
-        });
+          });
     }
 
     private void beginIdentityTransfer(){
