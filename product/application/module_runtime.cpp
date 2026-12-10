@@ -2,6 +2,7 @@
 #include "product/application/distribution_runtime.hpp"
 namespace postlain::product {
 static plf_string_view sv(const std::string&s){return{s.data(),s.size()};}
+static plf_status downloaded_noop(void*,plf_context*)noexcept{return PLF_OK;}
 ModuleRuntime::~ModuleRuntime()noexcept{(void)shutdown();}
 plf_status ModuleRuntime::initialize(ApplicationContext&app,ModuleManager&m,pfm_registry* existing)noexcept{
  if(registry_)return PLF_INVALID_STATE;
@@ -19,6 +20,8 @@ plf_status ModuleRuntime::register_downloaded(const ArtifactSpec&s)noexcept{
  manifest.descriptor.module_version.major=static_cast<uint32_t>(s.version>>32);
  manifest.descriptor.module_version.minor=static_cast<uint32_t>(s.version&0xffffffffu);
  manifest.descriptor.contract_major=PLM_CONTRACT_MAJOR;manifest.descriptor.contract_minor=PLM_CONTRACT_MINOR;manifest.descriptor.required_capabilities=s.capabilities;
+ manifest.descriptor.initialize=downloaded_noop;manifest.descriptor.start=downloaded_noop;manifest.descriptor.stop=downloaded_noop;manifest.descriptor.shutdown=downloaded_noop;
+ manifest.descriptor.suspend=downloaded_noop;manifest.descriptor.resume=downloaded_noop;
  auto st=api_->register_module(registry_,&manifest);if(st!=PLF_OK)return st;
  if(!manager_->upsert({s.id,s.version,ModuleState::Installed,false,s.capabilities,s.optional_capabilities,s.budget,0,s.generation?s.generation:s.version})){(void)api_->unregister_module(registry_,sv(s.id));return PLF_QUEUE_FULL;}
  return PLF_OK;
