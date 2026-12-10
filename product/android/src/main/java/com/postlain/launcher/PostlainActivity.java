@@ -135,8 +135,9 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
         // Console is the production boot mode. Lock it before creating the Surface so startup never flashes portrait.
-        getPreferences(MODE_PRIVATE).edit().putInt("mode",1).apply();
-        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        SharedPreferences bootPrefs=getPreferences(MODE_PRIVATE);
+        final int bootMode=bootPrefs.contains("mode")?bootPrefs.getInt("mode",1):1;
+        setRequestedOrientation(bootMode==1?ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE:ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
         applyFullscreen();
         FrameLayout root=new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
@@ -278,7 +279,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         int[] unicodeCodepoints=vietnameseCodepoints();
         fs=nativeUnicodeFont(handle,unicodeCodepoints,createUnicodeFont(unicodeCodepoints),24,40,8);
         if(fs!=0){fail("unicode font",fs);return;}
-        int ms=nativeSetMode(handle,getPreferences(MODE_PRIVATE).getInt("mode",0));
+        int ms=nativeSetMode(handle,getPreferences(MODE_PRIVATE).getInt("mode",1));
         if(ms!=0){fail("mode",ms);return;}
         String a11y=getPreferences(MODE_PRIVATE).getString("a11y",null);
         if(a11y!=null){
@@ -375,7 +376,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private void handleProductAction(){
         if(handle==0)return;
         int mode=nativeMode(handle);
-        if(getPreferences(MODE_PRIVATE).getInt("mode",0)!=mode){
+        if(getPreferences(MODE_PRIVATE).getInt("mode",1)!=mode){
             getPreferences(MODE_PRIVATE).edit().putInt("mode",mode).apply();
             applyOrientation();
         }
