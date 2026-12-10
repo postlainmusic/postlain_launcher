@@ -2,7 +2,7 @@
 namespace composition {
 plf_status component_create(Runtime& r,const pxc_component* c,uint64_t* out){
   if(!c || c->struct_size!=sizeof(*c) || !out ||
-     c->kind<PXC_COMPONENT_BUTTON || c->kind>PXC_COMPONENT_LABEL ||
+     c->kind<PXC_COMPONENT_BUTTON || c->kind>PXC_COMPONENT_IMAGE ||
      (c->flags&~31u) || c->style_id>PXC_MAX_STYLES ||
      !finite(c->x)||!finite(c->y)||!finite(c->width)||!finite(c->height)||
      c->width<=0||c->height<=0)return PLF_INVALID_ARGUMENT;
@@ -13,11 +13,13 @@ plf_status component_create(Runtime& r,const pxc_component* c,uint64_t* out){
   node.style_id=c->style_id;
   node.x=c->x;node.y=c->y;node.width=c->width;node.height=c->height;
   node.scale=1.f;node.opacity=1.f;
-  node.corner_radius=c->kind==PXC_COMPONENT_BUTTON?12.f:8.f;
+  node.corner_radius=c->kind==PXC_COMPONENT_BUTTON?12.f:c->kind==PXC_COMPONENT_IMAGE?0.f:8.f;
   node.rgba=c->kind==PXC_COMPONENT_BUTTON?0x354b76ffu:
-            c->kind==PXC_COMPONENT_LABEL?0xe7efffffu:0x19253bffu;
+            c->kind==PXC_COMPONENT_LABEL?0xe7efffffu:
+            c->kind==PXC_COMPONENT_IMAGE?0xffffffffu:0x19253bffu;
   node.kind=c->kind==PXC_COMPONENT_BUTTON?PXC_NODE_BUTTON:
-            c->kind==PXC_COMPONENT_LABEL?PXC_NODE_TEXT:PXC_NODE_PANEL;
+            c->kind==PXC_COMPONENT_LABEL?PXC_NODE_TEXT:
+            c->kind==PXC_COMPONENT_IMAGE?PXC_NODE_IMAGE:PXC_NODE_PANEL;
   node.flags=PXC_VISIBLE|PXC_ACCESSIBLE|(c->flags&PXC_CLIP_CHILDREN);
   if(c->kind==PXC_COMPONENT_BUTTON && !(c->flags&PXC_DISABLED))
     node.flags|=PXC_FOCUSABLE;
