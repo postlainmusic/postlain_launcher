@@ -3,7 +3,7 @@
 #include <string>
 #include "foundation/abi/postlain_foundation.h"
 namespace postlain::product {
-enum class SessionKind:uint8_t{Content,Game,Media,Workspace};
+enum class SessionKind:uint8_t{Content,Game,Workspace};
 struct ResumeState{SessionKind kind=SessionKind::Content;std::string target;uint64_t position_ms=0;uint64_t updated_seq=0;};
 [[nodiscard]] std::string serialize_resume(const ResumeState&);
 [[nodiscard]] plf_status deserialize_resume(const std::string&,ResumeState&) noexcept;
