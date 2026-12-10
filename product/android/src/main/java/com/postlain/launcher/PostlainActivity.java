@@ -180,7 +180,8 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity 
     private void loadScene(){
         if(!loaded&&!isDestroyed()){
             identityIo.execute(()->{
-                String document=LauncherdataStore.activePrivateText(this,"postlain.startup",65536);
+                byte[] data=LauncherdataStore.asset(this,"postlain.startup",65536);
+                String document=data==null?null:new String(data,java.nio.charset.StandardCharsets.UTF_8);
                 runOnUiThread(()->{
                     if(!loaded&&!isFinishing()&&!isDestroyed()&&document!=null){
                         loaded=true;

@@ -54,7 +54,8 @@ final class ModuleAutoUpdateManager {
                 if(kind<0||kind>1||!id.matches("[A-Za-z0-9_.-]{1,128}")||version<=0)
                     throw new SecurityException("invalid module catalog candidate");
                 if(!ids.add(id))throw new SecurityException("duplicate module artifact");
-                if(version>versions.getLong(id,0))queue.add(new Candidate(id,version));
+                long installed=versions.getLong(id,0);
+                if(version>installed||(version==installed&&id.equals("postlain.startup")&&LauncherdataStore.verified(activity,id,65536,false)==null))queue.add(new Candidate(id,version));
             }
             activity.runOnUiThread(()->installNext(queue,0,platformAbi));
         }catch(Exception ex){
@@ -68,7 +69,7 @@ final class ModuleAutoUpdateManager {
         Candidate c=queue.get(index);
         SharedPreferences versions=activity.getSharedPreferences(PREFS,Activity.MODE_PRIVATE);
         long current=versions.getLong(c.id,0);
-        distribution.install(c.id,current,platformAbi,c.version,(ok,reason)->{
+        distribution.install(c.id,current==c.version?current-1:current,platformAbi,c.version,(ok,reason)->{
             if(ok){
                 // Persist only after the complete native verification/activation transaction.
                 versions.edit().putLong(c.id,c.version).apply();

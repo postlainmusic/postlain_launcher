@@ -62,6 +62,27 @@ final class ModuleScreen {
         int x=dp(Math.max(8,Math.min(48,layout.optInt("safe_horizontal_inset_dp",24))));
         int y=dp(Math.max(8,Math.min(64,layout.optInt("safe_vertical_inset_dp",24))));
         box.setPadding(x,y,x,y);
+        String image=page.optString("image_asset","");
+        if(!image.isEmpty()){
+            ImageView view=new ImageView(host);
+            view.setAdjustViewBounds(true);
+            view.setMaxHeight(dp(320));
+            view.setContentDescription(page.optString("image_description",""));
+            box.addView(view);
+            android.os.AsyncTask.THREAD_POOL_EXECUTOR.execute(()->{
+                byte[] bytes=LauncherdataStore.asset(host,image,8388608);
+                if(bytes==null)return;
+                android.graphics.BitmapFactory.Options opts=new android.graphics.BitmapFactory.Options();
+                opts.inJustDecodeBounds=true;
+                android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.length,opts);
+                if(opts.outWidth<=0||opts.outHeight<=0||opts.outWidth>8192||opts.outHeight>8192)return;
+                opts.inJustDecodeBounds=false;
+                opts.inSampleSize=1;
+                while(Math.max(opts.outWidth,opts.outHeight)/opts.inSampleSize>1536)opts.inSampleSize*=2;
+                android.graphics.Bitmap bitmap=android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.length,opts);
+                host.runOnUiThread(()->{if(!host.isDestroyed()&&view.isAttachedToWindow())view.setImageBitmap(bitmap);});
+            });
+        }
         label(box,page.optString("mark"),48);
         label(box,page.optString("title"),25);
         label(box,page.optString("body"),18);

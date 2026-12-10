@@ -60,6 +60,10 @@ final class DistributionCoordinator {
     }
     begun=false;
     if(v.kind==2&&!ApkUpdater.installVerified(activity,downloaded.file))throw new SecurityException("APK installer unavailable");
+    if(privateModule&&!LauncherdataStore.remember(activity,v.id,v.sha256)){
+      LauncherdataStore.rollbackPrivate(activity,v.id);
+      throw new java.io.IOException("asset receipt unavailable");
+    }
     callbacks.execute(()->result.complete(true,"installed"));
    }catch(Exception ex){if(begun)nativeTransaction.abort();callbacks.execute(()->result.complete(false,ex.getMessage()==null?"distribution failed":ex.getMessage()));}
   });

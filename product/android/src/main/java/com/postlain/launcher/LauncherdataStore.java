@@ -58,6 +58,30 @@ final class LauncherdataStore {
    return new String(data,java.nio.charset.StandardCharsets.UTF_8);
   }catch(IOException|RuntimeException e){return null;}
  }
+ static boolean remember(Context c,String id,String digest){
+  android.content.SharedPreferences p=c.getSharedPreferences("verified_assets",0);
+  String old=p.getString(id,null);
+  return p.edit().putString("previous:"+id,old).putString(id,digest).commit();
+ }
+ static byte[] verified(Context c,String id,int limit,boolean previous){
+  if(!safe(id)||limit<=0)return null;
+  String expected=c.getSharedPreferences("verified_assets",0).getString((previous?"previous:":"")+id,null);
+  if(expected==null)return null;
+  try{
+   File dir=contained(privateModules(c),"Modules");
+   File file=contained(dir,(previous?".previous-":"")+id);
+   if(!file.isFile()||file.length()<1||file.length()>limit)return null;
+   byte[] bytes=Files.readAllBytes(file.toPath());
+   StringBuilder actual=new StringBuilder();
+   for(byte b:java.security.MessageDigest.getInstance("SHA-256").digest(bytes))
+    actual.append(String.format(java.util.Locale.ROOT,"%02x",b&255));
+   return expected.contentEquals(actual)?bytes:null;
+  }catch(Exception invalid){return null;}
+ }
+ static byte[] asset(Context c,String id,int limit){
+  byte[] data=verified(c,id,limit,false);
+  return data!=null?data:verified(c,id,limit,true);
+ }
  static boolean rollbackPrivate(Context context,String id){
   try{
    File dir=contained(privateModules(context),"Modules"),active=contained(dir,id),old=contained(dir,".previous-"+id);
