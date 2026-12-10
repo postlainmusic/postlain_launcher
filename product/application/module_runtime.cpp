@@ -16,6 +16,7 @@ plf_status ModuleRuntime::register_downloaded(const ArtifactSpec&s)noexcept{
  if(!api_||!registry_||!manager_||s.kind!=ArtifactKind::Executable||s.id.empty()||!s.version)return PLF_INVALID_ARGUMENT;
  if((s.capabilities&~host_capabilities_)!=0)return PLF_INCOMPATIBLE_SERVICE;
  if(s.minimum_state_schema>s.state_schema||s.dependencies.size()>64)return PLF_INVALID_ARGUMENT;
+ for(const auto& current:manager_->modules())if(current.id==s.id&&current.state_schema&&s.minimum_state_schema>current.state_schema)return PLF_INCOMPATIBLE_SERVICE;
  std::vector<plm_dependency> dependencies;try{dependencies.reserve(s.dependencies.size());}catch(...){return PLF_OUT_OF_MEMORY;}
  for(const auto& d:s.dependencies){
   if(d.id.empty()||!d.minimum_version)return PLF_INVALID_ARGUMENT;
