@@ -382,21 +382,28 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         if(!nativeLoaded||!surfaceReady||surface==null||destroyed||faulted)return;
         Surface actual=surface.getHolder().getSurface();
         if(actual==null||!actual.isValid()||surfaceW<=0||surfaceH<=0)return;
-        if(handle==0)createSession();
-        if(handle==0||attached||faulted)return;
-        int st=nativeSurface(handle,actual,renderW,renderH,++generation);
-        if(st!=0){fail("surface attach",st);return;}
-        attached=true;
-        if(resumed){
-            st=nativeForeground(handle);
-            if(st!=0){fail("foreground",st);return;}
+        try{
+            if(handle==0)createSession();
+            if(handle==0||attached||faulted)return;
+            int st=nativeSurface(handle,actual,renderW,renderH,++generation);
+            if(st!=0){fail("surface attach",st);return;}
+            attached=true;
+            if(resumed){
+                st=nativeForeground(handle);
+                if(st!=0){fail("foreground",st);return;}
+            }
+            // A successful unlockAndPost alone does not prove there is UI content.
+            lastFrameTime=System.nanoTime();
+            final int firstFrame=nativeFrame(handle,lastFrameTime);
+            if(firstFrame!=0){fail("first visible frame",firstFrame);return;}
+            hasPresentedFrame=true;
+            scheduleFrame();
+        }catch(Throwable startupFailure){
+            // Java/JNI exceptions must never tear down the launcher process during bootstrap.
+            // Native fatal signals are handled separately by Android tombstones and the CD launch gate.
+            Log.e(TAG,"startup boundary rejected bootstrap",startupFailure);
+            faulted=true;hasPresentedFrame=false;healthyFrames=0;stopFrames();
         }
-        // A successful unlockAndPost alone does not prove there is UI content.
-        lastFrameTime=System.nanoTime();
-        final int firstFrame=nativeFrame(handle,lastFrameTime);
-        if(firstFrame!=0){fail("first visible frame",firstFrame);return;}
-        hasPresentedFrame=true;
-        scheduleFrame();
     }
 
     private void restartForDimensions(int w,int h){
