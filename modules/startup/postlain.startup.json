@@ -1,7 +1,7 @@
 {
   "schema": "postlain.startup.v1",
   "id": "postlain.startup",
-  "version": 3,
+  "version": 4,
   "contract_version": 1,
   "capabilities": [],
   "activation": "next_launch",
@@ -24,13 +24,6 @@
     "safe_vertical_inset_dp": 24
   },
   "sequence": [
-    {
-      "state": "warning",
-      "transition_in": "fade",
-      "title": "CẢNH BÁO",
-      "body": "Sản phẩm này không phải là thuốc và không có tác dụng thay thế thuốc chữa bệnh",
-      "transition_out": "fade"
-    },
     {
       "state": "identity",
       "transition_in": "fade",
