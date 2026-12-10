@@ -24,7 +24,6 @@ const char* icon_semantic_name(IconRole role) noexcept {
     case IconRole::Back: return "back";
     case IconRole::Confirm: return "confirm";
     case IconRole::Game: return "game";
-    case IconRole::Media: return "media";
     case IconRole::Workspace: return "workspace";
     case IconRole::Technology: return "technology";
     case IconRole::Notifications: return "notifications";
