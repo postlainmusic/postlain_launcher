@@ -827,6 +827,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
 
     private void unlockVerifiedIdentity(String source){
         identityBusy=false;
+        completePendingHostAction(HOST_ACTION_GOOGLE_SIGN_IN,true);
         identityUnlocked=true;
         
         if(handle!=0){
@@ -995,6 +996,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
 
     private void identityFailed(String reason){
         identityBusy=false;
+        completePendingHostAction(HOST_ACTION_GOOGLE_SIGN_IN,false);
         Log.w(TAG,"POSTLAIN ID remains locked: "+reason);
         Toast.makeText(this,"POSTLAIN ID sign-in failed. Access remains locked.",Toast.LENGTH_LONG).show();
     }
