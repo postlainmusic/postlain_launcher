@@ -35,7 +35,7 @@ template<typename F> plf_status guarded(pfu_session* u,F&& f) noexcept {
 }
 bool valid(const pfu_element& e) noexcept {
     if(e.struct_size!=sizeof(e)||!e.key||e.key==e.parent_key ||
-       e.kind<PXC_COMPONENT_BUTTON||e.kind>PXC_COMPONENT_LABEL||
+       e.kind<PXC_COMPONENT_BUTTON||e.kind>PXC_COMPONENT_IMAGE||
        e.style_id>PXC_MAX_STYLES|| (e.flags&~31u) ||
        !std::isfinite(e.x)||!std::isfinite(e.y)||
        !std::isfinite(e.width)||!std::isfinite(e.height)||
