@@ -1,7 +1,7 @@
 {
   "schema": "postlain.startup.v1",
   "id": "postlain.startup",
-  "version": 4,
+  "version": 5,
   "contract_version": 1,
   "capabilities": [],
   "activation": "next_launch",
@@ -27,13 +27,14 @@
     {
       "state": "identity",
       "transition_in": "fade",
-      "title": "Vui lòng xác minh để sử dụng dịch vụ",
+      "title": "POSTLAIN ID",
       "title_wrap": true,
       "action": "google_sign_in",
       "action_label": "Sign in with Google",
       "action_style": "round_google",
       "action_min_height_dp": 52,
       "action_full_width": true,
+      "policy_text": "Sign in to create or restore your POSTLAIN ID.",
       "policies": true,
       "policies_wrap": true,
       "transition_out": "glitch"
@@ -41,7 +42,7 @@
     {
       "state": "entry",
       "transition_in": "fade",
-      "mark": "P",
+      "mark": "POSTLAIN",
       "prompt_controller": "Press O to enter",
       "prompt_touch": "Tap anywhere to enter",
       "transition_out": "fade"
