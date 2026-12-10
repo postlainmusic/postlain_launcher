@@ -1,6 +1,7 @@
 add_library(postlain_product_application STATIC
     application/application_context.cpp
     application/host_services.cpp
+    application/action_registry.cpp
     application/native_application_host.cpp
     application/experience_session.cpp
     application/content_library.cpp
@@ -50,6 +51,9 @@ else()
 endif()
 
 if(BUILD_TESTING)
+  add_executable(postlain_product_host_contract_test application/host_contract_test.cpp)
+  target_link_libraries(postlain_product_host_contract_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_host_contract COMMAND postlain_product_host_contract_test)
   add_executable(postlain_product_bootstrap_test application/bootstrap_test.cpp)
   target_link_libraries(postlain_product_bootstrap_test PRIVATE postlain::product_application postlain::platform postlain::ui)
   add_test(NAME postlain_product_bootstrap COMMAND postlain_product_bootstrap_test)
