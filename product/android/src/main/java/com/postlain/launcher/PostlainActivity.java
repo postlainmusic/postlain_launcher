@@ -67,6 +67,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         implements SurfaceHolder.Callback, Choreographer.FrameCallback {
     private static final String TAG="POSTLAIN-Product";
     private static final int NOTIFICATION_PERMISSION_REQUEST=42;
+    private static final int HOST_ACTION_GOOGLE_SIGN_IN=1,HOST_ACTION_OPEN_URL=2,HOST_ACTION_PERMISSION=3,HOST_ACTION_SETTINGS=4,HOST_ACTION_INSTALL_UPDATE=5,HOST_ACTION_ENTER=6,HOST_ACTION_HOME=7;
     private static final String NOTIFICATION_CHANNEL="postlain_events";
     private static final int REQUEST_LAUNCHERDATA_TREE=0x5054;
     private static final String PREF_LAUNCHERDATA_TREE="launcherdata_tree";
@@ -197,6 +198,32 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
                 Log.e(TAG,"startup",t);
             }
         });
+    }
+
+    /** Single Android boundary for semantic module/host actions. */
+    private boolean dispatchHostAction(int action,String payload){
+        if(destroyed)return false;
+        try{
+            switch(action){
+                case HOST_ACTION_GOOGLE_SIGN_IN:startIdentitySignIn();return true;
+                case HOST_ACTION_OPEN_URL:
+                    if(payload==null)return false;
+                    Uri uri=Uri.parse(payload);
+                    String scheme=uri.getScheme();
+                    if(!"https".equalsIgnoreCase(scheme))return false;
+                    startActivity(new Intent(Intent.ACTION_VIEW,uri));return true;
+                case HOST_ACTION_PERMISSION:
+                    if(permissionCenter==null)return false;
+                    String[] missing=permissionCenter.missingRuntime();
+                    if(missing.length>0){requestPermissions(missing,PostlainPermissionCenter.RUNTIME_REQUEST);return true;}
+                    return permissionCenter.requestNextSpecial();
+                case HOST_ACTION_SETTINGS:startActivity(new Intent(Settings.ACTION_SETTINGS));return true;
+                case HOST_ACTION_INSTALL_UPDATE:installProductUpdate();return true;
+                case HOST_ACTION_ENTER:
+                case HOST_ACTION_HOME:return handle!=0;
+                default:return false;
+            }
+        }catch(RuntimeException ex){Log.w(TAG,"host action "+action+" unavailable",ex);return false;}
     }
 
     private void checkForProductUpdate(boolean automatic){
@@ -365,7 +392,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         String library=nativeTakeLibrary(handle);
         if(library!=null)getPreferences(MODE_PRIVATE).edit().putString("library",library).apply();
         int command=nativeTakeCommand(handle);
-        if(command==8){startIdentitySignIn();return;}
+        if(command==8){dispatchHostAction(HOST_ACTION_GOOGLE_SIGN_IN,null);return;}
         if(command==9){refreshIdentityLease();return;}
         if(command==10){beginIdentityTransfer();return;}
         if(command==11){receiveIdentityTransfer();return;}
@@ -402,7 +429,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
                 pick.setType("*/*");pick.addCategory(Intent.CATEGORY_OPENABLE);
                 pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
                 startActivityForResult(pick,41);
-            }else if(command==2)startActivity(new Intent(Settings.ACTION_SETTINGS));
+            }else if(command==2)dispatchHostAction(HOST_ACTION_SETTINGS,null);
         }catch(RuntimeException ex){Toast.makeText(this,"No compatible Android service",Toast.LENGTH_SHORT).show();}
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
