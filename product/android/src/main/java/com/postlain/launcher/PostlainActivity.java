@@ -81,6 +81,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private int surfaceW, surfaceH, renderW=640, renderH=360;
     private boolean nativeLoaded, resumed, attached, framePending, destroyed, surfaceReady;
     private boolean nativeSessionCreating;
+    private boolean nativeSessionRetryRequested;
     private boolean hasPresentedFrame, faulted;
     private int healthyFrames;
     private boolean startupCandidatePending;
@@ -400,7 +401,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
                 Log.e(TAG,"startup module assets rejected",assetError);
                 long bad=handle;handle=0;if(bad!=0)nativeDestroy(bad);
                 if(!LauncherdataStore.rollbackPrivate(this,"postlain.startup")){fail("startup asset rollback",1);return;}
-                startupCandidatePending=false;startupCandidateConfirmed=false;createSession();return;
+                startupCandidatePending=false;startupCandidateConfirmed=false;nativeSessionRetryRequested=true;return;
             }
         }
         int fs=nativeFont(handle,createFont());
@@ -432,7 +433,13 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             long bad=handle;handle=0;
             if(bad!=0){try{nativeDestroy(bad);}catch(Throwable cleanupFailure){Log.e(TAG,"native cleanup after bootstrap failure",cleanupFailure);}}
             faulted=true;hasPresentedFrame=false;healthyFrames=0;stopFrames();
-        }finally{nativeSessionCreating=false;}
+        }finally{
+            nativeSessionCreating=false;
+            if(nativeSessionRetryRequested&&!destroyed){
+                nativeSessionRetryRequested=false;
+                mainHandler.post(this::startForSurfaceIfReady);
+            }
+        }
     }
     private void startForSurfaceIfReady(){
         if(!nativeLoaded||!surfaceReady||surface==null||destroyed||faulted)return;
