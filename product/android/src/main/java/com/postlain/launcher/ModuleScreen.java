@@ -90,7 +90,7 @@ final class ModuleScreen {
         // Never synthesize authentication or execute actions supplied by data.
         if("google_sign_in".equals(page.optString("action")) && host instanceof PostlainActivity){
             next.setText(page.optString("action_label","Google"));
-            next.setOnClickListener(v->((PostlainActivity)host).authenticate(()->{
+            next.setOnClickListener(v->((PostlainActivity)host).authenticateModuleAction(()->{
                 if(index+1<pages.length())show(index+1);
                 else host.setContentView(fallback);
             }));

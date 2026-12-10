@@ -649,6 +649,26 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         if(identityClient!=null&&identityClient.hasLocalIdentity())unlockVerifiedIdentity("local");
     }
 
+    void authenticateModuleAction(Runnable success){
+        if(identityUnlocked){success.run();return;}
+        if(identityBusy||identityClient==null)return;
+        identityBusy=true;
+        identityClient.signIn(new PostlainNativeIdentityClient.Result(){
+            @Override public void success(String postlainId){
+                if(postlainId==null||postlainId.isEmpty()){identityFailed("invalid_postlain_id");return;}
+                identityBusy=false;
+                identityUnlocked=true;
+                previewEntered=true;
+                if(handle!=0){
+                    int st=nativeIdentityVerified(handle);
+                    if(st!=0){identityUnlocked=false;fail("identity gate",st);return;}
+                }
+                success.run();
+            }
+            @Override public void error(String reason){identityFailed(reason);}
+        });
+    }
+
     private void startIdentitySignIn(){
         if(identityBusy||identityUnlocked||identityClient==null)return;
         identityBusy=true;
