@@ -47,7 +47,10 @@
         "Điều khoản dịch vụ",
         "Chính sách quyền riêng tư"
       ],
-      "transition_out": "glitch"
+      "transition_out": "glitch",
+      "google_icon_label": "G",
+      "terms_label": "Điều khoản dịch vụ",
+      "privacy_label": "Chính sách quyền riêng tư"
     },
     {
       "state": "entry",
