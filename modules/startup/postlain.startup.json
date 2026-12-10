@@ -1,7 +1,7 @@
 {
   "schema": "postlain.startup.v1",
   "id": "postlain.startup",
-  "version": 10,
+  "version": 11,
   "contract_version": 1,
   "capabilities": [
     "identity.google",
@@ -61,7 +61,8 @@
           "align": "center",
           "wrap": true
         }
-      ]
+      ],
+      "gate": "timer"
     },
     {
       "state": "identity",
@@ -111,7 +112,8 @@
           "w": 0.42,
           "h": 44
         }
-      ]
+      ],
+      "gate": "host.identity.verified"
     },
     {
       "state": "entry",
@@ -141,7 +143,8 @@
           "h": 48,
           "align": "center"
         }
-      ]
+      ],
+      "gate": "host.navigation.enter_and_ready"
     }
   ],
   "host_abi": {
