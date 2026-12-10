@@ -95,6 +95,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private native int nativeSearch(long h,String query);
     private native boolean nativeHighContrast(long h);
     private native int nativeFont(long h,byte[] atlas);
+    private native int nativeStartupIcon(long h,int[] argb,int width,int height);
     private native int nativeUnicodeFont(long h,int[] codepoints,byte[] atlas,int glyphWidth,int glyphHeight,int columns);
     private native int nativeSurface(long h,Surface s,int w,int he,long generation);
     private native int nativeSurfaceLost(long h);
@@ -234,6 +235,17 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         handle=nativeCreate(renderW,renderH,first,getPreferences(MODE_PRIVATE).getBoolean("high_contrast",false),
                 getPreferences(MODE_PRIVATE).getString("library",null),startupModule,error);
         if(handle==0){fail("bootstrap stage "+error[0],error[1]);return;}
+        Bitmap startupIcon=BitmapFactory.decodeResource(getResources(),R.drawable.postlain_appicon);
+        if(startupIcon!=null){
+            try{
+                int iw=startupIcon.getWidth(),ih=startupIcon.getHeight();
+                if(iw>0&&ih>0&&iw<=1024&&ih<=1024){
+                    int[] pixels=new int[iw*ih];startupIcon.getPixels(pixels,0,iw,0,0,iw,ih);
+                    int iconStatus=nativeStartupIcon(handle,pixels,iw,ih);
+                    if(iconStatus!=0){fail("startup icon",iconStatus);return;}
+                }
+            }finally{startupIcon.recycle();}
+        }
         int fs=nativeFont(handle,createFont());
         if(fs!=0){fail("font",fs);return;}
         int[] unicodeCodepoints=vietnameseCodepoints();
