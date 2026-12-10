@@ -181,6 +181,8 @@ jobs:
           ORIGIN: ${{ vars.POSTLAIN_DISTRIBUTION_ORIGIN }}
           KEY_ID: ${{ vars.POSTLAIN_CATALOG_KEY_ID }}
           PUBLIC_KEY: ${{ secrets.POSTLAIN_CATALOG_PUBLIC_KEY_SPKI_B64 }}
+          PREVIOUS_KEY_ID: ${{ vars.POSTLAIN_CATALOG_PREVIOUS_KEY_ID }}
+          PREVIOUS_PUBLIC_KEY: ${{ secrets.POSTLAIN_CATALOG_PREVIOUS_PUBLIC_KEY_SPKI_B64 }}
         shell: bash
         run: |
           set -euo pipefail
@@ -188,6 +190,7 @@ jobs:
           [[ "$ORIGIN" == https://* ]] && test -n "$KEY_ID" && test -n "$PUBLIC_KEY"
           gradle -p product/android assembleRelease --build-cache --no-daemon \
             -PpostlainDistributionOrigin="$ORIGIN" -PpostlainCatalogKeyId="$KEY_ID" -PpostlainCatalogPublicKey="$PUBLIC_KEY" \
+            -PpostlainCatalogPreviousKeyId="$PREVIOUS_KEY_ID" -PpostlainCatalogPreviousPublicKey="$PREVIOUS_PUBLIC_KEY" \
             -PpostlainVersionCode="${{ steps.version.outputs.code }}" -PpostlainVersionName="${{ steps.version.outputs.name }}"
 
       - name: Verify APK and create signed catalog
