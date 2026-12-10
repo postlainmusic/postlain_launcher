@@ -10,8 +10,7 @@ plf_status verify(void*,const uint8_t* payload,size_t size,const pfed_package* p
 int main(){
  using namespace postlain::product;
  CatalogManifest manifest;CatalogEntry e;
- e.artifact={"theme","themes/theme","Themes",1,10,2,1,ArtifactKind::Data,0,0,0,0,0,0,{},
-     "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"};
+ e.artifact={};e.artifact.id="theme";e.artifact.object_key="themes/theme";e.artifact.target_directory="Themes";e.artifact.version=1;e.artifact.byte_size=10;e.artifact.digest=2;e.artifact.minimum_abi=1;e.artifact.kind=ArtifactKind::Data;e.artifact.sha256="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
  e.channel=PFED_CHANNEL_STABLE;e.issuer="postlain";e.protected_brand_id=42;e.signature.assign(88,'A');
  if(manifest.add(e)!=PLF_OK)return 1;
  if(manifest.add(e)!=PLF_ALREADY_EXISTS)return 2;
