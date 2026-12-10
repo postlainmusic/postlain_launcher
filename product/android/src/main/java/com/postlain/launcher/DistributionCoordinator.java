@@ -18,6 +18,32 @@ final class DistributionCoordinator {
  interface Result { void complete(boolean ok,String reason); }
  private final Activity activity;private final Executor worker,callbacks;private final NativeTransaction nativeTransaction;
  DistributionCoordinator(Activity a,Executor w,Executor cb,NativeTransaction n){activity=a;worker=w;callbacks=cb;nativeTransaction=n;}
+ void installBootstrapStartup(long expectedVersion,Result result){
+  if(result==null||expectedVersion<=0)throw new IllegalArgumentException();
+  worker.execute(()->{
+   try{
+    if(!ReleaseCatalogTrust.provisioned()||BuildConfig.POSTLAIN_DISTRIBUTION_ORIGIN.isEmpty())throw new SecurityException("distribution trust not provisioned");
+    JSONArray catalog=new JSONArray(new String(DistributionCatalogClient.fetch(BuildConfig.POSTLAIN_DISTRIBUTION_ORIGIN,262144),StandardCharsets.UTF_8));
+    JSONObject entry=null;
+    for(int i=0;i<catalog.length();i++){JSONObject e=catalog.getJSONObject(i);if("postlain.startup".equals(e.optString("id"))){if(entry!=null)throw new SecurityException("duplicate artifact");entry=e;}}
+    if(entry==null)throw new SecurityException("startup artifact unavailable");
+    Verified v=verifyEntry(entry,0,Long.MAX_VALUE);
+    if(v.version!=expectedVersion||v.kind!=0||!"Modules".equals(v.targetDirectory))throw new SecurityException("startup catalog changed");
+    DistributionDownloader.Result downloaded=DistributionDownloader.download(activity,BuildConfig.POSTLAIN_DISTRIBUTION_ORIGIN,v.objectKey,v.id,v.size,true);
+    if(!MessageDigest.isEqual(downloaded.sha256,hex(v.sha256)))throw new SecurityException("artifact SHA-256 mismatch");
+    java.io.File packageStage=LauncherdataStore.privatePackageStage(activity,v.id);if(packageStage==null)throw new SecurityException("module package staging");
+    java.io.File unpacked=ModulePackage.unpack(downloaded.file,packageStage,v.id,expandedBudget(v.size));
+    JSONObject scene=ModulePackage.manifest(unpacked,256*1024);
+    if(scene.getLong("version")!=v.version||scene.getInt("contract_version")!=1||!"postlain.startup.v1".equals(scene.getString("schema")))throw new SecurityException("startup contract");
+    scene.getJSONObject("layout");JSONArray pages=scene.getJSONArray("sequence"),colors=scene.getJSONObject("background").getJSONArray("palette");
+    if(pages.length()<1||pages.length()>32||colors.length()<2||colors.length()>16)throw new SecurityException("startup bounds");
+    for(int i=0;i<pages.length();i++)pages.getJSONObject(i);for(int i=0;i<colors.length();i++)android.graphics.Color.parseColor(colors.getString(i));
+    if(!LauncherdataStore.promotePrivatePackage(activity,v.id,unpacked))throw new SecurityException("startup activation failed");
+    if(!LauncherdataStore.remember(activity,v.id,v.sha256)){LauncherdataStore.rollbackPrivate(activity,v.id);throw new java.io.IOException("asset receipt unavailable");}
+    callbacks.execute(()->result.complete(true,"installed"));
+   }catch(Exception ex){callbacks.execute(()->result.complete(false,ex.getMessage()==null?"startup bootstrap failed":ex.getMessage()));}
+  });
+ }
  void install(String artifactId,long currentVersion,long platformAbi,Result result){install(artifactId,currentVersion,platformAbi,0,result);}
  void install(String artifactId,long currentVersion,long platformAbi,long expected,Result result){
   if(result==null||artifactId==null||!artifactId.matches("[A-Za-z0-9_.-]{1,128}")||currentVersion<0||platformAbi<=0)throw new IllegalArgumentException();
