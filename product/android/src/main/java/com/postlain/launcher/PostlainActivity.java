@@ -75,7 +75,9 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private SurfaceView surface;
     private final Handler mainHandler=new Handler(Looper.getMainLooper());
     private long handle, generation, lastFrameTime;
-    private boolean identityUnlocked,identityBusy;\n    private long pendingHostActionHandle;private int pendingHostAction;
+    private boolean identityUnlocked,identityBusy;
+    private long pendingHostActionHandle;
+    private int pendingHostAction;
     private int surfaceW, surfaceH, renderW=640, renderH=360;
     private boolean nativeLoaded, resumed, attached, framePending, destroyed, surfaceReady;
     private boolean hasPresentedFrame, faulted;
