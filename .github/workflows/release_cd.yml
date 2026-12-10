@@ -214,8 +214,25 @@ jobs:
           cp "$apk" "$RUNNER_TEMP/release/postlain.apk"
           python3 tools/release/build_distribution_catalog.py --artifact "$RUNNER_TEMP/release/postlain.apk" \
             --private-key "$RUNNER_TEMP/catalog-private.pem" --public-key "$RUNNER_TEMP/catalog-public.pem" \
-            --output "$RUNNER_TEMP/release/catalog.json" --id postlain.apk --object-key "$key" \
+            --output "$RUNNER_TEMP/release/apk-entry.json" --id postlain.apk --object-key "$key" \
             --version "$VERSION" --kind 2 --channel "$channel_id" --target-directory Updates
+          # Preserve independently published module entries in the shared live catalog.
+          ORIGIN='${{ vars.POSTLAIN_DISTRIBUTION_ORIGIN }}'
+          curl --fail --silent --show-error --location --max-redirs 0 --header 'Accept: application/json' \
+            "$ORIGIN/v1/catalog" -o "$RUNNER_TEMP/release/live-catalog.json"
+          python3 - "$RUNNER_TEMP/release/live-catalog.json" "$RUNNER_TEMP/release/apk-entry.json" "$RUNNER_TEMP/release/catalog.json" <<'PY'
+          import json,sys
+          live_path,entry_path,out_path=sys.argv[1:]
+          live=json.load(open(live_path,encoding="utf-8"))
+          entry=json.load(open(entry_path,encoding="utf-8"))[0]
+          if not isinstance(live,list): raise SystemExit("live catalog is not an array")
+          ids=[x.get("id") for x in live]
+          if len(ids)!=len(set(ids)): raise SystemExit("live catalog contains duplicate ids")
+          merged=[x for x in live if x.get("id")!="postlain.apk"]
+          merged.append(entry)
+          json.dump(merged,open(out_path,"w",encoding="utf-8"),ensure_ascii=False,separators=(",",":"))
+          open(out_path,"a").write("\\n")
+          PY
           catalog_sha=$(sha256sum "$RUNNER_TEMP/release/catalog.json"|awk '{print $1}')
           echo "object_key=$key" >> "$GITHUB_OUTPUT"; echo "catalog_sha=$catalog_sha" >> "$GITHUB_OUTPUT"
           echo "artifact_sha=$sha" >> "$GITHUB_OUTPUT"
