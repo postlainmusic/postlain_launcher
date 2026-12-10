@@ -219,7 +219,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         if(nativeHostActionStart(handle,actionHandle)!=0)return false;
         if(action==HOST_ACTION_GOOGLE_SIGN_IN||action==HOST_ACTION_PERMISSION||action==HOST_ACTION_INSTALL_UPDATE){if(pendingHostActionHandle!=0){nativeHostActionComplete(handle,actionHandle,1);return false;}pendingHostActionHandle=actionHandle;pendingHostAction=action;}
         boolean accepted=dispatchAndroidHostAction(action,payload);
-        if(accepted&&action==HOST_ACTION_PERMISSION&&permissionCenter!=null&&permissionCenter.complete())completePendingHostAction(HOST_ACTION_PERMISSION,true);
+        if(accepted&&action==HOST_ACTION_PERMISSION&&permissionCenter!=null&&permissionCenter.complete()){completePendingHostAction(HOST_ACTION_PERMISSION,true);return true;}
         if(!accepted||pendingHostActionHandle!=actionHandle)nativeHostActionComplete(handle,actionHandle,accepted?0:1);
         if(!accepted&&pendingHostActionHandle==actionHandle){pendingHostActionHandle=0;pendingHostAction=0;}
         return accepted;
