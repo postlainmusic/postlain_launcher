@@ -41,7 +41,12 @@ jobs:
           gradle -p product/android assembleRelease --build-cache --no-daemon
           APK="$(find product/android/build/outputs/apk/release -name '*.apk' -type f | head -1)"
           test -n "$APK" && test -s "$APK"
-          cp "$APK" /tmp/postlain-runtime.apk
+          cp "$APK" /tmp/postlain-runtime-unsigned.apk
+          BUILD_TOOLS="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          test -x "$BUILD_TOOLS/apksigner"
+          keytool -genkeypair -noprompt -keystore /tmp/postlain-runtime-test.jks -storepass postlain -keypass postlain -alias postlain-runtime -keyalg RSA -keysize 2048 -validity 2 -dname "CN=POSTLAIN Runtime Qualification,O=POSTLAIN,C=VN"
+          "$BUILD_TOOLS/apksigner" sign --ks /tmp/postlain-runtime-test.jks --ks-key-alias postlain-runtime --ks-pass pass:postlain --key-pass pass:postlain --out /tmp/postlain-runtime.apk /tmp/postlain-runtime-unsigned.apk
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs /tmp/postlain-runtime.apk
           sha256sum /tmp/postlain-runtime.apk
 
       - name: Enable KVM
