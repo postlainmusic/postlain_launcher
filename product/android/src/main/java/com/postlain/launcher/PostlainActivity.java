@@ -341,7 +341,12 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
                     ModuleAssetLoader.Image[] assets=ModuleAssetLoader.load(moduleRoot,"postlain.startup",startupJson,16L*1024L*1024L,16L*1024L*1024L);
                     for(ModuleAssetLoader.Image asset:assets){int rs=nativeModuleImage(handle,asset.uri,asset.revision,asset.argb,asset.width,asset.height);if(rs!=0){fail("module asset",rs);return;}}
                 }
-            }catch(Exception assetError){Log.w(TAG,"startup module assets rejected",assetError);}
+            }catch(Exception assetError){
+                Log.e(TAG,"startup module assets rejected",assetError);
+                long bad=handle;handle=0;if(bad!=0)nativeDestroy(bad);
+                if(!LauncherdataStore.rollbackPrivate(this,"postlain.startup")){fail("startup asset rollback",1);return;}
+                startupCandidatePending=false;startupCandidateConfirmed=false;createSession();return;
+            }
         }
         int fs=nativeFont(handle,createFont());
         if(fs!=0){fail("font",fs);return;}
