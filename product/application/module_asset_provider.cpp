@@ -9,7 +9,8 @@ plf_status ModuleAssetProvider::publish(ModuleImageAsset a,std::string_view veri
  const auto*m=module(a.module_id);if(!m||m->state==ModuleState::Quarantined)return PLF_NOT_FOUND;
  const uint64_t bytes=uint64_t(a.width)*uint64_t(a.height)*4ull;if(!a.width||!a.height||bytes>std::numeric_limits<size_t>::max()||a.rgba8.size()!=static_cast<size_t>(bytes))return PLF_INVALID_ARGUMENT;
  uint64_t used=0,old=0;for(const auto&u:usage_)if(u.module_id==a.module_id){used+=u.bytes;if(u.path==a.path)old=u.bytes;}
- if(used<old||bytes>std::numeric_limits<uint64_t>::max()-(used-old))return PLF_OUT_OF_MEMORY;const uint64_t next=used-old+bytes;
+ if(used<old||bytes>std::numeric_limits<uint64_t>::max()-(used-old))return PLF_OUT_OF_MEMORY;
+ const uint64_t next=used-old+bytes;
  if(m->budget.storage_bytes&&next>m->budget.storage_bytes)return PLF_QUEUE_FULL;
  if(m->budget.ram_bytes&&next>m->budget.ram_bytes)return PLF_OUT_OF_MEMORY;
  try{
@@ -19,7 +20,8 @@ plf_status ModuleAssetProvider::publish(ModuleImageAsset a,std::string_view veri
  }catch(const std::bad_alloc&){return PLF_OUT_OF_MEMORY;}
 }
 void ModuleAssetProvider::invalidate_module(std::string_view id)noexcept{
- if(!resolver_)return;const std::string prefix="module://"+std::string(id)+"/";resolver_->invalidate_prefix(prefix);
+ if(!resolver_)return;
+ const std::string prefix="module://"+std::string(id)+"/";resolver_->invalidate_prefix(prefix);
  for(auto it=usage_.begin();it!=usage_.end();)if(it->module_id==id)it=usage_.erase(it);else ++it;
 }
 }
