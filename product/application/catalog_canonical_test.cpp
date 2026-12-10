@@ -2,8 +2,7 @@
 int main(){
  using namespace postlain::product;
  CatalogEntry e;
- e.artifact={"x","a/b","Themes",7,99,42,1,ArtifactKind::Data,0,0,0,0,0,0,{},
-     "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"};
+ e.artifact={};e.artifact.id="x";e.artifact.object_key="a/b";e.artifact.target_directory="Themes";e.artifact.version=7;e.artifact.byte_size=99;e.artifact.digest=42;e.artifact.minimum_abi=1;e.artifact.kind=ArtifactKind::Data;e.artifact.sha256="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
  e.channel=1;
  e.issuer="postlain";
  auto a=canonical_catalog_entry(e),b=canonical_catalog_entry(e);
