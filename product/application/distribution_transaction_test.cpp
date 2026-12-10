@@ -20,6 +20,9 @@ int main() {
     module.version=0x0000000100000001ULL;module.byte_size=128;module.digest=77;module.minimum_abi=1;module.kind=ArtifactKind::Executable;
     module.capabilities=0x2;module.optional_capabilities=0x4;module.generation=7;module.state_schema=2;module.minimum_state_schema=1;
     module.budget={1024,2048,4096,100,100,10};module.sha256="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    plc_capability_snapshot observed{};observed.struct_size=sizeof(observed);observed.generation=1;
+    observed.known=0x3;observed.hardware=0x3;observed.os_supported=0x3;observed.permitted=0x1;observed.runtime_available=0x3;
+    if(plp_android_state_update(&state,&observed)!=PLF_OK||app.refresh_capabilities()!=PLF_OK)return 23;
     runtime.set_host_capabilities(0x1);
     ArtifactSpec incompatible=module;incompatible.id="theme.incompatible";
     DistributionTransaction incompatible_tx(&runtime);
@@ -27,6 +30,8 @@ int main() {
     if(incompatible_tx.commit_verified_sha256(128,incompatible.sha256,true,true)!=PLF_OK)do{std::fprintf(stderr,"distribution_transaction failure 19 status checkpoint\\n");return 19;}while(false);
     if(incompatible_tx.activate()!=PLF_INCOMPATIBLE_SERVICE)do{std::fprintf(stderr,"distribution_transaction failure 20 status checkpoint\\n");return 20;}while(false);
     incompatible_tx.reset();
+    observed.generation=2;observed.permitted=0x3;
+    if(plp_android_state_update(&state,&observed)!=PLF_OK||app.refresh_capabilities()!=PLF_OK)return 24;
     runtime.set_host_capabilities(0x3);
     DistributionTransaction transaction(&runtime);
     // A failed verification must be explicitly abortable and leave no stale transaction state.
