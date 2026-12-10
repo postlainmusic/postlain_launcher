@@ -1,0 +1,9 @@
+#include "product/application/action_registry.hpp"
+namespace postlain::product {
+plf_status ActionRegistry::request(HostAction a,uint64_t required,uint64_t deadline,uint64_t&handle)noexcept{if((required&~capabilities_)!=0)return PLF_INCOMPATIBLE_SERVICE;if(count_>=kMax||!deadline)return PLF_QUEUE_FULL;const auto h=next_++;requests_[count_]={h,a,required,deadline};results_[count_]={h,AsyncState::Pending,PLF_OK};++count_;handle=h;return PLF_OK;}
+plf_status ActionRegistry::start(uint64_t h)noexcept{for(size_t i=0;i<count_;++i)if(results_[i].handle==h){if(results_[i].state!=AsyncState::Pending)return PLF_INVALID_STATE;results_[i].state=AsyncState::Running;return PLF_OK;}return PLF_NOT_FOUND;}
+plf_status ActionRegistry::complete(uint64_t h,plf_status st)noexcept{for(size_t i=0;i<count_;++i)if(results_[i].handle==h){if(results_[i].state!=AsyncState::Running)return PLF_INVALID_STATE;results_[i].status=st;results_[i].state=st==PLF_OK?AsyncState::Succeeded:AsyncState::Failed;return PLF_OK;}return PLF_NOT_FOUND;}
+plf_status ActionRegistry::cancel(uint64_t h)noexcept{for(size_t i=0;i<count_;++i)if(results_[i].handle==h){if(results_[i].state!=AsyncState::Pending&&results_[i].state!=AsyncState::Running)return PLF_INVALID_STATE;results_[i].state=AsyncState::Cancelled;return PLF_OK;}return PLF_NOT_FOUND;}
+void ActionRegistry::expire(uint64_t now)noexcept{for(size_t i=0;i<count_;++i)if((results_[i].state==AsyncState::Pending||results_[i].state==AsyncState::Running)&&now>=requests_[i].deadline_ns){results_[i].state=AsyncState::TimedOut;results_[i].status=PLF_TIMEOUT;}}
+const ActionResult* ActionRegistry::result(uint64_t h)const noexcept{for(size_t i=0;i<count_;++i)if(results_[i].handle==h)return &results_[i];return nullptr;}
+}
