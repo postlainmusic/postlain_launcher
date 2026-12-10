@@ -11,41 +11,6 @@ constexpr Tip kHomeTips[] = {Tip::PersonalSwitch, Tip::LibraryAdd};
 uint32_t bit(Tip tip) noexcept { return 1u << static_cast<uint32_t>(tip); }
 } // namespace
 
-void StartupPresentation::begin(uint64_t now_ns, bool identity_verified) noexcept {
-    phase_ = StartupPhase::Warning;
-    begin_ns_ = now_ns;
-    identity_ns_ = 0;
-    identity_verified_ = identity_verified;
-    enter_requested_ = false;
-}
-
-void StartupPresentation::identity_verified(uint64_t now_ns) noexcept {
-    identity_verified_ = true;
-    identity_ns_ = now_ns;
-    if (phase_ == StartupPhase::Identity) phase_ = StartupPhase::Entry;
-}
-
-void StartupPresentation::request_enter(uint64_t) noexcept {
-    if (phase_ == StartupPhase::Entry) enter_requested_ = true;
-}
-
-StartupPhase StartupPresentation::update(uint64_t now_ns, bool ready) noexcept {
-    if (phase_ == StartupPhase::Ready) return phase_;
-    if (phase_ == StartupPhase::Warning && now_ns - begin_ns_ >= kWarningDurationNs)
-        phase_ = identity_verified_ ? StartupPhase::Entry : StartupPhase::Identity;
-    if (phase_ == StartupPhase::Identity && identity_verified_) {
-        identity_ns_ = now_ns;
-        phase_ = StartupPhase::Entry;
-    }
-    if (phase_ == StartupPhase::Entry && enter_requested_ && ready)
-        phase_ = StartupPhase::Ready;
-    return phase_;
-}
-
-bool home_reachable(StartupPhase startup, const IdentityGate& gate) noexcept {
-    return startup == StartupPhase::Ready && gate.authenticated();
-}
-
 Tip next_tip(TipContext context, uint32_t seen) noexcept {
     const Tip* begin = context == TipContext::Identity ? kIdentityTips : kHomeTips;
     const size_t count = context == TipContext::Identity ? std::size(kIdentityTips) : std::size(kHomeTips);
