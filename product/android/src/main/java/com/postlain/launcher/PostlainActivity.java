@@ -80,6 +80,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private int pendingHostAction;
     private int surfaceW, surfaceH, renderW=640, renderH=360;
     private boolean nativeLoaded, resumed, attached, framePending, destroyed, surfaceReady;
+    private boolean nativeSessionCreating;
     private boolean hasPresentedFrame, faulted;
     private int healthyFrames;
     private boolean startupCandidatePending;
@@ -341,7 +342,9 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     }
 
     private void createSession(){
-        if(!nativeLoaded||handle!=0||destroyed)return;
+        if(!nativeLoaded||handle!=0||destroyed||nativeSessionCreating)return;
+        nativeSessionCreating=true;
+        try{
         boolean first=!identityUnlocked;
         int[] error=new int[2];
         startupCandidatePending=LauncherdataStore.privateCandidatePending(this,"postlain.startup");
@@ -424,8 +427,13 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             if(!prefs.contains("library_backup"))prefs.edit().putString("library_backup",prefs.getString("library","")).apply();
             Toast.makeText(this,nativeRecoveryMessage(5,1),Toast.LENGTH_LONG).show();
         }
+        }catch(Throwable bootstrapFailure){
+            Log.e(TAG,"Product session bootstrap failed",bootstrapFailure);
+            long bad=handle;handle=0;
+            if(bad!=0){try{nativeDestroy(bad);}catch(Throwable cleanupFailure){Log.e(TAG,"native cleanup after bootstrap failure",cleanupFailure);}}
+            faulted=true;hasPresentedFrame=false;healthyFrames=0;stopFrames();
+        }finally{nativeSessionCreating=false;}
     }
-
     private void startForSurfaceIfReady(){
         if(!nativeLoaded||!surfaceReady||surface==null||destroyed||faulted)return;
         Surface actual=surface.getHolder().getSurface();
