@@ -37,8 +37,9 @@ int main() {
     if (transaction.begin(module,1,"/storage/emulated/0/POSTLAIN_LAUNCHER/launcherdata") != PLF_OK) return 5;
     if (transaction.commit_verified_sha256(128,module.sha256,true,true) != PLF_OK) return 6;
     if (transaction.activate() != PLF_OK) return 7;
+    if(transaction.confirm_healthy()!=PLF_OK)return 22;
     if (manager.modules().size()!=1 || manager.modules()[0].state!=ModuleState::Active) return 8;
-    if(manager.modules()[0].generation!=7 || manager.modules()[0].budget.vram_bytes!=2048) return 21;
+    if(manager.modules()[0].generation!=7 || manager.modules()[0].budget.vram_bytes!=2048 || manager.modules()[0].last_known_good_generation!=7) return 21;
     if (runtime.stop(module.id,10) != PLF_OK) return 9;
     if (runtime.unregister_downloaded(module.id) != PLF_OK) return 10;
     if (!manager.modules().empty()) return 11;
