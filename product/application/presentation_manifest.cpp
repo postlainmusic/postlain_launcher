@@ -1,6 +1,7 @@
 #include "product/application/presentation_manifest.hpp"
 #include <cstdlib>
 #include <new>
+#include <utility>
 namespace postlain::product {namespace{
 std::string val(const std::string&s,const char*k){const std::string n=std::string("\"")+k+"\"";auto p=s.find(n);if(p==std::string::npos)return{};p=s.find(':',p+n.size());if(p==std::string::npos)return{};p=s.find('"',p+1);if(p==std::string::npos)return{};auto e=s.find('"',p+1);return e==std::string::npos?std::string{}:s.substr(p+1,e-p-1);}
 float num(const std::string&s,const char*k,float d){const std::string n=std::string("\"")+k+"\"";auto p=s.find(n);if(p==std::string::npos)return d;p=s.find(':',p+n.size());if(p==std::string::npos)return d;char*e=nullptr;const float v=std::strtof(s.c_str()+p+1,&e);return e==s.c_str()+p+1?d:v;}
