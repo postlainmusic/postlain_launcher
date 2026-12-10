@@ -17,6 +17,7 @@ add_library(postlain_product_application STATIC
     application/experience_state_machine.cpp
     application/presentation_manifest.cpp
     application/resource_resolver.cpp
+    application/texture_cache.cpp
     application/controller_map.cpp
     application/settings_model.cpp
     application/universal_search.cpp
@@ -78,6 +79,9 @@ if(BUILD_TESTING)
   add_executable(postlain_product_experience_contract_test application/experience_contract_test.cpp)
   target_link_libraries(postlain_product_experience_contract_test PRIVATE postlain::product_application)
   add_test(NAME postlain_product_experience_contract COMMAND postlain_product_experience_contract_test)
+  add_executable(postlain_product_texture_cache_test application/texture_cache_test.cpp)
+  target_link_libraries(postlain_product_texture_cache_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_texture_cache COMMAND postlain_product_texture_cache_test)
   add_executable(postlain_product_resource_resolver_test application/resource_resolver_test.cpp)
   target_link_libraries(postlain_product_resource_resolver_test PRIVATE postlain::product_application)
   add_test(NAME postlain_product_resource_resolver COMMAND postlain_product_resource_resolver_test)
