@@ -11,39 +11,39 @@ constexpr Tip kHomeTips[] = {Tip::PersonalSwitch, Tip::LibraryAdd};
 uint32_t bit(Tip tip) noexcept { return 1u << static_cast<uint32_t>(tip); }
 } // namespace
 
-void BootPresentation::begin(uint64_t now_ns, bool identity_verified) noexcept {
-    phase_ = BootPhase::Warning;
+void StartupPresentation::begin(uint64_t now_ns, bool identity_verified) noexcept {
+    phase_ = StartupPhase::Warning;
     begin_ns_ = now_ns;
     identity_ns_ = 0;
     identity_verified_ = identity_verified;
     enter_requested_ = false;
 }
 
-void BootPresentation::identity_verified(uint64_t now_ns) noexcept {
+void StartupPresentation::identity_verified(uint64_t now_ns) noexcept {
     identity_verified_ = true;
     identity_ns_ = now_ns;
-    if (phase_ == BootPhase::Identity) phase_ = BootPhase::Entry;
+    if (phase_ == StartupPhase::Identity) phase_ = StartupPhase::Entry;
 }
 
-void BootPresentation::request_enter(uint64_t) noexcept {
-    if (phase_ == BootPhase::Entry) enter_requested_ = true;
+void StartupPresentation::request_enter(uint64_t) noexcept {
+    if (phase_ == StartupPhase::Entry) enter_requested_ = true;
 }
 
-BootPhase BootPresentation::update(uint64_t now_ns, bool ready) noexcept {
-    if (phase_ == BootPhase::Ready) return phase_;
-    if (phase_ == BootPhase::Warning && now_ns - begin_ns_ >= kWarningNs)
-        phase_ = identity_verified_ ? BootPhase::Entry : BootPhase::Identity;
-    if (phase_ == BootPhase::Identity && identity_verified_) {
+StartupPhase StartupPresentation::update(uint64_t now_ns, bool ready) noexcept {
+    if (phase_ == StartupPhase::Ready) return phase_;
+    if (phase_ == StartupPhase::Warning && now_ns - begin_ns_ >= kWarningNs)
+        phase_ = identity_verified_ ? StartupPhase::Entry : StartupPhase::Identity;
+    if (phase_ == StartupPhase::Identity && identity_verified_) {
         identity_ns_ = now_ns;
-        phase_ = BootPhase::Entry;
+        phase_ = StartupPhase::Entry;
     }
-    if (phase_ == BootPhase::Entry && enter_requested_ && ready)
-        phase_ = BootPhase::Ready;
+    if (phase_ == StartupPhase::Entry && enter_requested_ && ready)
+        phase_ = StartupPhase::Ready;
     return phase_;
 }
 
-bool home_reachable(BootPhase boot, const IdentityGate& gate) noexcept {
-    return boot == BootPhase::Ready && gate.authenticated();
+bool home_reachable(StartupPhase startup, const IdentityGate& gate) noexcept {
+    return startup == StartupPhase::Ready && gate.authenticated();
 }
 
 Tip next_tip(TipContext context, uint32_t seen) noexcept {
