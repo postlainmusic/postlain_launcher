@@ -8,6 +8,16 @@ def main():
  data=json.loads(manifest.read_text(encoding="utf-8"))
  if data.get("package_format",1)!=1: fail("unsupported package_format")
  if not isinstance(data.get("version"),int) or data["version"]<=0 or data.get("contract_version")!=1: fail("invalid module contract")
+ deps=data.get("dependencies",[])
+ if not isinstance(deps,list) or len(deps)>64: fail("invalid dependencies")
+ dep_ids=set()
+ for d in deps:
+  if not isinstance(d,dict) or not isinstance(d.get("id"),str) or not d["id"] or not isinstance(d.get("minimum_version"),int) or d["minimum_version"]<=0 or d["id"] in dep_ids or not isinstance(d.get("optional",False),bool): fail("invalid dependency")
+  dep_ids.add(d["id"])
+ budget=data.get("budget",{})
+ if not isinstance(budget,dict): fail("invalid budget")
+ for k,v in budget.items():
+  if k not in {"ram_bytes","vram_bytes","storage_bytes","cpu_permille","gpu_permille","background_permille"} or not isinstance(v,int) or v<0 or (k.endswith("permille") and v>1000): fail("invalid budget")
  files=[("manifest.json",manifest)]; seen={"manifest.json"}
  for x in data.get("assets",[]):
   rel=x.get("path"); sha=str(x.get("sha256","")).lower(); size=x.get("byte_size")
