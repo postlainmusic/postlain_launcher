@@ -1,5 +1,5 @@
 name: POSTLAIN Core qualification v116 Once
-# retry after Android compile qualification fix
+# Include permission bootstrap policy in qualification
 on:
   push:
     branches: [main]
