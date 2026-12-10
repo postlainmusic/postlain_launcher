@@ -29,9 +29,8 @@ void BootPresentation::request_enter(uint64_t) noexcept {
     if (phase_ == BootPhase::Entry) enter_requested_ = true;
 }
 
-BootPhase BootPresentation::update(uint64_t now_ns, bool ready, bool timed_out) noexcept {
-    if (phase_ == BootPhase::Ready || phase_ == BootPhase::Recovery) return phase_;
-    if (timed_out) { phase_ = BootPhase::Recovery; return phase_; }
+BootPhase BootPresentation::update(uint64_t now_ns, bool ready) noexcept {
+    if (phase_ == BootPhase::Ready) return phase_; }
     if (phase_ == BootPhase::Warning && now_ns - begin_ns_ >= kWarningNs)
         phase_ = identity_verified_ ? BootPhase::Entry : BootPhase::Identity;
     if (phase_ == BootPhase::Identity && identity_verified_) {
