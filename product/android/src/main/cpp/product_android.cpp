@@ -41,7 +41,7 @@
 #include "framework/navigation/abi/postlain_navigation.h"
 #include "framework/settings/abi/postlain_settings.h"
 namespace {
-struct R{plp_android_state as{};plp_adapter_v1 adapter{};postlain::product::NativeApplicationHost host{};pxc_runtime* comp=nullptr;pfu_session* ui=nullptr;const pfu_api_v1* uapi=nullptr;uint32_t w=0,h=0;bool first=false,scene=false;ANativeWindow* window=nullptr;pfn_navigation* nav=nullptr;const pfn_api_v1* napi=nullptr;pfs_settings* settings=nullptr;const pfs_api_v1* sapi=nullptr;int command=0;bool high_contrast=false;postlain::product::ContentLibrary lib{};size_t page=0;std::string open_uri{};bool lib_dirty=false;bool lib_rejected=false;postlain::product::ReadinessGate gate{};postlain::product::ModePreference mode=postlain::product::ModePreference::Personal;postlain::product::ControllerFamily family=postlain::product::ControllerFamily::Generic;postlain::product::InputModeTracker input{};postlain::product::RuntimeIdentityProvider identity_provider{};postlain::product::IdentityGate identity{identity_provider};bool identity_attempted=false;bool haptic_pending=false;bool startup_module_valid=false;std::string startup_module{};postlain::product::AccessibilityPrefs a11y{};postlain::product::StartupPresentation boot{};bool startup_started=false;uint32_t tip_seen=0;postlain::product::Tip shown_tip=postlain::product::Tip::None;std::string search_query{};postlain::product::UniversalSearch search{};postlain::product::SettingsUndo settings_undo{};size_t settings_focus=SIZE_MAX;postlain::product::GameHub games{};postlain::product::InstalledLibrary installed{};std::string launch_package{};postlain::product::MediaCatalog media{};postlain::product::ProductivityWorkspace workspace{};postlain::product::TechnologyCenter technology{};postlain::product::NotificationCenter notices{};postlain::product::SessionResume resume{};uint64_t session_seq=0;postlain::product::ModuleManager modules{};postlain::product::ModuleRuntime module_runtime{};postlain::product::DistributionTransaction distribution{&module_runtime};bool module_runtime_ready=false;bool distribution_pending=false;bool overlay_capability=false;bool notification_capability=false;};
+struct R{plp_android_state as{};plp_adapter_v1 adapter{};postlain::product::NativeApplicationHost host{};pxc_runtime* comp=nullptr;pfu_session* ui=nullptr;const pfu_api_v1* uapi=nullptr;uint32_t w=0,h=0;bool first=false,scene=false;ANativeWindow* window=nullptr;pfn_navigation* nav=nullptr;const pfn_api_v1* napi=nullptr;pfs_settings* settings=nullptr;const pfs_api_v1* sapi=nullptr;int command=0;bool high_contrast=false;postlain::product::ContentLibrary lib{};size_t page=0;std::string open_uri{};bool lib_dirty=false;bool lib_rejected=false;postlain::product::ReadinessGate gate{};postlain::product::ModePreference mode=postlain::product::ModePreference::Personal;postlain::product::ControllerFamily family=postlain::product::ControllerFamily::Generic;postlain::product::InputModeTracker input{};postlain::product::RuntimeIdentityProvider identity_provider{};postlain::product::IdentityGate identity{identity_provider};bool identity_attempted=false;bool haptic_pending=false;bool startup_module_valid=false;std::string startup_module{};postlain::product::AccessibilityPrefs a11y{};postlain::product::StartupPresentation startup{};bool startup_started=false;uint32_t tip_seen=0;postlain::product::Tip shown_tip=postlain::product::Tip::None;std::string search_query{};postlain::product::UniversalSearch search{};postlain::product::SettingsUndo settings_undo{};size_t settings_focus=SIZE_MAX;postlain::product::GameHub games{};postlain::product::InstalledLibrary installed{};std::string launch_package{};postlain::product::MediaCatalog media{};postlain::product::ProductivityWorkspace workspace{};postlain::product::TechnologyCenter technology{};postlain::product::NotificationCenter notices{};postlain::product::SessionResume resume{};uint64_t session_seq=0;postlain::product::ModuleManager modules{};postlain::product::ModuleRuntime module_runtime{};postlain::product::DistributionTransaction distribution{&module_runtime};bool module_runtime_ready=false;bool distribution_pending=false;bool overlay_capability=false;bool notification_capability=false;};
 // Owner-thread only (Activity main thread); survives session recreation so retry streaks are bounded.
 postlain::product::RecoveryManager g_recovery;
 plf_string_view sv(const char*s){return{s,std::strlen(s)};}
@@ -355,7 +355,7 @@ plf_status kill(R*r){if(!r)return PLF_OK;
 extern "C" JNIEXPORT jlong JNICALL Java_com_postlain_launcher_PostlainActivity_nativeCreate(
     JNIEnv* env,jobject,jint w,jint h,jboolean,jboolean contrast,jstring saved,jstring startupModule,jintArray report){
     auto write=[&](int stage,plf_status status){
-        __android_log_print(ANDROID_LOG_ERROR,"POSTLAIN-BOOT","stage=%d status=%u",
+        __android_log_print(ANDROID_LOG_ERROR,"POSTLAIN-STARTUP","stage=%d status=%u",
                             stage,static_cast<unsigned>(status));
         if(report&&env->GetArrayLength(report)>=2){
             jint fields[2]={stage,static_cast<jint>(status)};
@@ -391,7 +391,7 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_postlain_launcher_PostlainActivity_n
             if(r->lib.deserialize(chars)!=PLF_OK){
                 r->lib_rejected=true;
                 (void)g_recovery.report(postlain::product::Component::Library,PLF_INVALID_ARGUMENT);
-                __android_log_print(ANDROID_LOG_WARN,"POSTLAIN-BOOT","stored library rejected; starting empty");
+                __android_log_print(ANDROID_LOG_WARN,"POSTLAIN-STARTUP","stored library rejected; starting empty");
             }
             env->ReleaseStringUTFChars(saved,chars);
         }
@@ -497,7 +497,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
         }
     }
     if(!visible){
-        __android_log_print(ANDROID_LOG_ERROR,"POSTLAIN-BOOT",
+        __android_log_print(ANDROID_LOG_ERROR,"POSTLAIN-STARTUP",
                             "first frame has no visible pixel variation: %ux%u",f.width,f.height);
         return PLF_INVALID_STATE;
     }
@@ -508,7 +508,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
                      buffer.height==static_cast<int32_t>(f.height) &&
                      buffer.stride>=static_cast<int32_t>(f.width);
     if(!valid){
-        __android_log_print(ANDROID_LOG_ERROR,"POSTLAIN-BOOT",
+        __android_log_print(ANDROID_LOG_ERROR,"POSTLAIN-STARTUP",
                             "surface buffer mismatch: format=%d size=%dx%d stride=%d expected=%ux%u",
                             buffer.format,buffer.width,buffer.height,buffer.stride,f.width,f.height);
         (void)ANativeWindow_unlockAndPost(r->window);
