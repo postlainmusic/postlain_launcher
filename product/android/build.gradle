@@ -17,10 +17,18 @@ android {
  }
  buildFeatures { buildConfig true }
  sourceSets {
-  main.java.srcDirs += [
-   '../../framework/ecosystem/android/java',
-   '../../framework/integration/android/java'
-  ]
+  main.java.includes = ['com/postlain/launcher/ProductUpdateManager.java',
+    'com/postlain/launcher/ApkUpdater.java',
+    'com/postlain/launcher/ApkInstallReceiver.java',
+    'com/postlain/launcher/ApkUpdateVerifier.java','com/postlain/launcher/ModuleScreen.java','com/postlain/launcher/PostlainActivity.java',
+    'com/postlain/launcher/ModuleAutoUpdateManager.java',
+    'com/postlain/launcher/DistributionCoordinator.java',
+    'com/postlain/launcher/ReleaseCatalogTrust.java',
+    'com/postlain/launcher/DistributionCatalogClient.java',
+    'com/postlain/launcher/DistributionDownloader.java',
+    'com/postlain/launcher/LauncherdataStore.java',
+    'com/postlain/launcher/DistributionPolicy.java']
+  main.assets.srcDirs = []
  }
  ndkVersion '27.2.12479018'
  externalNativeBuild { cmake { path 'CMakeLists.txt'; version '3.22.1' } }
@@ -52,14 +60,4 @@ android {
 dependencies {
  testImplementation 'junit:junit:4.13.2'
  testImplementation 'org.json:json:20240303'
- implementation 'androidx.credentials:credentials:1.5.0'
- implementation 'androidx.credentials:credentials-play-services-auth:1.5.0'
- implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
- implementation 'com.google.zxing:core:3.5.4'
- implementation 'androidx.camera:camera-camera2:1.4.2'
- implementation 'androidx.camera:camera-lifecycle:1.4.2'
- implementation 'androidx.camera:camera-view:1.4.2'
- implementation 'androidx.lifecycle:lifecycle-runtime:2.8.7'
- implementation 'androidx.activity:activity:1.10.0'
- implementation 'com.google.mlkit:barcode-scanning:17.3.0'
 }

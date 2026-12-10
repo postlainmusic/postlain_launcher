@@ -30,6 +30,7 @@ final class DistributionCoordinator {
     for(int i=0;i<catalog.length();i++){JSONObject e=catalog.getJSONObject(i);if(artifactId.equals(e.optString("id"))){if(entry!=null)throw new SecurityException("duplicate artifact");entry=e;}}
     if(entry==null)throw new SecurityException("artifact unavailable");
     Verified v=verifyEntry(entry,currentVersion,platformAbi);
+    if((v.kind==2)!=artifactId.equals("postlain.apk"))throw new SecurityException("artifact type mismatch");
     if(expected>0&&(v.version!=expected||v.kind==2))throw new SecurityException("catalog changed during discovery");
     if(nativeTransaction.begin(v.id,v.objectKey,v.targetDirectory,v.version,v.size,v.digest,v.minimumAbi,v.kind,v.capabilities,v.sha256,platformAbi)!=0)
       throw new SecurityException("native distribution rejected");
@@ -37,6 +38,19 @@ final class DistributionCoordinator {
     boolean privateModule=v.kind==0&&v.targetDirectory.equals("Modules");
     DistributionDownloader.Result downloaded=DistributionDownloader.download(activity,BuildConfig.POSTLAIN_DISTRIBUTION_ORIGIN,v.objectKey,v.id,v.size,privateModule);
     if(!MessageDigest.isEqual(downloaded.sha256,hex(v.sha256)))throw new SecurityException("artifact SHA-256 mismatch");
+    if(v.id.equals("postlain.startup")){
+      if(!privateModule||downloaded.file.length()>65536)throw new SecurityException("startup location or size");
+      org.json.JSONObject scene=new org.json.JSONObject(new String(java.nio.file.Files.readAllBytes(downloaded.file.toPath()),java.nio.charset.StandardCharsets.UTF_8));
+      if(!v.id.equals(scene.getString("id"))||scene.getLong("version")!=v.version||
+         !"postlain.startup.v1".equals(scene.getString("schema"))||scene.getInt("contract_version")!=1)
+          throw new SecurityException("startup contract");
+      scene.getJSONObject("layout");
+      org.json.JSONArray pages=scene.getJSONArray("sequence"),colors=scene.getJSONObject("background").getJSONArray("palette");
+      if(pages.length()<1||pages.length()>32||colors.length()<2||colors.length()>16)
+          throw new SecurityException("startup bounds");
+      for(int i=0;i<pages.length();i++)pages.getJSONObject(i);
+      for(int i=0;i<colors.length();i++)android.graphics.Color.parseColor(colors.getString(i));
+    }
     boolean activated=v.kind==2?ApkUpdateVerifier.verify(activity,downloaded.file):privateModule?LauncherdataStore.promotePrivate(activity,v.id):LauncherdataStore.promote(v.targetDirectory,v.id);
     int nativeStatus=nativeTransaction.commit(v.sha256,activated);
     if(nativeStatus!=0){
@@ -45,7 +59,7 @@ final class DistributionCoordinator {
       throw new SecurityException("native distribution commit failed");
     }
     begun=false;
-    if(v.kind==2&&!ApkUpdater.installVerified(activity,downloaded.file))throw new SecurityException("APK install handoff failed");
+    if(v.kind==2&&!ApkUpdater.installVerified(activity,downloaded.file))throw new SecurityException("APK installer unavailable");
     callbacks.execute(()->result.complete(true,"installed"));
    }catch(Exception ex){if(begun)nativeTransaction.abort();callbacks.execute(()->result.complete(false,ex.getMessage()==null?"distribution failed":ex.getMessage()));}
   });

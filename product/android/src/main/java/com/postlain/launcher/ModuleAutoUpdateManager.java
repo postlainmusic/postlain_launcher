@@ -17,7 +17,7 @@ final class ModuleAutoUpdateManager {
     private final Activity activity;
     private final Executor worker;
     private final DistributionCoordinator distribution;
-    private boolean running;
+    private static final java.util.concurrent.atomic.AtomicBoolean running=new java.util.concurrent.atomic.AtomicBoolean();
 
     private static final class Candidate {
         final String id;
@@ -30,8 +30,8 @@ final class ModuleAutoUpdateManager {
     }
 
     synchronized void check(long platformAbi){
-        if(running||platformAbi<=0||distribution==null)return;
-        running=true;
+        if(platformAbi<=0||distribution==null)return;
+        if(!running.compareAndSet(false,true))return;
         worker.execute(()->discover(platformAbi));
     }
 
@@ -82,7 +82,11 @@ final class ModuleAutoUpdateManager {
         });
     }
 
-    private synchronized void finish(){running=false;}
+    Runnable onComplete;
+    private synchronized void finish(){
+        running.set(false);
+        activity.runOnUiThread(()->{if(onComplete!=null)onComplete.run();});
+    }
     private static String safe(Exception ex){
         String s=ex.getMessage();
         return s==null?ex.getClass().getSimpleName():s;
