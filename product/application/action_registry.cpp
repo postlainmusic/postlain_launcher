@@ -3,7 +3,7 @@ namespace postlain::product {
 HostAction host_action_from_name(std::string_view n)noexcept{
  if(n=="host.identity.google_sign_in")return HostAction::IdentityGoogleSignIn;if(n=="host.open_url")return HostAction::OpenUrl;if(n=="host.permission.request")return HostAction::RequestPermission;if(n=="host.settings.open")return HostAction::OpenSettings;if(n=="host.update.install")return HostAction::InstallUpdate;if(n=="host.navigation.enter")return HostAction::NavigationEnter;if(n=="host.navigation.home")return HostAction::NavigationHome;return static_cast<HostAction>(0);
 }
-uint64_t host_action_capability(HostAction a)noexcept{const auto v=static_cast<uint16_t>(a);return v>=1&&v<=7?1ull<<(v-1):0;}
+uint64_t host_action_capability(HostAction a)noexcept{switch(a){case HostAction::IdentityGoogleSignIn:return 1ull<<0;case HostAction::OpenUrl:return 1ull<<1;case HostAction::RequestPermission:return 1ull<<2;case HostAction::OpenSettings:return 1ull<<3;case HostAction::InstallUpdate:return 1ull<<4;case HostAction::NavigationEnter:case HostAction::NavigationHome:return 1ull<<5;default:return 0;}}
 
 plf_status ActionRegistry::request(HostAction a,uint64_t required,uint64_t deadline,uint64_t&handle)noexcept{if(!deadline)return PLF_INVALID_ARGUMENT;if((required&~capabilities_)!=0)return PLF_INCOMPATIBLE_SERVICE;
 size_t slot=count_;if(count_>=kMax){slot=kMax;for(size_t i=0;i<kMax;++i){const auto st=results_[i].state;if(st==AsyncState::Succeeded||st==AsyncState::Failed||st==AsyncState::Cancelled||st==AsyncState::TimedOut){slot=i;break;}}if(slot==kMax)return PLF_QUEUE_FULL;}
