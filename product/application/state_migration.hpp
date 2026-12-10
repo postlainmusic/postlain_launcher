@@ -11,6 +11,8 @@ public:
  [[nodiscard]] plf_status stage(std::string)noexcept;
  [[nodiscard]] plf_status validate(bool)noexcept;
  [[nodiscard]] plf_status commit(std::string& durable_state,uint32_t& durable_schema)noexcept;
+ [[nodiscard]] plf_status commit_durable(const std::string& path)noexcept;
+ [[nodiscard]] static plf_status load_durable(const std::string& path,std::string& state,uint32_t& schema,uint64_t& generation)noexcept;
  void rollback()noexcept;
  [[nodiscard]] bool pending()const noexcept{return begun_;}
 };
