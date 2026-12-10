@@ -827,13 +827,13 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
 
     private void unlockVerifiedIdentity(String source){
         identityBusy=false;
-        completePendingHostAction(HOST_ACTION_GOOGLE_SIGN_IN,true);
         identityUnlocked=true;
         
         if(handle!=0){
             int st=nativeIdentityVerified(handle);
             if(st!=0){identityUnlocked=false;fail("identity gate",st);return;}
         }
+        completePendingHostAction(HOST_ACTION_GOOGLE_SIGN_IN,true);
         Log.i(TAG,"POSTLAIN ID unlocked by "+source);
     }
 
