@@ -18,6 +18,9 @@ public:
  [[nodiscard]] plf_status suspend(const std::string&)noexcept;
  [[nodiscard]] plf_status resume(const std::string&)noexcept;
  [[nodiscard]] plf_status stop(const std::string&,uint32_t timeout_ms)noexcept;
+ [[nodiscard]] plf_status confirm_healthy(const std::string&)noexcept;
+ [[nodiscard]] plf_status record_boot_failure(const std::string&)noexcept;
+ [[nodiscard]] plf_status restore_last_known_good(const std::string&)noexcept;
  [[nodiscard]] plf_status shutdown()noexcept;
  [[nodiscard]] pfm_registry* borrowed_registry()const noexcept{return registry_;}
 };
