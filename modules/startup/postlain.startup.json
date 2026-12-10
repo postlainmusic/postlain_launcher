@@ -1,17 +1,19 @@
 {
   "schema": "postlain.startup.v1",
   "id": "postlain.startup",
-  "version": 5,
+  "version": 6,
   "contract_version": 1,
   "capabilities": [],
   "activation": "next_launch",
   "background": {
     "palette": [
-      "#17102A",
-      "#392A86",
+      "#070A18",
+      "#152D7A",
+      "#5A2DCC",
       "#5267FF"
     ],
-    "motion": "continuous_surreal_flow"
+    "motion": "continuous_surreal_flow",
+    "continuity": "persistent_across_sequence"
   },
   "layout": {
     "safe_horizontal_inset_dp": 32,
@@ -25,26 +27,34 @@
   },
   "sequence": [
     {
+      "state": "warning",
+      "duration_ms": 2200,
+      "transition_in": "fade",
+      "title": "CẢNH BÁO",
+      "body": "Sản phẩm này không phải là thuốc và không có tác dụng thay thế thuốc chữa bệnh",
+      "transition_out": "fade"
+    },
+    {
       "state": "identity",
       "transition_in": "fade",
-      "title": "POSTLAIN ID",
-      "title_wrap": true,
+      "title": "Vui lòng xác minh để sử dụng dịch vụ",
       "action": "google_sign_in",
-      "action_label": "Sign in with Google",
-      "action_style": "round_google",
-      "action_min_height_dp": 52,
-      "action_full_width": true,
-      "policy_text": "Sign in to create or restore your POSTLAIN ID.",
+      "action_label": "",
+      "action_style": "round_google_icon",
+      "action_min_height_dp": 72,
       "policies": true,
-      "policies_wrap": true,
+      "policy_links": [
+        "Điều khoản dịch vụ",
+        "Chính sách quyền riêng tư"
+      ],
       "transition_out": "glitch"
     },
     {
       "state": "entry",
       "transition_in": "fade",
-      "mark": "POSTLAIN",
-      "prompt_controller": "Press O to enter",
-      "prompt_touch": "Tap anywhere to enter",
+      "mark": "P",
+      "prompt_controller": "Press O or tap anywhere to enter",
+      "prompt_touch": "Press O or tap anywhere to enter",
       "transition_out": "fade"
     }
   ]
