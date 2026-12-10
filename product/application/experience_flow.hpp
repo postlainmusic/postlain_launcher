@@ -5,8 +5,6 @@
 
 namespace postlain::product {
 enum class StartupPhase : uint8_t { Identity, Entry, Ready };
-enum class StartupVisualSource : uint8_t { Fallback, Module };
-
 struct StartupModuleContract {
     static constexpr const char* kId = "postlain.startup";
     static constexpr uint64_t kContractVersion = 1;
@@ -14,7 +12,7 @@ struct StartupModuleContract {
 };
 
 // Startup host owns sequence/readiness only. Visuals, motion, shaders and audio may be supplied
-// by postlain.startup. A missing/broken module falls back to this contract without blocking launch.
+// by postlain.startup. A missing/broken module never injects Product presentation from the APK.
 class StartupPresentation final {
 public:
     static constexpr uint64_t kIdentityTransitionNs = 250ull * 1000000ull;
@@ -25,9 +23,6 @@ public:
     void request_enter(uint64_t now_ns) noexcept;
     StartupPhase update(uint64_t now_ns, bool ready) noexcept;
     [[nodiscard]] StartupPhase phase() const noexcept { return phase_; }
-    [[nodiscard]] StartupVisualSource visual_source() const noexcept {
-        return module_available_ ? StartupVisualSource::Module : StartupVisualSource::Fallback;
-    }
     [[nodiscard]] bool accepts_enter() const noexcept { return phase_ == StartupPhase::Entry; }
     [[nodiscard]] bool complete() const noexcept { return phase_ == StartupPhase::Ready; }
 
