@@ -118,15 +118,15 @@ void startup_elements(R& r,std::vector<pfu_element>& e,std::vector<std::string>&
     const float maxw=std::clamp(startup_json_number(j,"content_max_width_dp",560.f),280.f,720.f);
     const float content=std::min(W-2.f*inset,maxw);
     const float x=(W-content)*.5f;
-    const auto phase=r.startup.phase();
-    if(phase==StartupPhase::Warning){
+    const auto state=r.startup_machine.state();
+    if(state=="warning"){
         const auto wp=j.find("\"state\": \"warning\"");const std::string warning=wp==std::string::npos?j:j.substr(wp);
         const std::string title=startup_json_string(warning,"title","");
         const std::string body=startup_json_string(warning,"body","");
         e.push_back(el_s(2,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,x,.38f*H,content,72,keep(text,title)));
         auto lines=startup_lines(body,std::max<size_t>(12,size_t(content/20.f)),3);
         for(size_t i=0;i<lines.size();++i)e.push_back(el_s(20+i,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,x,.50f*H+float(i)*44.f,content,40,keep(text,lines[i])));
-    }else if(phase==StartupPhase::Identity){
+    }else if(state=="identity"){
         const auto ip=j.find("\"state\": \"identity\"");const std::string identity=ip==std::string::npos?j:j.substr(ip);
         const std::string title=startup_json_string(identity,"title","");
         const std::string icon=startup_json_string(identity,"google_icon_label","G");
@@ -138,7 +138,7 @@ void startup_elements(R& r,std::vector<pfu_element>& e,std::vector<std::string>&
         const float linkW=std::min(content*.46f,260.f),gap=24.f,total=2.f*linkW+gap,left=(W-total)*.5f;
         if(!terms.empty())e.push_back(el_s(20,1,PXC_COMPONENT_BUTTON,kFocusable,left,.60f*H,linkW,44,keep(text,terms)));
         if(!privacy.empty())e.push_back(el_s(21,1,PXC_COMPONENT_BUTTON,kFocusable,left+linkW+gap,.60f*H,linkW,44,keep(text,privacy)));
-    }else if(phase==StartupPhase::Entry){
+    }else if(state=="entry"){
         const auto ep=j.find("\"state\": \"entry\"");const std::string entry=ep==std::string::npos?j:j.substr(ep);
         const std::string mark_asset=startup_json_string(entry,"mark_asset","");
         const char* promptKey=r.input.mode()==InputMode::Gamepad?"prompt_controller":"prompt_touch";
@@ -349,7 +349,7 @@ plf_status scene(R&r){if(!r.comp)return PLF_INVALID_STATE;if(!r.ui){r.uapi=pfu_g
                 e.push_back(el_s(72,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.06f*W,console?.95f*H:.92f*H,.88f*W,console?.04f*H:.06f*H,keep(text,postlain::product::tip_text(r.shown_tip))));
         }else r.shown_tip=postlain::product::Tip::None;
     }
-    if(r.first&&r.startup.phase()==postlain::product::StartupPhase::Entry&&!r.startup_icon_rgba.empty()){
+    if(r.first&&r.startup_machine.state()=="entry"&&!r.startup_icon_rgba.empty()){
         pxc_texture icon{};icon.struct_size=sizeof(icon);icon.id=1;icon.width=r.startup_icon_w;icon.height=r.startup_icon_h;
         icon.stride_bytes=r.startup_icon_w*4u;icon.rgba8=r.startup_icon_rgba.data();
         s=r.uapi->texture(r.ui,&icon);if(s!=PLF_OK)return s;
@@ -359,7 +359,7 @@ plf_status scene(R&r){if(!r.comp)return PLF_INVALID_STATE;if(!r.ui){r.uapi=pfu_g
         pfu_material m{};m.struct_size=sizeof(m);m.key=2;m.texture_id=1;m.rgba=0xffffffffu;m.opacity=1.f;m.corner_radius=0.f;
         s=r.uapi->material(r.ui,&m);
     }
-    r.scene=s==PLF_OK;if(s==PLF_OK){uint64_t n=0;pfn_snapshot route{};route.struct_size=sizeof(route);(void)r.napi->snapshot(r.nav,&route);uint64_t k=0;if(r.first){if(r.startup.phase()==postlain::product::StartupPhase::Identity)k=4;}else k=route.current_route==2?kKeyAdd:route.current_route==5?kKeySettingBase:route.current_route!=1?62:(console?20:50);if(k!=0&&r.uapi->node_for_key(r.ui,k,&n)==PLF_OK){const auto* api=pxc_get_api(PXC_ABI_MAJOR,PXC_ABI_MINOR);(void)api->focus_set(r.comp,n);const uint32_t duration=postlain::product::motion_duration_ms(postlain::product::MotionKind::Focus,r.a11y);pxc_node node{};node.struct_size=sizeof(node);if(api->node_get(r.comp,n,&node)==PLF_OK){if(duration==0){if(node.opacity!=1.f){node.opacity=1.f;(void)api->node_upsert(r.comp,&node);}}else{node.opacity=.72f;if(api->node_upsert(r.comp,&node)==PLF_OK){pxc_motion motion{};motion.struct_size=sizeof(motion);motion.node=n;motion.property=PXC_PROPERTY_OPACITY;motion.easing=PXC_EASE_CUBIC;motion.duration_ns=uint64_t(duration)*1000000ull;motion.destination=1.f;(void)api->motion_start(r.comp,&motion);}}}}}return s;}
+    r.scene=s==PLF_OK;if(s==PLF_OK){uint64_t n=0;pfn_snapshot route{};route.struct_size=sizeof(route);(void)r.napi->snapshot(r.nav,&route);uint64_t k=0;if(r.first){if(r.startup_machine.state()=="identity")k=4;}else k=route.current_route==2?kKeyAdd:route.current_route==5?kKeySettingBase:route.current_route!=1?62:(console?20:50);if(k!=0&&r.uapi->node_for_key(r.ui,k,&n)==PLF_OK){const auto* api=pxc_get_api(PXC_ABI_MAJOR,PXC_ABI_MINOR);(void)api->focus_set(r.comp,n);const uint32_t duration=postlain::product::motion_duration_ms(postlain::product::MotionKind::Focus,r.a11y);pxc_node node{};node.struct_size=sizeof(node);if(api->node_get(r.comp,n,&node)==PLF_OK){if(duration==0){if(node.opacity!=1.f){node.opacity=1.f;(void)api->node_upsert(r.comp,&node);}}else{node.opacity=.72f;if(api->node_upsert(r.comp,&node)==PLF_OK){pxc_motion motion{};motion.struct_size=sizeof(motion);motion.node=n;motion.property=PXC_PROPERTY_OPACITY;motion.easing=PXC_EASE_CUBIC;motion.duration_ns=uint64_t(duration)*1000000ull;motion.destination=1.f;(void)api->motion_start(r.comp,&motion);}}}}}return s;}
 plf_status kill(R*r){if(!r)return PLF_OK;
  if(r->module_runtime_ready){
   std::vector<std::string> ids;for(const auto&m:r->modules.modules())ids.push_back(m.id);
@@ -510,11 +510,11 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
 extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeFrame(JNIEnv*,jobject,jlong h,jlong now){
     auto* r=reinterpret_cast<R*>(h);
     if(!r||!r->scene||!r->window||!r->gate.ready())return PLF_INVALID_STATE;
-    if(!r->startup_started){r->startup.begin(uint64_t(now),r->identity.authenticated());r->startup_started=true;}
-    const auto boot_before=r->startup.phase();
-    const auto boot_after=r->startup.update(uint64_t(now),true);
-    if(boot_after==postlain::product::StartupPhase::Ready&&r->identity.authenticated())r->first=false;
-    if(boot_before!=boot_after){const auto st=scene(*r);if(st!=PLF_OK)return st;}
+    if(!r->startup_started){if(!r->startup_machine_ready)return PLF_INVALID_STATE;r->startup_machine.begin(uint64_t(now),r->identity.authenticated());r->startup_started=true;}
+    const std::string boot_before(r->startup_machine.state());
+    const bool boot_changed=r->startup_machine.update(uint64_t(now),true);
+    if(r->startup_machine.complete()&&r->identity.authenticated())r->first=false;
+    if(boot_changed||boot_before!=r->startup_machine.state()){const auto st=scene(*r);if(st!=PLF_OK)return st;}
     pxc_frame f{};
     const auto status=r->host.experience().render(uint64_t(now),f);
     if(status!=PLF_OK)return status;
@@ -741,7 +741,7 @@ plf_status drain_activation(R* r){
             uint64_t sign_in_node=0;
             if(r->uapi&&r->ui&&r->uapi->node_for_key(r->ui,4,&sign_in_node)==PLF_OK&&
                event.node==sign_in_node){
-                if(r->startup.phase()!=postlain::product::StartupPhase::Identity)return PLF_OK;
+                if(r->startup_machine.state()!="identity")return PLF_OK;
                 r->haptic_pending=true;
                 r->identity_attempted=true;
                 // Android owns the asynchronous Credential Manager/backend flow.
@@ -764,7 +764,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
     input.kind=PLE_EVENT_KEY;input.code=uint32_t(key);
     input.action=action==0?PXC_INPUT_DOWN:PXC_INPUT_UP;
     input.timestamp_ns=uint64_t(now);
-    if(action==0)r->startup.request_enter(uint64_t(now));
+    if(action==0)r->startup.request_enter(uint64_t(now));r->startup_machine.request_enter();
     if(action==0){
         const auto intent=st_intent(key);
         const auto intent_status=controller_intent(*r,intent);
@@ -814,7 +814,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
     const auto auth=r->identity.authenticate();
     if(auth!=PLF_OK){r->identity_provider.set_verified(false);return auth;}
     r->identity_attempted=true;
-    r->startup.identity_verified(0);
+    r->startup.identity_verified(0);r->startup_machine.identity_verified(0);
     return scene(*r);
 }
 extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeStartupIcon(JNIEnv* env,jobject,jlong h,jintArray argb,jint w,jint he){
