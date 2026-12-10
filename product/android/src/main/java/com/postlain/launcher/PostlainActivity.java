@@ -217,7 +217,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         final long actionHandle=handle==0?0:nativeHostActionRequest(handle,action,hostActionCapability(action),System.nanoTime()+30_000_000_000L);
         if(actionHandle==0)return false;
         if(nativeHostActionStart(handle,actionHandle)!=0)return false;
-        if(action==HOST_ACTION_GOOGLE_SIGN_IN||action==HOST_ACTION_INSTALL_UPDATE){if(pendingHostActionHandle!=0){nativeHostActionComplete(handle,actionHandle,1);return false;}pendingHostActionHandle=actionHandle;pendingHostAction=action;}
+        if(action==HOST_ACTION_GOOGLE_SIGN_IN||action==HOST_ACTION_PERMISSION||action==HOST_ACTION_INSTALL_UPDATE){if(pendingHostActionHandle!=0){nativeHostActionComplete(handle,actionHandle,1);return false;}pendingHostActionHandle=actionHandle;pendingHostAction=action;}
         boolean accepted=dispatchAndroidHostAction(action,payload);
         if(!accepted||pendingHostActionHandle!=actionHandle)nativeHostActionComplete(handle,actionHandle,accepted?0:1);
         if(!accepted&&pendingHostActionHandle==actionHandle){pendingHostActionHandle=0;pendingHostAction=0;}
@@ -226,6 +226,12 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private void completePendingHostAction(int action,boolean ok){
         if(pendingHostActionHandle==0||pendingHostAction!=action)return;long h=pendingHostActionHandle;pendingHostActionHandle=0;pendingHostAction=0;
         if(handle!=0)nativeHostActionComplete(handle,h,ok?0:1);
+    }
+    private void advancePermissionHostAction(){
+        if(pendingHostAction!=HOST_ACTION_PERMISSION||permissionCenter==null)return;
+        if(permissionCenter.missingRuntime().length>0){completePendingHostAction(HOST_ACTION_PERMISSION,false);return;}
+        if(permissionCenter.complete()){completePendingHostAction(HOST_ACTION_PERMISSION,true);return;}
+        if(!permissionCenter.requestNextSpecial())completePendingHostAction(HOST_ACTION_PERMISSION,permissionCenter.complete());
     }
 
     private long hostActionCapability(int action){
@@ -497,8 +503,13 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             }else if(command==2)dispatchHostAction(HOST_ACTION_SETTINGS,null);
         }catch(RuntimeException ex){Toast.makeText(this,"No compatible Android service",Toast.LENGTH_SHORT).show();}
     }
+    @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
+        super.onRequestPermissionsResult(request,permissions,results);
+        if(request==PostlainPermissionCenter.RUNTIME_REQUEST)advancePermissionHostAction();
+    }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
+        if(request==PostlainPermissionCenter.SPECIAL_REQUEST){advancePermissionHostAction();return;}
         if(request==REQUEST_LAUNCHERDATA_TREE){
             if(result!=RESULT_OK||data==null||data.getData()==null)return;
             Uri tree=data.getData();
