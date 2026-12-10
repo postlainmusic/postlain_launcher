@@ -75,7 +75,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private SurfaceView surface;
     private final Handler mainHandler=new Handler(Looper.getMainLooper());
     private long handle, generation, lastFrameTime;
-    private boolean identityUnlocked,identityBusy;
+    private boolean identityUnlocked,identityBusy;\n    private long pendingHostActionHandle;private int pendingHostAction;
     private int surfaceW, surfaceH, renderW=640, renderH=360;
     private boolean nativeLoaded, resumed, attached, framePending, destroyed, surfaceReady;
     private boolean hasPresentedFrame, faulted;
@@ -211,10 +211,17 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         final long actionHandle=handle==0?0:nativeHostActionRequest(handle,action,hostActionCapability(action),System.nanoTime()+30_000_000_000L);
         if(actionHandle==0)return false;
         if(nativeHostActionStart(handle,actionHandle)!=0)return false;
+        if(action==HOST_ACTION_GOOGLE_SIGN_IN||action==HOST_ACTION_INSTALL_UPDATE){if(pendingHostActionHandle!=0){nativeHostActionComplete(handle,actionHandle,1);return false;}pendingHostActionHandle=actionHandle;pendingHostAction=action;}
         boolean accepted=dispatchAndroidHostAction(action,payload);
-        nativeHostActionComplete(handle,actionHandle,accepted?0:1);
+        if(!accepted||pendingHostActionHandle!=actionHandle)nativeHostActionComplete(handle,actionHandle,accepted?0:1);
+        if(!accepted&&pendingHostActionHandle==actionHandle){pendingHostActionHandle=0;pendingHostAction=0;}
         return accepted;
     }
+    private void completePendingHostAction(int action,boolean ok){
+        if(pendingHostActionHandle==0||pendingHostAction!=action)return;long h=pendingHostActionHandle;pendingHostActionHandle=0;pendingHostAction=0;
+        if(handle!=0)nativeHostActionComplete(handle,h,ok?0:1);
+    }
+
     private long hostActionCapability(int action){
         switch(action){
             case HOST_ACTION_GOOGLE_SIGN_IN:return 1L<<0;
@@ -269,6 +276,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private void installProductUpdate(){
         if(productUpdates==null||destroyed)return;
         productUpdates.checkAndInstall(true,(ok,reason)->{
+            completePendingHostAction(HOST_ACTION_INSTALL_UPDATE,ok);
             if(!ok)Log.w(TAG,"product update failed: "+reason);
             else Log.i(TAG,"verified product update handed to Android installer");
         });
@@ -813,7 +821,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
                     @Override public void success(String accepted){unlockVerifiedIdentity("google");}
                     @Override public void error(String reason){identityFailed(reason);}
                 }))
-            .setNegativeButton("Cancel",(d,w)->identityBusy=false)
+            .setNegativeButton("Cancel",(d,w)->{identityBusy=false;completePendingHostAction(HOST_ACTION_GOOGLE_SIGN_IN,false);})
             .show();
     }
 
