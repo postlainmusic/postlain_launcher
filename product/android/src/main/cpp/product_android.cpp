@@ -128,7 +128,7 @@ void boot_elements(R& r,std::vector<pfu_element>& e,std::vector<std::string>& te
         const std::string action=module?boot_json_string(identity,"action_label","Sign in with Google"):"Sign in with Google";
         e.push_back(el_s(2,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,x,.31f*H,content,64,keep(text,title)));
         const float buttonW=std::min(content,520.f),buttonX=(W-buttonW)*.5f;
-        e.push_back(el_s(4,1,PXC_COMPONENT_BUTTON,kFocusable,buttonX,.48f*H,buttonW,72,keep(text,action)));
+        e.push_back(el_s(4,1,PXC_COMPONENT_BUTTON,PXC_VISIBLE|PXC_FOCUSABLE|PXC_ACCESSIBLE,buttonX,.48f*H,buttonW,72,keep(text,action)));
         const std::string policy="Bằng cách tiếp tục, bạn đồng ý với Điều khoản và Chính sách quyền riêng tư của POSTLAIN.";
         auto lines=boot_lines(policy,std::max<size_t>(12,size_t(content/20.f)),3);
         for(size_t i=0;i<lines.size();++i)e.push_back(el_s(20+i,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,x,.62f*H+float(i)*46.f,content,40,keep(text,lines[i])));
