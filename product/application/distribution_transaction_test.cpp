@@ -1,19 +1,20 @@
 #include "product/application/distribution_transaction.hpp"
 #include "platform/adapters/android/postlain_android_adapter.h"
+#include <cstdio>
 
 int main() {
     using namespace postlain::product;
     plp_android_state state{};
-    if (plp_android_state_initialize(&state) != PLF_OK) return 1;
+    if (plp_android_state_initialize(&state) != PLF_OK) do{std::fprintf(stderr,"distribution_transaction failure 1\\n");return 1;}while(false);
     plp_adapter_v1 adapter{};
     adapter.struct_size = sizeof(adapter);
-    if (plp_android_adapter_make(&state, &adapter) != PLF_OK) return 2;
+    if (plp_android_adapter_make(&state, &adapter) != PLF_OK) do{std::fprintf(stderr,"distribution_transaction failure 2\\n");return 2;}while(false);
 
     ApplicationContext app;
     ModuleManager manager;
     ModuleRuntime runtime;
-    if (app.bootstrap(adapter) != PLF_OK) return 3;
-    if (runtime.initialize(app, manager) != PLF_OK) return 4;
+    if (app.bootstrap(adapter) != PLF_OK) do{std::fprintf(stderr,"distribution_transaction failure 3\\n");return 3;}while(false);
+    if (runtime.initialize(app, manager) != PLF_OK) do{std::fprintf(stderr,"distribution_transaction failure 4\\n");return 4;}while(false);
 
     ArtifactSpec module{};module.id="theme.engine";module.object_key="modules/theme.engine";module.target_directory="Modules";
     module.version=0x0000000100000001ULL;module.byte_size=128;module.digest=77;module.minimum_abi=1;module.kind=ArtifactKind::Executable;
@@ -22,29 +23,29 @@ int main() {
     runtime.set_host_capabilities(0x1);
     ArtifactSpec incompatible=module;incompatible.id="theme.incompatible";
     DistributionTransaction incompatible_tx(&runtime);
-    if(incompatible_tx.begin(incompatible,1,"/storage/emulated/0/POSTLAIN_LAUNCHER/launcherdata")!=PLF_OK)return 18;
-    if(incompatible_tx.commit_verified_sha256(128,incompatible.sha256,true,true)!=PLF_OK)return 19;
-    if(incompatible_tx.activate()!=PLF_INCOMPATIBLE_SERVICE)return 20;
+    if(incompatible_tx.begin(incompatible,1,"/storage/emulated/0/POSTLAIN_LAUNCHER/launcherdata")!=PLF_OK)do{std::fprintf(stderr,"distribution_transaction failure 18\\n");return 18;}while(false);
+    if(incompatible_tx.commit_verified_sha256(128,incompatible.sha256,true,true)!=PLF_OK)do{std::fprintf(stderr,"distribution_transaction failure 19\\n");return 19;}while(false);
+    if(incompatible_tx.activate()!=PLF_INCOMPATIBLE_SERVICE)do{std::fprintf(stderr,"distribution_transaction failure 20\\n");return 20;}while(false);
     incompatible_tx.reset();
     runtime.set_host_capabilities(0x3);
     DistributionTransaction transaction(&runtime);
     // A failed verification must be explicitly abortable and leave no stale transaction state.
     ArtifactSpec bad=module;bad.id="theme.bad";
-    if(transaction.begin(bad,1,"/storage/emulated/0/POSTLAIN_LAUNCHER/launcherdata") != PLF_OK) return 14;
-    if(transaction.commit_verified_sha256(127,bad.sha256,true,true) == PLF_OK) return 15;
-    if(transaction.begin(module,1,"/storage/emulated/0/POSTLAIN_LAUNCHER/launcherdata") == PLF_OK) return 17;
+    if(transaction.begin(bad,1,"/storage/emulated/0/POSTLAIN_LAUNCHER/launcherdata") != PLF_OK) do{std::fprintf(stderr,"distribution_transaction failure 14\\n");return 14;}while(false);
+    if(transaction.commit_verified_sha256(127,bad.sha256,true,true) == PLF_OK) do{std::fprintf(stderr,"distribution_transaction failure 15\\n");return 15;}while(false);
+    if(transaction.begin(module,1,"/storage/emulated/0/POSTLAIN_LAUNCHER/launcherdata") == PLF_OK) do{std::fprintf(stderr,"distribution_transaction failure 17\\n");return 17;}while(false);
     transaction.reset();
-    if(transaction.record().phase != InstallPhase::Idle || transaction.expected_size()!=0) return 16;
-    if (transaction.begin(module,1,"/storage/emulated/0/POSTLAIN_LAUNCHER/launcherdata") != PLF_OK) return 5;
-    if (transaction.commit_verified_sha256(128,module.sha256,true,true) != PLF_OK) return 6;
-    if (transaction.activate() != PLF_OK) return 7;
-    if(transaction.confirm_healthy()!=PLF_OK)return 22;
-    if (manager.modules().size()!=1 || manager.modules()[0].state!=ModuleState::Active) return 8;
-    if(manager.modules()[0].generation!=7 || manager.modules()[0].budget.vram_bytes!=2048 || manager.modules()[0].last_known_good_generation!=7) return 21;
-    if (runtime.stop(module.id,10) != PLF_OK) return 9;
-    if (runtime.unregister_downloaded(module.id) != PLF_OK) return 10;
-    if (!manager.modules().empty()) return 11;
-    if (runtime.shutdown() != PLF_OK) return 12;
-    if (app.shutdown(50) != PLF_OK) return 13;
-    return 0;
+    if(transaction.record().phase != InstallPhase::Idle || transaction.expected_size()!=0) do{std::fprintf(stderr,"distribution_transaction failure 16\\n");return 16;}while(false);
+    if (transaction.begin(module,1,"/storage/emulated/0/POSTLAIN_LAUNCHER/launcherdata") != PLF_OK) do{std::fprintf(stderr,"distribution_transaction failure 5\\n");return 5;}while(false);
+    if (transaction.commit_verified_sha256(128,module.sha256,true,true) != PLF_OK) do{std::fprintf(stderr,"distribution_transaction failure 6\\n");return 6;}while(false);
+    if (transaction.activate() != PLF_OK) do{std::fprintf(stderr,"distribution_transaction failure 7\\n");return 7;}while(false);
+    if(transaction.confirm_healthy()!=PLF_OK)do{std::fprintf(stderr,"distribution_transaction failure 22\\n");return 22;}while(false);
+    if (manager.modules().size()!=1 || manager.modules()[0].state!=ModuleState::Active) do{std::fprintf(stderr,"distribution_transaction failure 8\\n");return 8;}while(false);
+    if(manager.modules()[0].generation!=7 || manager.modules()[0].budget.vram_bytes!=2048 || manager.modules()[0].last_known_good_generation!=7) do{std::fprintf(stderr,"distribution_transaction failure 21\\n");return 21;}while(false);
+    if (runtime.stop(module.id,10) != PLF_OK) do{std::fprintf(stderr,"distribution_transaction failure 9\\n");return 9;}while(false);
+    if (runtime.unregister_downloaded(module.id) != PLF_OK) do{std::fprintf(stderr,"distribution_transaction failure 10\\n");return 10;}while(false);
+    if (!manager.modules().empty()) do{std::fprintf(stderr,"distribution_transaction failure 11\\n");return 11;}while(false);
+    if (runtime.shutdown() != PLF_OK) do{std::fprintf(stderr,"distribution_transaction failure 12\\n");return 12;}while(false);
+    if (app.shutdown(50) != PLF_OK) do{std::fprintf(stderr,"distribution_transaction failure 13\\n");return 13;}while(false);
+    do{std::fprintf(stderr,"distribution_transaction failure 0\\n");return 0;}while(false);
 }
