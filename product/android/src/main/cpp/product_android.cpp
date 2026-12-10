@@ -8,6 +8,7 @@
 #include <cstring>
 #include <cstddef>
 #include <new>
+#include <exception>
 #include <vector>
 #include "platform/adapters/android/postlain_android_adapter.h"
 #include "product/application/native_application_host.hpp"
@@ -346,8 +347,8 @@ plf_status kill(R*r){if(!r)return PLF_OK;
   const auto ms=r->module_runtime.shutdown();if(ms!=PLF_OK)return ms;r->module_runtime_ready=false;
  }if(r->window){const auto status=r->host.surface_destroyed();if(status!=PLF_OK)return status;ANativeWindow_release(r->window);r->window=nullptr;}if(r->ui&&r->uapi){const auto status=r->uapi->destroy_checked(&r->ui);if(status!=PLF_OK)return status;}if(r->settings){const auto ss=r->sapi->destroy_checked(&r->settings);if(ss!=PLF_OK)return ss;}if(r->nav){const auto ns=r->napi->destroy_checked(&r->nav);if(ns!=PLF_OK)return ns;}const auto status=r->host.shutdown(100);if(status!=PLF_OK)return status;delete r;return PLF_OK;}
 }
-extern "C" JNIEXPORT jlong JNICALL Java_com_postlain_launcher_PostlainActivity_nativeCreate(
-    JNIEnv* env,jobject,jint w,jint h,jboolean,jboolean contrast,jstring saved,jstring startupModule,jintArray report){
+static jlong native_create_impl(
+    JNIEnv* env,jint w,jint h,jboolean contrast,jstring saved,jstring startupModule,jintArray report){
     auto write=[&](int stage,plf_status status){
         __android_log_print(ANDROID_LOG_ERROR,"POSTLAIN-STARTUP","stage=%d status=%u",
                             stage,static_cast<unsigned>(status));
@@ -445,6 +446,21 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_postlain_launcher_PostlainActivity_n
         jint fields[2]={0,0};env->SetIntArrayRegion(report,0,2,fields);
     }
     return reinterpret_cast<jlong>(r);
+}
+extern "C" JNIEXPORT jlong JNICALL Java_com_postlain_launcher_PostlainActivity_nativeCreate(
+    JNIEnv* env,jobject,jint w,jint h,jboolean,jboolean contrast,jstring saved,jstring startupModule,jintArray report){
+    try{
+        return native_create_impl(env,w,h,contrast,saved,startupModule,report);
+    }catch(const std::bad_alloc&){
+        __android_log_print(ANDROID_LOG_ERROR,"POSTLAIN-STARTUP","nativeCreate bad_alloc");
+        return 0;
+    }catch(const std::exception& ex){
+        __android_log_print(ANDROID_LOG_ERROR,"POSTLAIN-STARTUP","nativeCreate exception: %s",ex.what());
+        return 0;
+    }catch(...){
+        __android_log_print(ANDROID_LOG_ERROR,"POSTLAIN-STARTUP","nativeCreate unknown exception");
+        return 0;
+    }
 }
 extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeUnicodeFont(JNIEnv* env,jobject,jlong h,jintArray codepoints,jbyteArray glyphs,jint gw,jint gh,jint columns){
     auto* r=reinterpret_cast<R*>(h);if(!r||!r->comp||!codepoints||!glyphs||gw<=0||gh<=0||columns<=0)return PLF_INVALID_ARGUMENT;
