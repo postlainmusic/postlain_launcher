@@ -34,11 +34,20 @@ jobs:
             sudo apt-get install -y --no-install-recommends glslang-tools
           fi
 
-      - name: Build exact release APK
+      - name: Build exact release APK with production distribution trust
         shell: bash
+        env:
+          ORIGIN: ${{ vars.POSTLAIN_DISTRIBUTION_ORIGIN }}
+          KEY_ID: ${{ vars.POSTLAIN_CATALOG_KEY_ID }}
+          PUBLIC_KEY: ${{ secrets.POSTLAIN_CATALOG_PUBLIC_KEY_SPKI_B64 }}
+          PREVIOUS_KEY_ID: ${{ vars.POSTLAIN_CATALOG_PREVIOUS_KEY_ID }}
+          PREVIOUS_PUBLIC_KEY: ${{ secrets.POSTLAIN_CATALOG_PREVIOUS_PUBLIC_KEY_SPKI_B64 }}
         run: |
           set -euo pipefail
-          gradle -p product/android assembleRelease --build-cache --no-daemon
+          [[ "$ORIGIN" == https://* ]] && test -n "$KEY_ID" && test -n "$PUBLIC_KEY"
+          gradle -p product/android assembleRelease --build-cache --no-daemon \
+            -PpostlainDistributionOrigin="$ORIGIN" -PpostlainCatalogKeyId="$KEY_ID" -PpostlainCatalogPublicKey="$PUBLIC_KEY" \
+            -PpostlainCatalogPreviousKeyId="$PREVIOUS_KEY_ID" -PpostlainCatalogPreviousPublicKey="$PREVIOUS_PUBLIC_KEY"
           APK="$(find product/android/build/outputs/apk/release -name '*.apk' -type f | head -1)"
           test -n "$APK" && test -s "$APK"
           cp "$APK" /tmp/postlain-runtime-unsigned.apk
@@ -73,8 +82,18 @@ jobs:
           adb install -r -t /tmp/postlain-runtime.apk
           adb shell am force-stop "$PKG"
           adb shell am start -W -n "$ACT" | tee "$EVIDENCE/am-start.txt"
-          sleep 12
+          handoff=0
+          for i in $(seq 1 45); do
+            if adb logcat -d -v brief | grep -Fq 'FOUNDATION_STARTUP_HANDOFF'; then handoff=1; break; fi
+            if adb logcat -d -v brief | grep -Fq 'FOUNDATION_STARTUP_BLOCKED'; then break; fi
+            sleep 1
+          done
           adb logcat -d -v threadtime > "$EVIDENCE/logcat-first-launch.txt"
+          if [ "$handoff" -ne 1 ]; then
+            echo "Foundation did not hand off to signed Startup Module"
+            grep -E 'FOUNDATION_STARTUP_|startup bootstrap|catalog|distribution' "$EVIDENCE/logcat-first-launch.txt" | tail -200 || true
+            exit 20
+          fi
           adb logcat -b crash -d -v threadtime > "$EVIDENCE/crash-first-launch.txt" || true
           PID="$(adb shell pidof "$PKG" | tr -d '\r' || true)"
           if [ -z "$PID" ]; then
