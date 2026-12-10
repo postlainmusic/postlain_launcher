@@ -84,6 +84,9 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private int healthyFrames;
     private boolean startupCandidatePending;
     private boolean startupCandidateConfirmed;
+    // Process/Activity-local marker. Persistent boot count is crash-loop evidence across launches,
+    // never a substitute for knowing whether this Activity already marked its one attempt.
+    private boolean startupCandidateBootMarked;
     private ExecutorService identityIo;
     private PostlainNativeIdentityClient identityClient;
     private PostlainPermissionCenter permissionCenter;
@@ -348,8 +351,10 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             // Count one candidate attempt per Activity/process launch, not every Surface resize
             // or immediate post-download handoff. Re-entering createSession() in the same launch
             // must not manufacture a crash-loop and quarantine a freshly installed Startup.
-            if(startupCandidatePending&&LauncherdataStore.privateCandidateBootAttempts(this,"postlain.startup")==0&&
-                    LauncherdataStore.beginPrivateCandidateBoot(this,"postlain.startup")<1){fail("startup health marker",1);return;}
+            if(startupCandidatePending&&!startupCandidateBootMarked){
+                if(LauncherdataStore.beginPrivateCandidateBoot(this,"postlain.startup")<1){fail("startup health marker",1);return;}
+                startupCandidateBootMarked=true;
+            }
         }
         LauncherdataStore.ActiveModuleText startupActive=LauncherdataStore.activeModuleText(this,"postlain.startup",64*1024);
         if(startupCandidatePending&&startupActive==null){
