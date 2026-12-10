@@ -11,12 +11,13 @@ final class ReleaseCatalogTrust {
  private static final String SPKI_B64=BuildConfig.POSTLAIN_CATALOG_PUBLIC_KEY;
  private static final String PREVIOUS_KEY_ID=BuildConfig.POSTLAIN_CATALOG_PREVIOUS_KEY_ID;
  private static final String PREVIOUS_SPKI_B64=BuildConfig.POSTLAIN_CATALOG_PREVIOUS_PUBLIC_KEY;
- static boolean provisioned(){return KEY_ID!=null&&!KEY_ID.isEmpty()&&SPKI_B64!=null&&!SPKI_B64.isEmpty();}
+ private static boolean previousConfigured(){return PREVIOUS_KEY_ID!=null&&!PREVIOUS_KEY_ID.isEmpty()&&PREVIOUS_SPKI_B64!=null&&!PREVIOUS_SPKI_B64.isEmpty();}
+ static boolean provisioned(){boolean current=KEY_ID!=null&&!KEY_ID.isEmpty()&&SPKI_B64!=null&&!SPKI_B64.isEmpty();boolean partial=(PREVIOUS_KEY_ID!=null&&!PREVIOUS_KEY_ID.isEmpty())!=(PREVIOUS_SPKI_B64!=null&&!PREVIOUS_SPKI_B64.isEmpty());return current&&!partial&&(!previousConfigured()||!KEY_ID.equals(PREVIOUS_KEY_ID));}
  static String keyId(){if(!provisioned())throw new SecurityException("catalog release key not provisioned");return KEY_ID;}
  static boolean verify(byte[] payload,byte[] signature)throws Exception{
   if(!provisioned()||payload==null||signature==null||signature.length!=64)throw new SecurityException("missing catalog trust context");
   if(verifyWith(SPKI_B64,payload,signature))return true;
-  return PREVIOUS_KEY_ID!=null&&!PREVIOUS_KEY_ID.isEmpty()&&PREVIOUS_SPKI_B64!=null&&!PREVIOUS_SPKI_B64.isEmpty()&&verifyWith(PREVIOUS_SPKI_B64,payload,signature);
+  return previousConfigured()&&verifyWith(PREVIOUS_SPKI_B64,payload,signature);
  }
  private static boolean verifyWith(String encoded,byte[] payload,byte[] signature)throws Exception{
   byte[] spki=Base64.decode(encoded,Base64.NO_WRAP);
