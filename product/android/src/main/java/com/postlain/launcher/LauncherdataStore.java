@@ -8,6 +8,7 @@ final class LauncherdataStore {
  static boolean directAvailable(){return android.os.Build.VERSION.SDK_INT<30||Environment.isExternalStorageManager();}
  static File root(){return new File(ROOT);}
  static File privateModules(Context context){return new File(context.getFilesDir(),"postlain/modules");}
+ static File activePrivateModule(Context context,String id){if(!safe(id))return null;try{File dir=contained(privateModules(context),"Modules"),f=contained(dir,id);return f.exists()&&!Files.isSymbolicLink(f.toPath())?f:null;}catch(IOException|RuntimeException e){return null;}}
  private static File contained(File parent,String name)throws IOException{
   if(!safe(name))throw new IOException("unsafe path");
   File canonicalParent=parent.getCanonicalFile(),child=new File(canonicalParent,name).getCanonicalFile();
