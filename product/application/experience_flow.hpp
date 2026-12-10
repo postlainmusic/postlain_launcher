@@ -4,7 +4,7 @@
 #include "product/application/experience_contract.hpp"
 
 namespace postlain::product {
-enum class StartupPhase : uint8_t { Identity, Entry, Ready };
+enum class StartupPhase : uint8_t { Warning, Identity, Entry, Ready };
 struct StartupModuleContract {
     static constexpr const char* kId = "postlain.startup";
     static constexpr uint64_t kContractVersion = 1;
@@ -15,6 +15,7 @@ struct StartupModuleContract {
 // by postlain.startup. A missing/broken module never injects Product presentation from the APK.
 class StartupPresentation final {
 public:
+    static constexpr uint64_t kWarningDurationNs = 2200ull * 1000000ull;
     static constexpr uint64_t kIdentityTransitionNs = 250ull * 1000000ull;
 
     void begin(uint64_t now_ns, bool identity_verified=false) noexcept;
@@ -27,7 +28,7 @@ public:
     [[nodiscard]] bool complete() const noexcept { return phase_ == StartupPhase::Ready; }
 
 private:
-    StartupPhase phase_ = StartupPhase::Identity;
+    StartupPhase phase_ = StartupPhase::Warning;
     uint64_t begin_ns_ = 0;
     uint64_t identity_ns_ = 0;
     bool module_available_ = false;
