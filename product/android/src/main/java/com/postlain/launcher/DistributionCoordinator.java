@@ -41,7 +41,7 @@ final class DistributionCoordinator {
     java.io.File unpacked=null;
     if(privateModule){
       java.io.File packageStage=LauncherdataStore.privatePackageStage(activity,v.id);if(packageStage==null)throw new SecurityException("module package staging");
-      unpacked=ModulePackage.unpack(downloaded.file,packageStage,v.id,Math.min(64L*1024L*1024L,Math.max(v.size*16L,v.size)));
+      unpacked=ModulePackage.unpack(downloaded.file,packageStage,v.id,expandedBudget(v.size));
       org.json.JSONObject scene=ModulePackage.manifest(unpacked,256*1024);
       if(scene.getLong("version")!=v.version||scene.getInt("contract_version")!=1)throw new SecurityException("module contract");
       if(v.id.equals("postlain.startup")){
@@ -96,5 +96,10 @@ final class DistributionCoordinator {
  }
  private static void field(StringBuilder o,String k,String v){o.append(k).append('=').append(v.getBytes(StandardCharsets.UTF_8).length).append(':').append(v).append('\n');}
  private static void number(StringBuilder o,String k,long v){o.append(k).append('=').append(v).append('\n');}
+ private static long expandedBudget(long compressed)throws SecurityException{
+  if(compressed<=0)throw new SecurityException("package size");
+  long scaled;try{scaled=Math.multiplyExact(compressed,16L);}catch(ArithmeticException overflow){scaled=Long.MAX_VALUE;}
+  return Math.min(64L*1024L*1024L,Math.max(scaled,compressed));
+ }
  private static byte[] hex(String s){byte[] out=new byte[32];for(int i=0;i<32;i++)out[i]=(byte)Integer.parseInt(s.substring(i*2,i*2+2),16);return out;}
 }
