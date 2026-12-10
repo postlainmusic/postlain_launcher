@@ -21,6 +21,7 @@ add_library(postlain_product_application STATIC
     application/update_policy.cpp
     application/entitlement.cpp
     application/session_state.cpp
+    application/state_migration.cpp
     application/notification_center.cpp
     application/universal_hub.cpp
     application/launch_policy.cpp
@@ -94,6 +95,9 @@ if(BUILD_TESTING)
   add_executable(postlain_product_session_state_test application/session_state_test.cpp)
   target_link_libraries(postlain_product_session_state_test PRIVATE postlain::product_application)
   add_test(NAME postlain_product_session_state COMMAND postlain_product_session_state_test)
+  add_executable(postlain_product_state_migration_test application/state_migration_test.cpp)
+  target_link_libraries(postlain_product_state_migration_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_state_migration COMMAND postlain_product_state_migration_test)
   add_executable(postlain_product_notification_center_test application/notification_center_test.cpp)
   target_link_libraries(postlain_product_notification_center_test PRIVATE postlain::product_application)
   add_test(NAME postlain_product_notification_center COMMAND postlain_product_notification_center_test)
