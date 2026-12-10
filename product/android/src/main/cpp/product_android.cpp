@@ -115,13 +115,7 @@ void startup_elements(R& r,std::vector<pfu_element>& e,std::vector<std::string>&
     const float content=std::min(W-2.f*inset,maxw);
     const float x=(W-content)*.5f;
     const auto phase=r.startup.phase();
-    if(phase==StartupPhase::Warning){
-        const std::string title=module?startup_json_string(j,"title","CẢNH BÁO"):"CẢNH BÁO";
-        const std::string body=module?startup_json_string(j,"body","Sản phẩm này không phải là thuốc và không có tác dụng thay thế thuốc chữa bệnh"):"Sản phẩm này không phải là thuốc và không có tác dụng thay thế thuốc chữa bệnh";
-        e.push_back(el_s(2,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,x,.34f*H,content,64,keep(text,title)));
-        auto lines=startup_lines(body,std::max<size_t>(12,size_t(content/20.f)),3);
-        for(size_t i=0;i<lines.size();++i)e.push_back(el_s(3+i,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,x,.48f*H+float(i)*54.f,content,46,keep(text,lines[i])));
-    }else if(phase==StartupPhase::Identity){
+    if(phase==StartupPhase::Identity){
         // Scope extraction to identity section so duplicate "title" keys never select Warning.
         const auto ip=j.find("\"state\": \"identity\"");const std::string identity=ip==std::string::npos?j:j.substr(ip);
         const std::string title=module?startup_json_string(identity,"title","Vui lòng xác minh để sử dụng dịch vụ"):"Vui lòng xác minh để sử dụng dịch vụ";
