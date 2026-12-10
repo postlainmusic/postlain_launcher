@@ -657,27 +657,11 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     }
 
     private void restoreIdentityLease(){
-        if(identityClient==null||!identityClient.hasLocalIdentity()||!identityTrustConfigured())return;
-        identityIo.execute(()->{
-            try{
-                identityClient.restoredLease(identityPublicKey(),BuildConfig.POSTLAIN_IDENTITY_KEY_ID);
-                runOnUiThread(()->{if(!destroyed)unlockVerifiedIdentity("signed-offline-lease");});
-            }catch(Exception ex){
-                Log.i(TAG,"No valid offline identity lease");
-            }
-        });
-    }
-
-    private void obtainIdentityLease(String source,Runnable success){
-        if(identityClient==null||!identityTrustConfigured()){identityFailed("identity_trust_unconfigured");return;}
-        identityClient.refreshLease(identityPublicKey(),BuildConfig.POSTLAIN_IDENTITY_KEY_ID,
-          new PostlainNativeIdentityClient.Result(){
-            @Override public void success(String tier){
-                unlockVerifiedIdentity(source);
-                if(success!=null)success.run();
-            }
-            @Override public void error(String reason){identityFailed(reason);}
-          });
+        if(identityClient==null||!identityClient.hasLocalIdentity())return;
+        // POSTLAIN ID is the account identity itself. A locally persisted subject
+        // may restore the identity gate; entitlement is evaluated separately by
+        // the feature/distribution path that actually requires it.
+        unlockVerifiedIdentity("local-postlain-id");
     }
 
     void authenticateModuleAction(Runnable success){
@@ -687,7 +671,8 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         identityClient.signIn(new PostlainNativeIdentityClient.Result(){
             @Override public void success(String postlainId){
                 if(postlainId==null||postlainId.isEmpty()){identityFailed("invalid_postlain_id");return;}
-                obtainIdentityLease("module-auth",success);
+                unlockVerifiedIdentity("module-auth");
+                if(success!=null)success.run();
             }
             @Override public void error(String reason){identityFailed(reason);}
         });
@@ -702,7 +687,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
                 identityClient.profile(new PostlainNativeIdentityClient.Result(){
                     @Override public void success(String username){
                         if(username==null||username.isEmpty())promptUsername();
-                        else obtainIdentityLease("google",null);
+                        else unlockVerifiedIdentity("google");
                     }
                     @Override public void error(String reason){identityFailed(reason);}
                 });
@@ -723,7 +708,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             .setCancelable(false)
             .setPositiveButton("Continue",(d,w)->identityClient.enrollUsername(
                 input.getText().toString().trim(),new PostlainNativeIdentityClient.Result(){
-                    @Override public void success(String accepted){obtainIdentityLease("google",null);}
+                    @Override public void success(String accepted){unlockVerifiedIdentity("google");}
                     @Override public void error(String reason){identityFailed(reason);}
                 }))
             .setNegativeButton("Cancel",(d,w)->identityBusy=false)
