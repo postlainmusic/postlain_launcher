@@ -41,7 +41,7 @@
 #include "framework/navigation/abi/postlain_navigation.h"
 #include "framework/settings/abi/postlain_settings.h"
 namespace {
-struct R{plp_android_state as{};plp_adapter_v1 adapter{};postlain::product::NativeApplicationHost host{};pxc_runtime* comp=nullptr;pfu_session* ui=nullptr;const pfu_api_v1* uapi=nullptr;uint32_t w=0,h=0;bool first=false,scene=false;ANativeWindow* window=nullptr;pfn_navigation* nav=nullptr;const pfn_api_v1* napi=nullptr;pfs_settings* settings=nullptr;const pfs_api_v1* sapi=nullptr;int command=0;bool high_contrast=false;postlain::product::ContentLibrary lib{};size_t page=0;std::string open_uri{};bool lib_dirty=false;bool lib_rejected=false;postlain::product::ReadinessGate gate{};postlain::product::ModePreference mode=postlain::product::ModePreference::Personal;postlain::product::ControllerFamily family=postlain::product::ControllerFamily::Generic;postlain::product::InputModeTracker input{};postlain::product::RuntimeIdentityProvider identity_provider{};postlain::product::IdentityGate identity{identity_provider};bool identity_attempted=false;bool haptic_pending=false;bool boot_module_valid=false;postlain::product::AccessibilityPrefs a11y{};postlain::product::BootPresentation boot{};bool boot_started=false;uint32_t tip_seen=0;postlain::product::Tip shown_tip=postlain::product::Tip::None;std::string search_query{};postlain::product::UniversalSearch search{};postlain::product::SettingsUndo settings_undo{};size_t settings_focus=SIZE_MAX;postlain::product::GameHub games{};postlain::product::InstalledLibrary installed{};std::string launch_package{};postlain::product::MediaCatalog media{};postlain::product::ProductivityWorkspace workspace{};postlain::product::TechnologyCenter technology{};postlain::product::NotificationCenter notices{};postlain::product::SessionResume resume{};uint64_t session_seq=0;postlain::product::ModuleManager modules{};postlain::product::ModuleRuntime module_runtime{};postlain::product::DistributionTransaction distribution{&module_runtime};bool module_runtime_ready=false;bool distribution_pending=false;bool overlay_capability=false;bool notification_capability=false;};
+struct R{plp_android_state as{};plp_adapter_v1 adapter{};postlain::product::NativeApplicationHost host{};pxc_runtime* comp=nullptr;pfu_session* ui=nullptr;const pfu_api_v1* uapi=nullptr;uint32_t w=0,h=0;bool first=false,scene=false;ANativeWindow* window=nullptr;pfn_navigation* nav=nullptr;const pfn_api_v1* napi=nullptr;pfs_settings* settings=nullptr;const pfs_api_v1* sapi=nullptr;int command=0;bool high_contrast=false;postlain::product::ContentLibrary lib{};size_t page=0;std::string open_uri{};bool lib_dirty=false;bool lib_rejected=false;postlain::product::ReadinessGate gate{};postlain::product::ModePreference mode=postlain::product::ModePreference::Personal;postlain::product::ControllerFamily family=postlain::product::ControllerFamily::Generic;postlain::product::InputModeTracker input{};postlain::product::RuntimeIdentityProvider identity_provider{};postlain::product::IdentityGate identity{identity_provider};bool identity_attempted=false;bool haptic_pending=false;bool boot_module_valid=false;std::string boot_module{};postlain::product::AccessibilityPrefs a11y{};postlain::product::BootPresentation boot{};bool boot_started=false;uint32_t tip_seen=0;postlain::product::Tip shown_tip=postlain::product::Tip::None;std::string search_query{};postlain::product::UniversalSearch search{};postlain::product::SettingsUndo settings_undo{};size_t settings_focus=SIZE_MAX;postlain::product::GameHub games{};postlain::product::InstalledLibrary installed{};std::string launch_package{};postlain::product::MediaCatalog media{};postlain::product::ProductivityWorkspace workspace{};postlain::product::TechnologyCenter technology{};postlain::product::NotificationCenter notices{};postlain::product::SessionResume resume{};uint64_t session_seq=0;postlain::product::ModuleManager modules{};postlain::product::ModuleRuntime module_runtime{};postlain::product::DistributionTransaction distribution{&module_runtime};bool module_runtime_ready=false;bool distribution_pending=false;bool overlay_capability=false;bool notification_capability=false;};
 // Owner-thread only (Activity main thread); survives session recreation so retry streaks are bounded.
 postlain::product::RecoveryManager g_recovery;
 plf_string_view sv(const char*s){return{s,std::strlen(s)};}
@@ -63,7 +63,89 @@ pfu_element el_s(uint64_t k,uint64_t p,uint32_t kind,uint32_t flags,float x,floa
     auto e=el(k,p,kind,flags,x,y,w,h,"");e.label={l.data(),l.size()};return e;
 }
 // Labels are copied by reconcile, but the views must stay valid until then: callers reserve capacity first.
+
 const std::string& keep(std::vector<std::string>& t,std::string s){t.push_back(std::move(s));return t.back();}
+
+// Boot Module v1 is a bounded declarative payload. Core parses only presentation fields it owns;
+// malformed/missing values fall back locally without granting the module any capability.
+std::string boot_json_string(const std::string& json,const char* key,const char* fallback){
+    const std::string needle=std::string("\"")+key+"\"";
+    auto p=json.find(needle);if(p==std::string::npos)return fallback;
+    p=json.find(':',p+needle.size());if(p==std::string::npos)return fallback;
+    p=json.find('"',p+1);if(p==std::string::npos)return fallback;
+    std::string out;out.reserve(96);
+    for(++p;p<json.size()&&out.size()<512;++p){
+        const char c=json[p];if(c=='"')return out;
+        if(c=='\\'&&p+1<json.size()){const char n=json[++p];if(n=='n')out+='\n';else if(n=='t')out+='\t';else out+=n;}
+        else out+=c;
+    }
+    return fallback;
+}
+float boot_json_number(const std::string& json,const char* key,float fallback){
+    const std::string needle=std::string("\"")+key+"\"";
+    auto p=json.find(needle);if(p==std::string::npos)return fallback;
+    p=json.find(':',p+needle.size());if(p==std::string::npos)return fallback;
+    ++p;while(p<json.size()&&(json[p]==' '||json[p]=='\t'))++p;
+    char* end=nullptr;const float v=std::strtof(json.c_str()+p,&end);
+    return end==json.c_str()+p?fallback:v;
+}
+std::vector<std::string> boot_lines(const std::string& text,size_t max_codepoints,size_t max_lines){
+    std::vector<std::string> lines;std::string line;size_t cp=0,last_space=std::string::npos;
+    auto flush=[&](){if(!line.empty()){lines.push_back(line);line.clear();cp=0;last_space=std::string::npos;}};
+    for(size_t i=0;i<text.size()&&lines.size()<max_lines;){
+        const size_t start=i;unsigned char c=static_cast<unsigned char>(text[i]);size_t n=(c<0x80)?1:((c&0xE0)==0xC0?2:((c&0xF0)==0xE0?3:4));
+        if(i+n>text.size())n=1;
+        if(c=='\n'){flush();++i;continue;}
+        if(cp>=max_codepoints&&last_space!=std::string::npos){
+            std::string tail=line.substr(last_space+1);line.resize(last_space);flush();line=std::move(tail);
+            cp=0;for(size_t j=0;j<line.size();++j)if((static_cast<unsigned char>(line[j])&0xC0)!=0x80)++cp;
+            last_space=std::string::npos;
+        }
+        line.append(text,start,n);if(c==' ')last_space=line.size()-1;++cp;i+=n;
+    }
+    if(lines.size()<max_lines)flush();
+    return lines;
+}
+void boot_elements(R& r,std::vector<pfu_element>& e,std::vector<std::string>& text,float W,float H){
+    using namespace postlain::product;
+    const bool module=r.boot.visual_source()==BootVisualSource::Module&&r.boot_module_valid;
+    const std::string& j=r.boot_module;
+    const float inset=module?std::clamp(boot_json_number(j,"safe_horizontal_inset_dp",32.f),20.f,72.f):32.f;
+    const float maxw=module?std::clamp(boot_json_number(j,"content_max_width_dp",560.f),280.f,720.f):560.f;
+    const float content=std::min(W-2.f*inset,maxw);
+    const float x=(W-content)*.5f;
+    const auto phase=r.boot.phase();
+    if(phase==BootPhase::Warning){
+        const std::string title=module?boot_json_string(j,"title","CẢNH BÁO"):"CẢNH BÁO";
+        const std::string body=module?boot_json_string(j,"body","Sản phẩm này không phải là thuốc và không có tác dụng thay thế thuốc chữa bệnh"):"Sản phẩm này không phải là thuốc và không có tác dụng thay thế thuốc chữa bệnh";
+        e.push_back(el_s(2,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,x,.34f*H,content,64,keep(text,title)));
+        auto lines=boot_lines(body,std::max<size_t>(12,size_t(content/20.f)),3);
+        for(size_t i=0;i<lines.size();++i)e.push_back(el_s(3+i,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,x,.48f*H+float(i)*54.f,content,46,keep(text,lines[i])));
+    }else if(phase==BootPhase::Identity){
+        // Scope extraction to identity section so duplicate "title" keys never select Warning.
+        const auto ip=j.find("\"state\": \"identity\"");const std::string identity=ip==std::string::npos?j:j.substr(ip);
+        const std::string title=module?boot_json_string(identity,"title","Vui lòng xác minh để sử dụng dịch vụ"):"Vui lòng xác minh để sử dụng dịch vụ";
+        const std::string action=module?boot_json_string(identity,"action_label","Sign in with Google"):"Sign in with Google";
+        e.push_back(el_s(2,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,x,.31f*H,content,64,keep(text,title)));
+        const float buttonW=std::min(content,520.f),buttonX=(W-buttonW)*.5f;
+        e.push_back(el_s(4,1,PXC_COMPONENT_BUTTON,kFocusable,buttonX,.48f*H,buttonW,72,keep(text,action)));
+        const std::string policy="Bằng cách tiếp tục, bạn đồng ý với Điều khoản và Chính sách quyền riêng tư của POSTLAIN.";
+        auto lines=boot_lines(policy,std::max<size_t>(12,size_t(content/20.f)),3);
+        for(size_t i=0;i<lines.size();++i)e.push_back(el_s(20+i,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,x,.62f*H+float(i)*46.f,content,40,keep(text,lines[i])));
+    }else if(phase==BootPhase::Entry){
+        const auto ep=j.find("\"state\": \"entry\"");const std::string entry=ep==std::string::npos?j:j.substr(ep);
+        const std::string mark=module?boot_json_string(entry,"mark","P"):"P";
+        const char* promptKey=r.input.mode()==InputMode::Gamepad?"prompt_controller":"prompt_touch";
+        const char* fallback=r.input.mode()==InputMode::Gamepad?"Press O to enter":"Tap anywhere to enter";
+        const std::string prompt=module?boot_json_string(entry,promptKey,fallback):fallback;
+        e.push_back(el_s(2,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,x,.34f*H,content,100,keep(text,mark)));
+        e.push_back(el_s(3,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,x,.58f*H,content,48,keep(text,prompt)));
+    }else if(phase==BootPhase::Recovery){
+        e.push_back(el(2,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,x,.45f*H,content,70,"POSTLAIN is recovering"));
+    }
+    // Fallback is intentionally quiet: never expose internal recovery/debug labels in product UI.
+}
+
 constexpr uint64_t kKeyNoticeBase=7000,kKeyHubBase=6000,kKeyOverlay=36,kKeyNotifications=35,kKeyGameHub=31,kKeyMedia=33,kKeyWorkspace=34,kKeySpaceBase=5000,kKeyQuickPlay=32,kKeyGameBase=4000,kKeyUndo=89,kKeyIdentityRefresh=94,kKeyIdentityTransfer=95,kKeyIdentityReceive=96,kKeyIdentitySignOut=97,kKeySearchResultBase=3000,kKeySettingsList=53,kKeySettings=73,kKeySettingBase=80,kKeyMode=70,kKeyContinue=30,kKeyAdd=63,kKeyMore=64,kKeyOpen=1000,kKeyRemove=2000;
 constexpr uint32_t kFocusable=PXC_VISIBLE|PXC_FOCUSABLE|PXC_ACCESSIBLE;
 postlain::product::Layout current_layout(const R& r){return postlain::product::compute_layout(r.mode==postlain::product::ModePreference::Console?postlain::product::Mode::Console:postlain::product::Mode::Personal,r.w,r.h,r.a11y.ui_scale);}
@@ -254,7 +336,7 @@ plf_status controller_intent(R& r,postlain::product::ControllerAction action){
     return scene(r);
 }
 
-plf_status scene(R&r){if(!r.comp)return PLF_INVALID_STATE;if(!r.ui){r.uapi=pfu_get_api(PFU_ABI_MAJOR,PFU_ABI_MINOR);if(!r.uapi)return PLF_INCOMPATIBLE_SERVICE;auto s=r.uapi->create(r.comp,64,&r.ui);if(s!=PLF_OK)return s;}const bool console=r.mode==postlain::product::ModePreference::Console;const float W=float(r.w),H=float(r.h);pxc_visual_profile v{};v.struct_size=sizeof(v);v.background_rgba=postlain::product::kDeepBlack;v.contrast=r.high_contrast?1.28f:1.04f;v.saturation=1.0f;auto s=r.uapi->visual(r.ui,&v);if(s!=PLF_OK)return s;pxc_style st{};st.struct_size=sizeof(st);st.token_id=1;const auto grad=postlain::product::cinematic_gradient(0);st.color_start=grad.start;st.color_end=grad.end;st.gradient_angle=.38f;st.highlight=.18f;st.shadow=.30f;st.corner_radius=22;s=r.uapi->style(r.ui,&st);if(s!=PLF_OK)return s;std::vector<pfu_element> e;std::vector<std::string> text;text.reserve(16);e.push_back(el(1,0,PXC_COMPONENT_CARD,PXC_VISIBLE,0,0,W,H,"POSTLAIN"));if(r.first){const auto boot_phase=r.boot.phase();const bool module=r.boot.visual_source()==postlain::product::BootVisualSource::Module;if(boot_phase==postlain::product::BootPhase::Warning){e.push_back(el(2,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.12f*W,.34f*H,.76f*W,70,"CẢNH BÁO"));e.push_back(el(3,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.12f*W,.48f*H,.76f*W,44,"Sản phẩm này không phải là thuốc"));e.push_back(el(7,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.12f*W,.58f*H,.76f*W,44,"và không có tác dụng thay thế thuốc chữa bệnh"));}else if(boot_phase==postlain::product::BootPhase::Identity){e.push_back(el(2,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.12f*W,.32f*H,.76f*W,70,"Vui lòng xác minh để sử dụng dịch vụ"));e.push_back(el(4,1,PXC_COMPONENT_BUTTON,kFocusable,.12f*W,.52f*H,std::min(420.f,.76f*W),72,"Sign in with Google"));e.push_back(el(5,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.12f*W,.66f*H,.76f*W,40,"Bằng cách tiếp tục, bạn đồng ý với chính sách của POSTLAIN."));}else if(boot_phase==postlain::product::BootPhase::Entry){e.push_back(el(2,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.12f*W,.34f*H,.76f*W,100,"P"));e.push_back(el_s(3,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.12f*W,.58f*H,.76f*W,48,keep(text,r.input.mode()==postlain::product::InputMode::Gamepad?"Press O to enter":"Tap anywhere to enter")));}else if(boot_phase==postlain::product::BootPhase::Recovery)e.push_back(el(2,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.12f*W,.45f*H,.76f*W,70,"POSTLAIN is recovering"));if(!module)e.push_back(el(6,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.12f*W,.92f*H,.76f*W,28,"Safe boot"));}else {pfn_snapshot route{};route.struct_size=sizeof(route);s=r.napi->snapshot(r.nav,&route);if(s!=PLF_OK)return s;if(route.current_route==2){library_elements(r,e,text);}else if(route.current_route==3){technology_elements(r,e,text);}else if(route.current_route==4){hub_elements(r,e,text);}else if(route.current_route==5){settings_elements(r,e,text);}else if(route.current_route==9){notification_elements(r,e,text);}else if(route.current_route==6){game_elements(r,e,text);}else if(route.current_route==7){space_elements(r,e,text,true);}else if(route.current_route==8){space_elements(r,e,text,false);}else if(route.current_route!=1){const char* labels[]={"","","Universal Library","Technology Center","Universal Hub"};const char* states[]={"","","Choose a file using Android permissions","Adaptive render resolution is active","Open system controls with your permission"};auto id=route.current_route;if(id<2||id>4)return PLF_INVALID_STATE;e.push_back(el(60,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.08f*W,.12f*H,.84f*W,52,labels[id]));e.push_back(el(61,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.08f*W,.33f*H,.84f*W,55,states[id]));e.push_back(el(63,1,PXC_COMPONENT_BUTTON,PXC_VISIBLE|PXC_FOCUSABLE|PXC_ACCESSIBLE,.08f*W,.48f*H,.84f*W,.16f*H,id==2?"Choose file":id==3?(r.high_contrast?"High contrast: On":"High contrast: Off"):"Android settings"));e.push_back(el(62,1,PXC_COMPONENT_BUTTON,PXC_VISIBLE|PXC_FOCUSABLE|PXC_ACCESSIBLE,.08f*W,.70f*H,.84f*W,.16f*H,"Back to Home"));}else if(console){e.push_back(el(10,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.06f*W,.06f*H,.4f*W,52,"POSTLAIN"));e.push_back(el(11,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.06f*W,.14f*H,.75f*W,36,"HOME     LIBRARY     TECHNOLOGY"));e.push_back(el(kKeyMode,1,PXC_COMPONENT_BUTTON,kFocusable,.72f*W,.06f*H,.22f*W,.08f*H,"Switch to Personal"));e.push_back(el(kKeySettings,1,PXC_COMPONENT_BUTTON,kFocusable,.48f*W,.06f*H,.22f*W,.08f*H,"Settings"));const char*l[]={"Library","Technology Center","Universal Hub"};for(uint32_t i=0;i<3;i++)e.push_back(el(20+i,1,PXC_COMPONENT_CARD,PXC_VISIBLE|PXC_FOCUSABLE|PXC_ACCESSIBLE,.06f*W+i*.30f*W,.32f*H,.27f*W,.38f*H,l[i]));e.push_back(el(kKeyGameHub,1,PXC_COMPONENT_BUTTON,kFocusable,.06f*W,.74f*H,.40f*W,.08f*H,"Game Hub"));if(const auto* cont=r.lib.continue_entry()){text.reserve(1);e.push_back(el_s(kKeyContinue,1,PXC_COMPONENT_BUTTON,kFocusable,.48f*W,.74f*H,.46f*W,.08f*H,keep(text,ascii_label("Continue: "+cont->title,label_chars(.46f*W)))));}else e.push_back(el(30,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.06f*W,.86f*H,.85f*W,32,"Select a destination"));}else{e.push_back(el(40,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.08f*W,.06f*H,.84f*W,52,"POSTLAIN"));e.push_back(el(41,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.08f*W,.15f*H,.84f*W,34,"Personal Mode"));e.push_back(el(kKeyMode,1,PXC_COMPONENT_BUTTON,kFocusable,.08f*W,.84f*H,.84f*W,.06f*H,"Switch to Console"));const char*l[]={"Library","Game Hub","POSTLAIN MEDIA","Workspace","Technology","Universal Hub","Settings"};const uint64_t keys[]={50,kKeyGameHub,kKeyMedia,kKeyWorkspace,51,52,kKeySettingsList};for(uint32_t i=0;i<7;i++)e.push_back(el(keys[i],1,PXC_COMPONENT_BUTTON,PXC_VISIBLE|PXC_FOCUSABLE|PXC_ACCESSIBLE,.08f*W,.20f*H+i*.085f*H,.84f*W,.065f*H,l[i]));if(const auto* cont=r.lib.continue_entry()){text.reserve(1);e.push_back(el_s(kKeyContinue,1,PXC_COMPONENT_BUTTON,kFocusable,.08f*W,.74f*H,.84f*W,.08f*H,keep(text,ascii_label("Continue: "+cont->title,label_chars(.84f*W)))));}}}if(!r.first){pfn_snapshot tip_route{};tip_route.struct_size=sizeof(tip_route);
+plf_status scene(R&r){if(!r.comp)return PLF_INVALID_STATE;if(!r.ui){r.uapi=pfu_get_api(PFU_ABI_MAJOR,PFU_ABI_MINOR);if(!r.uapi)return PLF_INCOMPATIBLE_SERVICE;auto s=r.uapi->create(r.comp,64,&r.ui);if(s!=PLF_OK)return s;}const bool console=r.mode==postlain::product::ModePreference::Console;const float W=float(r.w),H=float(r.h);pxc_visual_profile v{};v.struct_size=sizeof(v);v.background_rgba=postlain::product::kDeepBlack;v.contrast=r.high_contrast?1.28f:1.04f;v.saturation=1.0f;auto s=r.uapi->visual(r.ui,&v);if(s!=PLF_OK)return s;pxc_style st{};st.struct_size=sizeof(st);st.token_id=1;const auto grad=postlain::product::cinematic_gradient(0);st.color_start=grad.start;st.color_end=grad.end;st.gradient_angle=.38f;st.highlight=.18f;st.shadow=.30f;st.corner_radius=22;s=r.uapi->style(r.ui,&st);if(s!=PLF_OK)return s;std::vector<pfu_element> e;std::vector<std::string> text;text.reserve(16);e.push_back(el(1,0,PXC_COMPONENT_CARD,PXC_VISIBLE,0,0,W,H,"POSTLAIN"));if(r.first){boot_elements(r,e,text,W,H);}else {pfn_snapshot route{};route.struct_size=sizeof(route);s=r.napi->snapshot(r.nav,&route);if(s!=PLF_OK)return s;if(route.current_route==2){library_elements(r,e,text);}else if(route.current_route==3){technology_elements(r,e,text);}else if(route.current_route==4){hub_elements(r,e,text);}else if(route.current_route==5){settings_elements(r,e,text);}else if(route.current_route==9){notification_elements(r,e,text);}else if(route.current_route==6){game_elements(r,e,text);}else if(route.current_route==7){space_elements(r,e,text,true);}else if(route.current_route==8){space_elements(r,e,text,false);}else if(route.current_route!=1){const char* labels[]={"","","Universal Library","Technology Center","Universal Hub"};const char* states[]={"","","Choose a file using Android permissions","Adaptive render resolution is active","Open system controls with your permission"};auto id=route.current_route;if(id<2||id>4)return PLF_INVALID_STATE;e.push_back(el(60,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.08f*W,.12f*H,.84f*W,52,labels[id]));e.push_back(el(61,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.08f*W,.33f*H,.84f*W,55,states[id]));e.push_back(el(63,1,PXC_COMPONENT_BUTTON,PXC_VISIBLE|PXC_FOCUSABLE|PXC_ACCESSIBLE,.08f*W,.48f*H,.84f*W,.16f*H,id==2?"Choose file":id==3?(r.high_contrast?"High contrast: On":"High contrast: Off"):"Android settings"));e.push_back(el(62,1,PXC_COMPONENT_BUTTON,PXC_VISIBLE|PXC_FOCUSABLE|PXC_ACCESSIBLE,.08f*W,.70f*H,.84f*W,.16f*H,"Back to Home"));}else if(console){e.push_back(el(10,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.06f*W,.06f*H,.4f*W,52,"POSTLAIN"));e.push_back(el(11,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.06f*W,.14f*H,.75f*W,36,"HOME     LIBRARY     TECHNOLOGY"));e.push_back(el(kKeyMode,1,PXC_COMPONENT_BUTTON,kFocusable,.72f*W,.06f*H,.22f*W,.08f*H,"Switch to Personal"));e.push_back(el(kKeySettings,1,PXC_COMPONENT_BUTTON,kFocusable,.48f*W,.06f*H,.22f*W,.08f*H,"Settings"));const char*l[]={"Library","Technology Center","Universal Hub"};for(uint32_t i=0;i<3;i++)e.push_back(el(20+i,1,PXC_COMPONENT_CARD,PXC_VISIBLE|PXC_FOCUSABLE|PXC_ACCESSIBLE,.06f*W+i*.30f*W,.32f*H,.27f*W,.38f*H,l[i]));e.push_back(el(kKeyGameHub,1,PXC_COMPONENT_BUTTON,kFocusable,.06f*W,.74f*H,.40f*W,.08f*H,"Game Hub"));if(const auto* cont=r.lib.continue_entry()){text.reserve(1);e.push_back(el_s(kKeyContinue,1,PXC_COMPONENT_BUTTON,kFocusable,.48f*W,.74f*H,.46f*W,.08f*H,keep(text,ascii_label("Continue: "+cont->title,label_chars(.46f*W)))));}else e.push_back(el(30,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.06f*W,.86f*H,.85f*W,32,"Select a destination"));}else{e.push_back(el(40,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.08f*W,.06f*H,.84f*W,52,"POSTLAIN"));e.push_back(el(41,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.08f*W,.15f*H,.84f*W,34,"Personal Mode"));e.push_back(el(kKeyMode,1,PXC_COMPONENT_BUTTON,kFocusable,.08f*W,.84f*H,.84f*W,.06f*H,"Switch to Console"));const char*l[]={"Library","Game Hub","POSTLAIN MEDIA","Workspace","Technology","Universal Hub","Settings"};const uint64_t keys[]={50,kKeyGameHub,kKeyMedia,kKeyWorkspace,51,52,kKeySettingsList};for(uint32_t i=0;i<7;i++)e.push_back(el(keys[i],1,PXC_COMPONENT_BUTTON,PXC_VISIBLE|PXC_FOCUSABLE|PXC_ACCESSIBLE,.08f*W,.20f*H+i*.085f*H,.84f*W,.065f*H,l[i]));if(const auto* cont=r.lib.continue_entry()){text.reserve(1);e.push_back(el_s(kKeyContinue,1,PXC_COMPONENT_BUTTON,kFocusable,.08f*W,.74f*H,.84f*W,.08f*H,keep(text,ascii_label("Continue: "+cont->title,label_chars(.84f*W)))));}}}if(!r.first){pfn_snapshot tip_route{};tip_route.struct_size=sizeof(tip_route);
         if(r.napi->snapshot(r.nav,&tip_route)==PLF_OK&&tip_route.current_route==1){
             r.shown_tip=postlain::product::next_tip(postlain::product::TipContext::Home,r.tip_seen);
             if(r.shown_tip!=postlain::product::Tip::None)
@@ -291,8 +373,9 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_postlain_launcher_PostlainActivity_n
     if(bootModule){
         const char* raw=env->GetStringUTFChars(bootModule,nullptr);
         if(raw){
-            const std::string module(raw);
+            r->boot_module.assign(raw);
             env->ReleaseStringUTFChars(bootModule,raw);
+            const std::string& module=r->boot_module;
             r->boot_module_valid=module.size()<=65536&&
                 module.find("\"schema\": \"postlain.boot.v1\"")!=std::string::npos&&
                 module.find("\"id\": \"postlain.boot\"")!=std::string::npos&&
