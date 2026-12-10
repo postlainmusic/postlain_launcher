@@ -140,12 +140,8 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         surface.setFocusableInTouchMode(true);
         root.addView(surface,new FrameLayout.LayoutParams(-1,-1));
         diagnostic=new TextView(this);
-        diagnostic.setTextColor(Color.WHITE);
-        diagnostic.setBackgroundColor(0xD010141C);
-        diagnostic.setTextSize(14f);
-        diagnostic.setPadding(24,24,24,24);
-        diagnostic.setText("POSTLAIN Developer Preview\nStarting native experience...");
-        root.addView(diagnostic,new FrameLayout.LayoutParams(-1,-2));
+        diagnostic.setVisibility(View.GONE);
+        root.addView(diagnostic,new FrameLayout.LayoutParams(1,1));
         setContentView(root);
         identityIo=Executors.newSingleThreadExecutor();
         identityClient=new PostlainNativeIdentityClient(this,identityIo,getMainExecutor());
@@ -303,8 +299,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         renderH=Math.max(1,h);
         hasPresentedFrame=false;
         faulted=false;
-        diagnostic.setText("POSTLAIN Developer Preview\nPreparing "+renderW+"x"+renderH);
-        diagnostic.setVisibility(View.VISIBLE);
+        diagnostic.setVisibility(View.GONE);
         startForSurfaceIfReady();
     }
 
@@ -333,16 +328,13 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         Log.e(TAG,where+" status "+status);
         int component=componentFor(where);
         int action=nativeLoaded?nativeRecover(component,status):3;
+        // Never replace the startup splash with recovery/debug UI. A bounded retry is silent.
+        diagnostic.setVisibility(View.GONE);
         if(action==0&&!destroyed&&surfaceW>0&&surfaceH>0){
-            diagnostic.setText(nativeRecoveryMessage(component,0));
-            diagnostic.setVisibility(View.VISIBLE);
             diagnostic.post(()->{if(!destroyed)restartForDimensions(surfaceW,surfaceH);});
             return;
         }
-        diagnostic.setVisibility(View.VISIBLE);
-        String detail=nativeLoaded?nativeDiagnostics():"";
-        diagnostic.setText(nativeLoaded?nativeRecoveryMessage(component,action)+"\n\n"+where+" status "+status+"\n"+detail
-                :"POSTLAIN runtime error\n"+where+" status "+status);
+        Log.e(TAG,"runtime stopped component="+component+" action="+action);
     }
     private void handleProductAction(){
         if(handle==0)return;
