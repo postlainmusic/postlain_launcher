@@ -53,7 +53,10 @@ final class LauncherdataStore {
    syncDir(activeDir);return true;
   }catch(IOException|RuntimeException e){return false;}
  }
- static String activePrivateText(Context context,String id,int maxBytes){return activePrivateText(privateModules(context),id,maxBytes);}
+ static final class ActiveModuleText{final String text;final boolean legacy;ActiveModuleText(String t,boolean l){text=t;legacy=l;}}
+ static ActiveModuleText activeModuleText(Context context,String id,int maxBytes){return activeModuleText(privateModules(context),id,maxBytes);}
+ static ActiveModuleText activeModuleText(File base,String id,int maxBytes){String text=activePrivateText(base,id,maxBytes);if(text==null)return null;try{File active=contained(contained(base.getCanonicalFile(),"Modules"),id);return new ActiveModuleText(text,active.isFile());}catch(IOException|RuntimeException e){return null;}}
+ static String activePrivateText(Context context,String id,int maxBytes){ActiveModuleText x=activeModuleText(context,id,maxBytes);return x==null?null:x.text;}
  static String activePrivateText(File base,String id,int maxBytes){
   if(!safe(id)||maxBytes<=0)return null;
   try{
