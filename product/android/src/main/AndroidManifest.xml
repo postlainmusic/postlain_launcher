@@ -6,7 +6,7 @@
  <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>
  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
  <application android:label="POSTLAIN" android:icon="@drawable/postlain_appicon" android:theme="@style/PostlainTheme" android:allowBackup="false" android:supportsRtl="true">
-  <activity android:name=".PostlainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
+  <activity android:name=".PostlainActivity" android:exported="true" android:screenOrientation="sensorLandscape" android:configChanges="orientation|screenSize|keyboardHidden">
    <intent-filter>
     <action android:name="android.intent.action.MAIN"/>
     <category android:name="android.intent.category.LAUNCHER"/>
