@@ -101,7 +101,7 @@ final class LauncherdataStore {
  }
  static boolean privateCandidatePending(Context c,String id){if(!safe(id))return false;try{return contained(contained(privateModules(c),"Modules"),".previous-"+id).exists();}catch(IOException|RuntimeException e){return false;}}
  static boolean confirmPrivateHealthy(Context c,String id){
-  if(!safe(id))return false;try{File dir=contained(privateModules(c),"Modules"),active=contained(dir,id),old=contained(dir,".previous-"+id);if(!active.exists())return false;if(old.exists())ModulePackage.deleteTree(old);android.content.SharedPreferences p=c.getSharedPreferences("verified_assets",0);p.edit().remove("previous:"+id).apply();syncDir(dir);return true;}catch(IOException|RuntimeException e){return false;}
+  if(!safe(id))return false;try{File dir=contained(privateModules(c),"Modules"),active=contained(dir,id),old=contained(dir,".previous-"+id);if(!active.exists())return false;if(old.exists())ModulePackage.deleteTree(old);android.content.SharedPreferences p=c.getSharedPreferences("verified_assets",0);if(!p.edit().remove("previous:"+id).commit())return false;syncDir(dir);return true;}catch(IOException|RuntimeException e){return false;}
  }
  static boolean recoverPrivateCandidate(Context c,String id){return !privateCandidatePending(c,id)||rollbackPrivate(c,id);}
  static boolean rollbackPrivate(Context context,String id){return rollbackPrivate(privateModules(context),id);}
