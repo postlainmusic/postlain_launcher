@@ -345,7 +345,11 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         if(startupCandidatePending){
             if(!LauncherdataStore.recoverCrashLoopCandidate(this,"postlain.startup",2)){fail("startup crash-loop rollback",1);return;}
             startupCandidatePending=LauncherdataStore.privateCandidatePending(this,"postlain.startup");
-            if(startupCandidatePending&&LauncherdataStore.beginPrivateCandidateBoot(this,"postlain.startup")<1){fail("startup health marker",1);return;}
+            // Count one candidate attempt per Activity/process launch, not every Surface resize
+            // or immediate post-download handoff. Re-entering createSession() in the same launch
+            // must not manufacture a crash-loop and quarantine a freshly installed Startup.
+            if(startupCandidatePending&&LauncherdataStore.privateCandidateBootAttempts(this,"postlain.startup")==0&&
+                    LauncherdataStore.beginPrivateCandidateBoot(this,"postlain.startup")<1){fail("startup health marker",1);return;}
         }
         LauncherdataStore.ActiveModuleText startupActive=LauncherdataStore.activeModuleText(this,"postlain.startup",64*1024);
         if(startupCandidatePending&&startupActive==null){
