@@ -9,6 +9,7 @@
 namespace postlain::product {
 struct ModuleImageAsset{std::string module_id,path,sha256;uint64_t revision=0;uint32_t width=0,height=0;std::vector<uint8_t> rgba8;};
 class ModuleAssetProvider final{
+ struct Usage{std::string module_id,path;uint64_t bytes=0;};std::vector<Usage> usage_{};
  ResourceResolver* resolver_=nullptr;const ModuleManager* modules_=nullptr;
  [[nodiscard]] const ManagedModule* module(std::string_view id)const noexcept;
 public:
