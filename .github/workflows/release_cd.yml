@@ -1,23 +1,26 @@
 name: POSTLAIN Production Release CD
 
 on:
+  workflow_run:
+    workflows: ["POSTLAIN Intelligent Build and Optional APK"]
+    types: [completed]
   workflow_dispatch:
     inputs:
       version_code:
-        description: 'Strictly increasing Android versionCode'
-        required: true
+        description: 'Emergency/manual Android versionCode override'
+        required: false
         type: number
       channel:
-        description: 'Release channel'
-        required: true
+        description: 'Emergency/manual release channel'
+        required: false
         type: choice
         options: [stable, beta, experimental]
         default: stable
       publish:
-        description: 'Publish immutable artifact and signed catalog to production R2'
-        required: true
+        description: 'Emergency/manual production publish'
+        required: false
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: read
@@ -28,6 +31,11 @@ concurrency:
 
 jobs:
   qualify-build-release:
+    if: >
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main') ||
+      github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     environment: production
@@ -37,7 +45,7 @@ jobs:
 
       - name: Validate release inputs
         env:
-          VERSION: ${{ inputs.version_code }}
+          VERSION: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.run_number || inputs.version_code }}
           ORIGIN: ${{ vars.POSTLAIN_DISTRIBUTION_ORIGIN }}
           KEY_ID: ${{ vars.POSTLAIN_CATALOG_KEY_ID }}
         run: |
@@ -45,7 +53,7 @@ jobs:
           [[ "$ORIGIN" == https://?* && -n "$KEY_ID" ]] || { echo "::error::Check distribution origin and catalog key ID"; exit 1; }
 
       - name: Check publishing credentials
-        if: inputs.publish == true
+        if: github.event_name == 'workflow_run' || inputs.publish == true
         env:
           TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -150,14 +158,14 @@ jobs:
           [[ "$ORIGIN" == https://* ]] && test -n "$KEY_ID" && test -n "$PUBLIC_KEY"
           gradle -p product/android assembleRelease --build-cache --no-daemon \
             -PpostlainDistributionOrigin="$ORIGIN" -PpostlainCatalogKeyId="$KEY_ID" -PpostlainCatalogPublicKey="$PUBLIC_KEY" \
-            -PpostlainVersionCode="${{ inputs.version_code }}" -PpostlainVersionName="1.0.${{ inputs.version_code }}"
+            -PpostlainVersionCode="${{ github.event_name == 'workflow_run' && github.event.workflow_run.run_number || inputs.version_code }}" -PpostlainVersionName="1.0.${{ github.event_name == 'workflow_run' && github.event.workflow_run.run_number || inputs.version_code }}"
 
       - name: Verify APK and create signed catalog
         id: release
         shell: bash
         env:
-          VERSION: ${{ inputs.version_code }}
-          CHANNEL: ${{ inputs.channel || 'stable' }}
+          VERSION: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.run_number || inputs.version_code }}
+          CHANNEL: ${{ github.event_name == 'workflow_run' && 'stable' || inputs.channel || 'stable' }}
         run: |
           set -euo pipefail
           shopt -s nullglob
@@ -182,7 +190,7 @@ jobs:
       - name: Upload release candidate evidence
         uses: actions/upload-artifact@v4
         with:
-          name: POSTLAIN-Production-Release-Candidate-${{ inputs.version_code }}
+          name: POSTLAIN-Production-Release-Candidate-${{ github.event_name == 'workflow_run' && github.event.workflow_run.run_number || inputs.version_code }}
           path: |
             ${{ runner.temp }}/release/postlain.apk
             ${{ runner.temp }}/release/catalog.json
@@ -190,7 +198,7 @@ jobs:
           retention-days: 30
 
       - name: Publish immutable artifact, history, then catalog pointer
-        if: inputs.publish == true
+        if: github.event_name == 'workflow_run' || inputs.publish == true
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -206,7 +214,7 @@ jobs:
           echo "Published artifact first, immutable catalog history second, live catalog pointer last." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Verify published production endpoints
-        if: inputs.publish == true
+        if: github.event_name == 'workflow_run' || inputs.publish == true
         shell: bash
         env:
           ORIGIN: ${{ vars.POSTLAIN_DISTRIBUTION_ORIGIN }}
