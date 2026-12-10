@@ -49,6 +49,62 @@ jobs:
           "$BUILD_TOOLS/apksigner" verify --verbose --print-certs /tmp/postlain-runtime.apk
           sha256sum /tmp/postlain-runtime.apk
 
+      - name: Prepare runtime probe
+        shell: bash
+        run: |
+          cat > /tmp/postlain-runtime-probe.sh <<'PROBE'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          PKG='com.postlain.launcher'
+          ACT='com.postlain.launcher/.PostlainActivity'
+          EVIDENCE="$GITHUB_WORKSPACE/runtime-evidence"
+          mkdir -p "$EVIDENCE"
+
+          adb wait-for-device
+          for i in $(seq 1 90); do
+            [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+            sleep 2
+          done
+          [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]
+          adb shell input keyevent 82 || true
+
+          adb logcat -c
+          adb uninstall "$PKG" >/dev/null 2>&1 || true
+          adb install -r -t /tmp/postlain-runtime.apk
+          adb shell am force-stop "$PKG"
+          adb shell am start -W -n "$ACT" | tee "$EVIDENCE/am-start.txt"
+          sleep 12
+          adb logcat -d -v threadtime > "$EVIDENCE/logcat-first-launch.txt"
+          adb logcat -b crash -d -v threadtime > "$EVIDENCE/crash-first-launch.txt" || true
+          PID="$(adb shell pidof "$PKG" | tr -d '\r' || true)"
+          if [ -z "$PID" ]; then
+            echo "POSTLAIN process died during first launch"
+            grep -E -i 'FATAL EXCEPTION|AndroidRuntime|SIGSEGV|SIGABRT|Fatal signal|Abort message|UnsatisfiedLinkError|postlain' "$EVIDENCE/logcat-first-launch.txt" | tail -300 || true
+            exit 21
+          fi
+
+          adb shell input keyevent KEYCODE_HOME
+          sleep 2
+          adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
+          sleep 8
+          PID="$(adb shell pidof "$PKG" | tr -d '\r' || true)"
+          [ -n "$PID" ] || { echo "POSTLAIN process died after foreground restore"; exit 22; }
+
+          adb shell am force-stop "$PKG"
+          adb shell am start -W -n "$ACT" | tee "$EVIDENCE/am-relaunch.txt"
+          sleep 8
+          adb logcat -d -v threadtime > "$EVIDENCE/logcat-full.txt"
+          adb logcat -b crash -d -v threadtime > "$EVIDENCE/crash-full.txt" || true
+          PID="$(adb shell pidof "$PKG" | tr -d '\r' || true)"
+          [ -n "$PID" ] || { echo "POSTLAIN process died after relaunch"; exit 23; }
+          if grep -E -i 'FATAL EXCEPTION.*com\.postlain\.launcher|Fatal signal.*postlain|SIGSEGV|SIGABRT|UnsatisfiedLinkError' "$EVIDENCE/logcat-full.txt"; then
+            echo "POSTLAIN fatal runtime evidence detected"
+            exit 24
+          fi
+          echo "POSTLAIN emulator runtime survived"
+          PROBE
+          chmod +x /tmp/postlain-runtime-probe.sh
+
       - name: Enable KVM
         shell: bash
         run: |
@@ -65,41 +121,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: |
-            set -euo pipefail
-            PKG=com.postlain.launcher
-            ACT=com.postlain.launcher/.PostlainActivity
-            mkdir -p runtime-evidence
-            adb logcat -c
-            adb shell pm clear "$PKG" >/dev/null 2>&1 || true
-            adb install -r -t /tmp/postlain-runtime.apk
-            adb shell am force-stop "$PKG"
-            adb shell am start -W -n "$ACT" | tee runtime-evidence/am-start.txt
-            sleep 12
-            adb logcat -d -v threadtime > runtime-evidence/logcat-first-launch.txt
-            adb logcat -b crash -d -v threadtime > runtime-evidence/crash-first-launch.txt || true
-            PID="$(adb shell pidof "$PKG" | tr -d '\r' || true)"
-            if [ -z "$PID" ]; then
-              echo "POSTLAIN process died during first launch"
-              grep -E -i 'FATAL EXCEPTION|AndroidRuntime|SIGSEGV|SIGABRT|Fatal signal|Abort message|UnsatisfiedLinkError|postlain' runtime-evidence/logcat-first-launch.txt | tail -250 || true
-              exit 21
-            fi
-            adb shell input keyevent KEYCODE_HOME
-            sleep 2
-            adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
-            sleep 8
-            adb shell am force-stop "$PKG"
-            adb shell am start -W -n "$ACT" | tee runtime-evidence/am-relaunch.txt
-            sleep 8
-            adb logcat -d -v threadtime > runtime-evidence/logcat-full.txt
-            adb logcat -b crash -d -v threadtime > runtime-evidence/crash-full.txt || true
-            PID="$(adb shell pidof "$PKG" | tr -d '\r' || true)"
-            test -n "$PID" || { echo "POSTLAIN process died after lifecycle/relaunch"; exit 22; }
-            if grep -E -i 'FATAL EXCEPTION.*com\.postlain\.launcher|Fatal signal.*postlain|SIGSEGV|SIGABRT|UnsatisfiedLinkError' runtime-evidence/logcat-full.txt; then
-              echo "POSTLAIN fatal runtime evidence detected"
-              exit 23
-            fi
-            echo "POSTLAIN emulator runtime survived"
+          script: bash /tmp/postlain-runtime-probe.sh
 
       - name: Upload runtime evidence
         if: always()
