@@ -238,7 +238,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         if(destroyed)return false;
         try{
             switch(action){
-                case HOST_ACTION_GOOGLE_SIGN_IN:startIdentitySignIn();return true;
+                case HOST_ACTION_GOOGLE_SIGN_IN:if(identityBusy||identityUnlocked||identityClient==null)return false;startIdentitySignIn();return true;
                 case HOST_ACTION_OPEN_URL:
                     if(payload==null)return false;
                     Uri uri=Uri.parse(payload);
@@ -251,7 +251,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
                     if(missing.length>0){requestPermissions(missing,PostlainPermissionCenter.RUNTIME_REQUEST);return true;}
                     return permissionCenter.requestNextSpecial();
                 case HOST_ACTION_SETTINGS:startActivity(new Intent(Settings.ACTION_SETTINGS));return true;
-                case HOST_ACTION_INSTALL_UPDATE:installProductUpdate();return true;
+                case HOST_ACTION_INSTALL_UPDATE:if(productUpdates==null)return false;installProductUpdate();return true;
                 case HOST_ACTION_ENTER:
                 case HOST_ACTION_HOME:return handle!=0;
                 default:return false;
