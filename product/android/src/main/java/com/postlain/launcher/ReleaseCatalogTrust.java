@@ -9,11 +9,17 @@ import java.security.spec.X509EncodedKeySpec;
 final class ReleaseCatalogTrust {
  private static final String KEY_ID=BuildConfig.POSTLAIN_CATALOG_KEY_ID;
  private static final String SPKI_B64=BuildConfig.POSTLAIN_CATALOG_PUBLIC_KEY;
+ private static final String PREVIOUS_KEY_ID=BuildConfig.POSTLAIN_CATALOG_PREVIOUS_KEY_ID;
+ private static final String PREVIOUS_SPKI_B64=BuildConfig.POSTLAIN_CATALOG_PREVIOUS_PUBLIC_KEY;
  static boolean provisioned(){return KEY_ID!=null&&!KEY_ID.isEmpty()&&SPKI_B64!=null&&!SPKI_B64.isEmpty();}
  static String keyId(){if(!provisioned())throw new SecurityException("catalog release key not provisioned");return KEY_ID;}
  static boolean verify(byte[] payload,byte[] signature)throws Exception{
   if(!provisioned()||payload==null||signature==null||signature.length!=64)throw new SecurityException("missing catalog trust context");
-  byte[] spki=Base64.decode(SPKI_B64,Base64.NO_WRAP);
+  if(verifyWith(SPKI_B64,payload,signature))return true;
+  return PREVIOUS_KEY_ID!=null&&!PREVIOUS_KEY_ID.isEmpty()&&PREVIOUS_SPKI_B64!=null&&!PREVIOUS_SPKI_B64.isEmpty()&&verifyWith(PREVIOUS_SPKI_B64,payload,signature);
+ }
+ private static boolean verifyWith(String encoded,byte[] payload,byte[] signature)throws Exception{
+  byte[] spki=Base64.decode(encoded,Base64.NO_WRAP);
   PublicKey key=KeyFactory.getInstance("Ed25519").generatePublic(new X509EncodedKeySpec(spki));
   Signature verifier=Signature.getInstance("Ed25519");verifier.initVerify(key);verifier.update(payload);return verifier.verify(signature);
  }
