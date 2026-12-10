@@ -1,15 +1,24 @@
 #!/usr/bin/env python3
-import argparse,json,pathlib,zipfile
+import argparse,hashlib,json,pathlib,zipfile
+
+def fail(msg): raise SystemExit(msg)
 def main():
  p=argparse.ArgumentParser();p.add_argument("--manifest",required=True);p.add_argument("--module-dir",required=True);p.add_argument("--output",required=True);a=p.parse_args()
  root=pathlib.Path(a.module_dir).resolve(); manifest=pathlib.Path(a.manifest).resolve()
- data=json.loads(manifest.read_text(encoding="utf-8")); files=[("manifest.json",manifest)]
- for x in data.get("assets",[]): 
-  rel=x["path"]; src=(root/rel).resolve()
-  if root not in src.parents or not src.is_file(): raise SystemExit("unsafe or missing asset: "+rel)
-  files.append((rel,src))
- names=[n for n,_ in files]
- if len(names)!=len(set(names)): raise SystemExit("duplicate package path")
+ data=json.loads(manifest.read_text(encoding="utf-8"))
+ if data.get("package_format",1)!=1: fail("unsupported package_format")
+ if not isinstance(data.get("version"),int) or data["version"]<=0 or data.get("contract_version")!=1: fail("invalid module contract")
+ files=[("manifest.json",manifest)]; seen={"manifest.json"}
+ for x in data.get("assets",[]):
+  rel=x.get("path"); sha=str(x.get("sha256","")).lower(); size=x.get("byte_size")
+  if not isinstance(rel,str) or not rel or len(rel)>256 or rel.startswith("/") or rel.endswith("/") or ".." in rel or "\\" in rel or ":" in rel: fail("unsafe asset path")
+  src=(root/rel).resolve()
+  if root not in src.parents or not src.is_file() or src.is_symlink(): fail("unsafe or missing asset: "+rel)
+  raw=src.read_bytes(); actual=hashlib.sha256(raw).hexdigest()
+  if not isinstance(size,int) or size<=0 or size!=len(raw): fail("asset byte_size mismatch: "+rel)
+  if len(sha)!=64 or actual!=sha: fail("asset sha256 mismatch: "+rel)
+  if rel in seen: fail("duplicate package path")
+  seen.add(rel);files.append((rel,src))
  out=pathlib.Path(a.output);out.parent.mkdir(parents=True,exist_ok=True)
  with zipfile.ZipFile(out,"w",compression=zipfile.ZIP_DEFLATED,compresslevel=9) as z:
   for name,src in sorted(files):
