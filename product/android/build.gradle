@@ -40,7 +40,9 @@ android {
   debug { debuggable true }
   release {
    debuggable false
-   minifyEnabled false
+   minifyEnabled true
+   shrinkResources true
+   proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
    if(System.getenv('POSTLAIN_ANDROID_KEYSTORE_FILE')) signingConfig signingConfigs.release
   }
  }
