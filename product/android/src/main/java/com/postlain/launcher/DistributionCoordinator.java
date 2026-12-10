@@ -107,7 +107,8 @@ final class DistributionCoordinator {
   if(!v.id.matches("[A-Za-z0-9_.-]{1,128}")||issuer.isEmpty()||v.version<=current||v.size<=0||v.digest<=0||
      v.sha256.length()!=64||!v.sha256.matches("[0-9a-f]{64}")||v.minimumAbi>abi||v.kind<0||v.kind>2||
      channel<1||channel>3||v.capabilities<0||brand<0)throw new SecurityException("catalog policy");
-  if(!DistributionPolicy.allows(v.kind,issuer,v.capabilities,brand,BuildConfig.POSTLAIN_ALLOWED_MODULE_CAPABILITIES,BuildConfig.POSTLAIN_PROTECTED_BRAND_ID))
+  boolean startupOwnerArtifact="postlain.startup".equals(v.id)&&v.kind==0&&"postlain".equals(issuer)&&brand==0&&v.capabilities==0;
+  if(!startupOwnerArtifact&&!DistributionPolicy.allows(v.kind,issuer,v.capabilities,brand,BuildConfig.POSTLAIN_ALLOWED_MODULE_CAPABILITIES,BuildConfig.POSTLAIN_PROTECTED_BRAND_ID))
     throw new SecurityException("catalog authority policy");
   byte[] sig=Base64.decode(signature,Base64.NO_WRAP);
   if(sig.length!=64||!ReleaseCatalogTrust.verify(canonical(v,issuer,v.digest,v.minimumAbi,channel,brand),sig))throw new SecurityException("catalog signature");
