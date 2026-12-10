@@ -127,7 +127,18 @@ jobs:
           ACT=com.postlain.launcher/.PostlainActivity
           E="$GITHUB_WORKSPACE/foundation-runtime-evidence"
           mkdir -p "$E"
-          fail(){ echo "FAIL: $*" | tee -a "$E/result.txt"; exit 1; }
+          collect(){
+            tag="$1"
+            adb logcat -d -v threadtime > "$E/logcat-$tag.txt" 2>&1 || true
+            adb logcat -b crash -d -v threadtime > "$E/crash-$tag.txt" 2>&1 || true
+            adb shell dumpsys package "$PKG" > "$E/package-$tag.txt" 2>&1 || true
+            adb shell dumpsys connectivity > "$E/connectivity-$tag.txt" 2>&1 || true
+            adb shell dumpsys activity activities > "$E/activities-$tag.txt" 2>&1 || true
+            adb shell run-as "$PKG" find . -maxdepth 5 -type f -o -type d > "$E/private-files-$tag.txt" 2>&1 || true
+            adb shell ls -laR /sdcard/POSTLAIN_LAUNCHER > "$E/launcherdata-$tag.txt" 2>&1 || true
+            grep -E -i 'FOUNDATION_STARTUP_|startup bootstrap|catalog|distribution|module|launcherdata|SSL|HTTP|exception|denied|failed|error' "$E/logcat-$tag.txt" > "$E/bootstrap-$tag.txt" || true
+          }
+          fail(){ echo "FAIL: $*" | tee -a "$E/result.txt"; collect failure; exit 1; }
           alive(){ adb shell pidof "$PKG" | tr -d '\r' | grep -q .; }
           fatal_check(){
             adb logcat -d -v threadtime > "$E/logcat-$1.txt"
@@ -150,8 +161,13 @@ jobs:
             adb logcat -d -v brief | grep -Fq FOUNDATION_STARTUP_BLOCKED && break
             sleep 1
           done
-          [ "$handoff" = 1 ] || fail "fresh install did not hand off Startup"
+          if [ "$handoff" != 1 ]; then
+            collect no-handoff
+            cat "$E/bootstrap-no-handoff.txt" || true
+            fail "fresh install did not hand off Startup"
+          fi
           alive || fail "process died after Startup handoff"
+          collect handoff
           fatal_check fresh
 
           # 2. launcherdata and installed package survive normal lifecycle.
