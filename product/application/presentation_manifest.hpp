@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 #include "foundation/abi/postlain_foundation.h"
 namespace postlain::product {
