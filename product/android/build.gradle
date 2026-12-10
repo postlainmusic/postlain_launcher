@@ -15,17 +15,6 @@ android {
  buildFeatures { buildConfig true }
  sourceSets {
   main.java.srcDirs += ['../../framework/ecosystem/android/java','../../framework/integration/android/java']
-  main.java.includes = ['com/postlain/launcher/PermissionBootstrapPolicy.java','com/postlain/launcher/SignerContinuityPolicy.java','com/postlain/framework/**/*.java','com/postlain/launcher/ProductUpdateManager.java',
-    'com/postlain/launcher/ApkUpdater.java',
-    'com/postlain/launcher/ApkInstallReceiver.java',
-    'com/postlain/launcher/ApkUpdateVerifier.java','com/postlain/launcher/ModuleScreen.java','com/postlain/launcher/PostlainActivity.java',
-    'com/postlain/launcher/ModuleAutoUpdateManager.java',
-    'com/postlain/launcher/DistributionCoordinator.java',
-    'com/postlain/launcher/ReleaseCatalogTrust.java',
-    'com/postlain/launcher/DistributionCatalogClient.java',
-    'com/postlain/launcher/DistributionDownloader.java',
-    'com/postlain/launcher/LauncherdataStore.java',
-    'com/postlain/launcher/DistributionPolicy.java']
   main.assets.srcDirs = []
  }
  ndkVersion '27.2.12479018'

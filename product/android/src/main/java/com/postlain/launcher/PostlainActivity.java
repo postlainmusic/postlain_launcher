@@ -1,75 +1,152 @@
 package com.postlain.launcher;
 
-import android.widget.*;
-import com.postlain.framework.ecosystem.PostlainNativeIdentityClient;
-import android.os.*;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.os.Build;
+import android.os.Environment;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.content.Intent;
-import android.provider.Settings;
+import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
+import android.media.AudioAttributes;
+import android.media.AudioFormat;
+import android.media.AudioTrack;
+import android.os.Handler;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.view.InputDevice;
+import android.database.Cursor;
 import android.net.Uri;
+import android.provider.OpenableColumns;
+import android.provider.Settings;
+import android.graphics.PixelFormat;
+import android.view.Gravity;
+import android.view.WindowManager;
+import android.widget.Toast;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Typeface;
+import android.os.Bundle;
+import android.util.Log;
+import com.postlain.framework.ecosystem.PostlainNativeIdentityClient;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import android.view.Choreographer;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.Surface;
+import android.view.SurfaceHolder;
+import android.view.SurfaceView;
+import android.view.View;
+import android.widget.FrameLayout;
 import android.widget.TextView;
-import java.util.concurrent.*;
+import android.widget.EditText;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.common.BitMatrix;
+import com.google.zxing.qrcode.QRCodeWriter;
 
-public final class PostlainActivity extends androidx.activity.ComponentActivity {
+/**
+ * POSTLAIN Android product host.
+ * Lifecycle is intentionally conservative: LAUNCHER only, stable system bars,
+ * one native session per Activity lifetime, Surface attach/detach is independent
+ * from session ownership, and the render loop performs no synchronous disk I/O.
+ */
+public final class PostlainActivity extends androidx.activity.ComponentActivity
+        implements SurfaceHolder.Callback, Choreographer.FrameCallback {
+    private static final String TAG="POSTLAIN-Product";
+    private static final int NOTIFICATION_PERMISSION_REQUEST=42;
+    private static final String NOTIFICATION_CHANNEL="postlain_events";
+    private static final int REQUEST_LAUNCHERDATA_TREE=0x5054;
+    private static final String PREF_LAUNCHERDATA_TREE="launcherdata_tree";
+    private SurfaceView surface;
+    private TextView diagnostic;
+    private long handle, generation, lastFrameTime;
+    private boolean previewEntered;
+    private boolean identityUnlocked,identityBusy;
+    private int surfaceW, surfaceH, renderW=640, renderH=360;
+    private boolean nativeLoaded, resumed, attached, framePending, destroyed, surfaceReady;
+    private boolean hasPresentedFrame, faulted;
+    private int healthyFrames;
+    private ExecutorService identityIo;
     private PostlainNativeIdentityClient identityClient;
-    private boolean identityBusy;
-    private Runnable verified;
-    void authenticate(Runnable next){
-        if(identityBusy||identityClient==null)return;
-        verified=next;
-        // POSTLAIN ID is the server-side account id. The backend creates it
-        // automatically on the first verified Google sign-in and returns the
-        // same id for every later sign-in of that Google subject.
-        if(identityClient.hasLocalIdentity()){
-            unlockVerifiedIdentity();
-            return;
-        }
-        identityBusy=true;
-        identityClient.signIn(new PostlainNativeIdentityClient.Result(){
-            @Override public void success(String postlainId){
-                if(postlainId==null||postlainId.isEmpty()){
-                    identityFailed("POSTLAIN ID không hợp lệ");
-                    return;
-                }
-                unlockVerifiedIdentity();
-            }
-            @Override public void error(String reason){identityFailed(reason);}
-        });
-    }
-    private void identityFailed(String reason){
-        runOnUiThread(()->{
-            identityBusy=false;
-            Toast.makeText(this,reason,Toast.LENGTH_LONG).show();
-        });
-    }
-    private void unlockVerifiedIdentity(){
-        identityBusy=false;
-        if(!isDestroyed()&&!isFinishing()&&verified!=null){
-            Runnable next=verified;
-            verified=null;
-            next.run();
-        }
-    }
+    private PostlainPermissionCenter permissionCenter;
+    private boolean permissionBootstrap;
+    private PostlainQrScanner qrScanner;
+    private DistributionCoordinator distribution;
+    private ProductUpdateManager productUpdates;
+    private ModuleAutoUpdateManager moduleUpdates;
 
-    static { System.loadLibrary("postlain_product_android"); }
-    private static final ExecutorService identityIo=Executors.newSingleThreadExecutor();
-    private long handle;
-    private native long nativeCore(int width,int height);
+    private native long nativeCreate(int w,int h,boolean first,boolean contrast,String library,String startupModule,int[] error);
+    private native int nativeLibraryAdd(long h,String uri,String title,String mime);
+    private native String nativeTakeLibrary(long h);
+    private native String nativeTakeOpenUri(long h);
+    private native int nativeTakeCommand(long h);
+    private native int nativeSearch(long h,String query);
+    private native boolean nativeHighContrast(long h);
+    private native int nativeFont(long h,byte[] atlas);
+    private native int nativeUnicodeFont(long h,int[] codepoints,byte[] atlas,int glyphWidth,int glyphHeight,int columns);
+    private native int nativeSurface(long h,Surface s,int w,int he,long generation);
+    private native int nativeSurfaceLost(long h);
+    private native int nativeFrame(long h,long now);
+    private native int nativeKey(long h,int code,int action,long now);
+    private native int nativeTouch(long h,int action,float x,float y,long now);
+    private native boolean nativeNeedsOnboarding(long h);
+    private native int nativeIdentityVerified(long h);
+    private native int nativeIdentityLocked(long h);
+    private native int nativeForeground(long h);
+    private native int nativeBackground(long h);
+    private native int nativeDestroy(long h);
+    private native int nativeRecover(int component,int status);
+    private native void nativeRecovered(int component);
+    private native String nativeRecoveryMessage(int component,int action);
+    private native String nativeDiagnostics();
+    private native boolean nativeLibraryRejected(long h);
+    private native int nativeMode(long h);
+    private native int nativeSetMode(long h,int mode);
+    private native int nativeInputSource(long h,int source,String name);
+    private native boolean nativeTakeHaptic(long h);
+    private native int nativeTipSeen(long h);
+    private native int nativeSetTipSeen(long h,int seen);
+    private native short[] nativeStartupChime(long h);
+    private native String nativeAccessibility(long h);
+    private native int nativeSetAccessibility(long h,String text);
+    private native int nativeOverlayCapability(long h,boolean available);
+    private native int nativeNotificationCapability(long h,boolean available);
+    private native int nativeInstalledAdd(long h,String pkg,String label);
+    private native String nativeTakeLaunchPackage(long h);
     private native int nativeDistributionBegin(long h,String id,String objectKey,String targetDirectory,long version,long size,long digest,long minimumAbi,int kind,long capabilities,String sha256,long platformAbi);
     private native int nativeDistributionCommit(long h,String sha256,boolean activationOk);
     private native int nativeDistributionAbort(long h);
     private native long nativePlatformAbi(long h);
-    private ModuleAutoUpdateManager updates;
-    private TextView status;
+
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
-        android.util.DisplayMetrics display=getResources().getDisplayMetrics();
-        handle=nativeCore(display.widthPixels,display.heightPixels);
-        status=new TextView(this);
-        status.setGravity(android.view.Gravity.CENTER);
-        setContentView(status);
-        Executor main=new Handler(Looper.getMainLooper())::post;
-        identityClient=new PostlainNativeIdentityClient(this,identityIo,main);
-        DistributionCoordinator distribution=new DistributionCoordinator(this,identityIo,main,new DistributionCoordinator.NativeTransaction(){
+        FrameLayout root=new FrameLayout(this);
+        root.setBackgroundColor(Color.BLACK);
+        surface=new SurfaceView(this);
+        // Do not add an opaque View background over the native Surface contents.
+        surface.getHolder().addCallback(this);
+        surface.setFocusable(true);
+        surface.setFocusableInTouchMode(true);
+        root.addView(surface,new FrameLayout.LayoutParams(-1,-1));
+        diagnostic=new TextView(this);
+        diagnostic.setVisibility(View.GONE);
+        root.addView(diagnostic,new FrameLayout.LayoutParams(1,1));
+        setContentView(root);
+        identityIo=Executors.newSingleThreadExecutor();
+        identityClient=new PostlainNativeIdentityClient(this,identityIo,getMainExecutor());
+        permissionCenter=new PostlainPermissionCenter(this);
+        qrScanner=new PostlainQrScanner(this);
+        distribution=new DistributionCoordinator(this,identityIo,getMainExecutor(),new DistributionCoordinator.NativeTransaction(){
             @Override public int begin(String id,String objectKey,String targetDirectory,long version,long size,long digest,long minimumAbi,int kind,long capabilities,String sha256,long platformAbi){
                 return handle==0?1:nativeDistributionBegin(handle,id,objectKey,targetDirectory,version,size,digest,minimumAbi,kind,capabilities,sha256,platformAbi);
             }
@@ -78,57 +155,737 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity 
             }
             @Override public void abort(){if(handle!=0)nativeDistributionAbort(handle);}
         });
-        updates=new ModuleAutoUpdateManager(this,identityIo,distribution);
-        updates.onComplete=this::loadScene;
-        ProductUpdateManager product=new ProductUpdateManager(this,identityIo,main,distribution);
-        if(handle!=0)product.checkAndInstall(false,(available,reason)->{
-            if(!available||isDestroyed()||isFinishing())return;
-            new android.app.AlertDialog.Builder(this).setTitle("Cập nhật POSTLAIN")
-                .setMessage(reason).setNegativeButton("Để sau",null)
-                .setPositiveButton("Cài đặt",(dialog,which)->{
-                    if(!getPackageManager().canRequestPackageInstalls()){
-                        startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())));
-                        android.widget.Toast.makeText(this,"Cấp quyền rồi mở lại ứng dụng",1).show();
-                        return;
+        productUpdates=new ProductUpdateManager(this,identityIo,getMainExecutor(),distribution);
+        moduleUpdates=new ModuleAutoUpdateManager(this,identityIo,distribution);
+        restoreIdentityLease();
+        // Production builds opportunistically check the signed catalog after startup.
+        // Android still owns the final install-consent UI for sideloaded updates.
+        diagnostic.postDelayed(()->checkForProductUpdate(true),2500);
+        // Downloadable modules/data update independently of the APK. A module is
+        // activated only after signed-catalog, SHA-256, ABI/policy and native checks pass.
+        diagnostic.postDelayed(()->{
+            if(moduleUpdates!=null&&!destroyed&&handle!=0)moduleUpdates.check(nativePlatformAbi(handle));
+        },3200);
+
+        // Permissions are capability-driven. Startup never requests optional module access.
+        if(hasAllFilesAccess()&&!LauncherdataStore.ensureLayout())Log.w(TAG,"launcherdata layout unavailable");
+        surface.setOnTouchListener((v,e)->{
+            if(!resumed||faulted||!attached||handle==0)return false;
+            stopChime();
+            int a=e.getActionMasked();
+            if(a!=MotionEvent.ACTION_DOWN&&a!=MotionEvent.ACTION_UP&&a!=MotionEvent.ACTION_MOVE)return false;
+            int st=nativeTouch(handle,a,e.getX()*renderW/Math.max(1f,surfaceW),
+                    e.getY()*renderH/Math.max(1f,surfaceH),e.getEventTime()*1000000L);
+            if(a==MotionEvent.ACTION_DOWN)nativeInputSource(handle,0,null);
+            if(st!=0)fail("touch",st); else handleProductAction();
+            return true;
+        });
+
+        // Load only after the Java UI exists. KL7 has independently verified this .so loads.
+        diagnostic.post(()->{
+            if(destroyed)return;
+            try{
+                System.loadLibrary("postlain_product_android");
+                nativeLoaded=true;
+                // Actual bootstrap starts only with nonzero surfaceChanged dimensions.
+                startForSurfaceIfReady();
+            }catch(Throwable t){
+                diagnostic.setText("POSTLAIN startup error\n"+t.getClass().getSimpleName()+": "+t.getMessage());
+                Log.e(TAG,"startup",t);
+            }
+        });
+    }
+
+    private void checkForProductUpdate(boolean automatic){
+        if(productUpdates==null||destroyed)return;
+        productUpdates.checkAndInstall(false,(available,reason)->{
+            if(!available){Log.i(TAG,"product update: "+reason);return;}
+            if(!automatic){
+                new AlertDialog.Builder(this).setTitle("POSTLAIN update")
+                    .setMessage("A verified POSTLAIN update is ready.")
+                    .setPositiveButton("Update",(d,w)->installProductUpdate())
+                    .setNegativeButton("Later",null).show();
+                return;
+            }
+            installProductUpdate();
+        });
+    }
+    private void installProductUpdate(){
+        if(productUpdates==null||destroyed)return;
+        productUpdates.checkAndInstall(true,(ok,reason)->{
+            if(!ok)Log.w(TAG,"product update failed: "+reason);
+            else Log.i(TAG,"verified product update handed to Android installer");
+        });
+    }
+
+    /** Explicit Product update/module entrypoint. Never called by permission bootstrap. */
+    void installSignedArtifact(String artifactId,long currentVersion,long platformAbi,DistributionCoordinator.Result result){
+        if(distribution==null)throw new IllegalStateException("distribution unavailable");
+        distribution.install(artifactId,currentVersion,platformAbi,result);
+    }
+
+    private void createSession(){
+        if(!nativeLoaded||handle!=0||destroyed)return;
+        boolean first=!identityUnlocked;
+        int[] error=new int[2];
+        String startupModule=LauncherdataStore.activePrivateText(this,"postlain.startup",64*1024);
+        handle=nativeCreate(renderW,renderH,first,getPreferences(MODE_PRIVATE).getBoolean("high_contrast",false),
+                getPreferences(MODE_PRIVATE).getString("library",null),startupModule,error);
+        if(handle==0){fail("bootstrap stage "+error[0],error[1]);return;}
+        int fs=nativeFont(handle,createFont());
+        if(fs!=0){fail("font",fs);return;}
+        int[] unicodeCodepoints=vietnameseCodepoints();
+        fs=nativeUnicodeFont(handle,unicodeCodepoints,createUnicodeFont(unicodeCodepoints),24,40,8);
+        if(fs!=0){fail("unicode font",fs);return;}
+        int ms=nativeSetMode(handle,getPreferences(MODE_PRIVATE).getInt("mode",0));
+        if(ms!=0){fail("mode",ms);return;}
+        String a11y=getPreferences(MODE_PRIVATE).getString("a11y",null);
+        if(a11y!=null){
+            int as=nativeSetAccessibility(handle,a11y);
+            if(as!=0)Log.w(TAG,"stored accessibility ignored: "+as);
+        }
+        int tipStatus=nativeSetTipSeen(handle,getPreferences(MODE_PRIVATE).getInt("tip_seen",0));
+        if(tipStatus!=0)Log.w(TAG,"stored discovery state ignored: "+tipStatus);
+        nativeOverlayCapability(handle,canGamingOverlay());
+        nativeNotificationCapability(handle,Build.VERSION.SDK_INT<33||canNotify());
+        for(InstalledAppStore.Entry e:InstalledAppStore.load(this))nativeInstalledAdd(handle,e.pkg,e.label);
+        applyOrientation();
+        if(first)playChime();
+        if(nativeLibraryRejected(handle)){
+            SharedPreferences prefs=getPreferences(MODE_PRIVATE);
+            if(!prefs.contains("library_backup"))prefs.edit().putString("library_backup",prefs.getString("library","")).apply();
+            Toast.makeText(this,nativeRecoveryMessage(5,1),Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void startForSurfaceIfReady(){
+        if(!nativeLoaded||!surfaceReady||surface==null||destroyed||faulted)return;
+        Surface actual=surface.getHolder().getSurface();
+        if(actual==null||!actual.isValid()||surfaceW<=0||surfaceH<=0)return;
+        if(handle==0)createSession();
+        if(handle==0||attached||faulted)return;
+        int st=nativeSurface(handle,actual,renderW,renderH,++generation);
+        if(st!=0){fail("surface attach",st);return;}
+        attached=true;
+        if(resumed){
+            st=nativeForeground(handle);
+            if(st!=0){fail("foreground",st);return;}
+        }
+        // A successful unlockAndPost alone does not prove there is UI content.
+        lastFrameTime=System.nanoTime();
+        final int firstFrame=nativeFrame(handle,lastFrameTime);
+        if(firstFrame!=0){fail("first visible frame",firstFrame);return;}
+        hasPresentedFrame=true;
+        diagnostic.setVisibility(View.GONE);
+        scheduleFrame();
+    }
+
+    private void restartForDimensions(int w,int h){
+        stopFrames();
+        if(handle!=0){
+            int st=nativeSurfaceLost(handle);
+            if(st!=0){fail("surface detach for resize",st);return;}
+            attached=false;
+        }
+        if(handle!=0){
+            int st=nativeDestroy(handle);
+            if(st!=0){fail("destroy for resize",st);return;}
+            handle=0;
+        }
+        // Phase 02 renders at the Surface's native pixel dimensions. The previous
+        // 640px preview buffer was scaled by SurfaceFlinger and made text/icons soft.
+        renderW=Math.max(1,w);
+        renderH=Math.max(1,h);
+        hasPresentedFrame=false;
+        faulted=false;
+        diagnostic.setVisibility(View.GONE);
+        startForSurfaceIfReady();
+    }
+
+    private void scheduleFrame(){
+        if(resumed&&attached&&handle!=0&&!framePending&&!destroyed&&!faulted){
+            framePending=true; Choreographer.getInstance().postFrameCallback(this);
+        }
+    }
+    private void stopFrames(){
+        if(framePending)Choreographer.getInstance().removeFrameCallback(this);
+        framePending=false;
+    }
+    private static int componentFor(String where){
+        if(where.startsWith("bootstrap"))return 0;
+        if(where.startsWith("surface")||where.contains("foreground")||where.contains("background"))return 2;
+        if(where.contains("frame"))return 3;
+        if(where.equals("touch")||where.equals("key"))return 4;
+        return 1;
+    }
+    // Bounded recovery policy lives in native RecoveryManager; Java only executes its decision.
+    private void fail(String where,int status){
+        faulted=true;
+        hasPresentedFrame=false;
+        healthyFrames=0;
+        stopFrames();
+        Log.e(TAG,where+" status "+status);
+        int component=componentFor(where);
+        int action=nativeLoaded?nativeRecover(component,status):3;
+        // Never replace the startup splash with recovery/debug UI. A bounded retry is silent.
+        diagnostic.setVisibility(View.GONE);
+        if(action==0&&!destroyed&&surfaceW>0&&surfaceH>0){
+            diagnostic.post(()->{if(!destroyed)restartForDimensions(surfaceW,surfaceH);});
+            return;
+        }
+        Log.e(TAG,"runtime stopped component="+component+" action="+action);
+    }
+    private void handleProductAction(){
+        if(handle==0)return;
+        int mode=nativeMode(handle);
+        if(getPreferences(MODE_PRIVATE).getInt("mode",0)!=mode){
+            getPreferences(MODE_PRIVATE).edit().putInt("mode",mode).apply();
+            applyOrientation();
+        }
+        String a11y=nativeAccessibility(handle);
+        if(a11y!=null&&!a11y.equals(getPreferences(MODE_PRIVATE).getString("a11y",null)))
+            getPreferences(MODE_PRIVATE).edit().putString("a11y",a11y).apply();
+        if(nativeTakeHaptic(handle))pulse();
+        int tipSeen=nativeTipSeen(handle);
+        if(getPreferences(MODE_PRIVATE).getInt("tip_seen",0)!=tipSeen)
+            getPreferences(MODE_PRIVATE).edit().putInt("tip_seen",tipSeen).apply();
+        if(!nativeNeedsOnboarding(handle))previewEntered=true;
+        boolean contrast=nativeHighContrast(handle);
+        if(getPreferences(MODE_PRIVATE).getBoolean("high_contrast",false)!=contrast)
+            getPreferences(MODE_PRIVATE).edit().putBoolean("high_contrast",contrast).apply();
+        String library=nativeTakeLibrary(handle);
+        if(library!=null)getPreferences(MODE_PRIVATE).edit().putString("library",library).apply();
+        int command=nativeTakeCommand(handle);
+        if(command==8){startIdentitySignIn();return;}
+        if(command==9){refreshIdentityLease();return;}
+        if(command==10){beginIdentityTransfer();return;}
+        if(command==11){receiveIdentityTransfer();return;}
+        if(command==12){signOutIdentity();return;}
+        if(command==7){String pkg=nativeTakeLaunchPackage(handle);if(pkg!=null&&!launchInstalledPackage(pkg))Toast.makeText(this,"Game is not launchable",Toast.LENGTH_SHORT).show();return;}
+        try{
+            if(command==3){
+                String target=nativeTakeOpenUri(handle);
+                if(target!=null)openContent(Uri.parse(target));
+                return;
+            }
+            if(command==4){
+                EditText input=new EditText(this);
+                input.setSingleLine(true);input.setHint("Search Library, settings and actions");
+                new AlertDialog.Builder(this).setTitle("Search POSTLAIN").setView(input)
+                    .setPositiveButton("Search",(d,w)->{
+                        if(handle==0)return;
+                        int st=nativeSearch(handle,input.getText().toString());
+                        if(st!=0)fail("search",st);else handleProductAction();
+                    }).setNegativeButton("Cancel",null).show();
+                return;
+            }
+            if(command==6){
+                showGamingOverlay();
+                return;
+            }
+            if(command==5){
+                if(canNotify())Toast.makeText(this,"POSTLAIN notifications are enabled",Toast.LENGTH_SHORT).show();
+                else requestNotifications();
+                return;
+            }
+            if(command==1){
+                Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                pick.setType("*/*");pick.addCategory(Intent.CATEGORY_OPENABLE);
+                pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                startActivityForResult(pick,41);
+            }else if(command==2)startActivity(new Intent(Settings.ACTION_SETTINGS));
+        }catch(RuntimeException ex){Toast.makeText(this,"No compatible Android service",Toast.LENGTH_SHORT).show();}
+    }
+    @Override protected void onActivityResult(int request,int result,Intent data){
+        super.onActivityResult(request,result,data);
+        if(request==REQUEST_LAUNCHERDATA_TREE){
+            if(result!=RESULT_OK||data==null||data.getData()==null)return;
+            Uri tree=data.getData();
+            int flags=data.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            try{getContentResolver().takePersistableUriPermission(tree,flags);getPreferences(MODE_PRIVATE).edit().putString(PREF_LAUNCHERDATA_TREE,tree.toString()).apply();}
+            catch(RuntimeException ex){Toast.makeText(this,"launcherdata access failed",Toast.LENGTH_SHORT).show();}
+            return;
+        }
+        if(request!=41||result!=RESULT_OK||data==null)return;
+        Uri uri=data.getData();
+        if(uri==null||!"content".equals(uri.getScheme()))return;
+        if(handle==0)return;
+        try{
+            getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        }catch(RuntimeException ex){
+            Toast.makeText(this,"This source cannot keep read access",Toast.LENGTH_SHORT).show();
+            return;
+        }
+        int st=nativeLibraryAdd(handle,uri.toString(),displayName(uri),getContentResolver().getType(uri));
+        if(st==4)Toast.makeText(this,"Already in your Library",Toast.LENGTH_SHORT).show();
+        else if(st!=0)Toast.makeText(this,"Could not add to Library ("+st+")",Toast.LENGTH_SHORT).show();
+        handleProductAction();
+    }
+
+    // Manual mode: Personal is portrait-locked, Console is landscape-locked; configChanges keeps the session.
+    private void applyOrientation(){
+        if(handle==0)return;
+        setRequestedOrientation(nativeMode(handle)==1?ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE:ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+    }
+    private boolean canNotify(){
+        return Build.VERSION.SDK_INT<33||checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED;
+    }
+    private void requestNotifications(){
+        if(Build.VERSION.SDK_INT>=33&&!canNotify())requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},NOTIFICATION_PERMISSION_REQUEST);
+    }
+    private boolean notifyLocal(int id,String title,String text){
+        if(!canNotify()||id<=0||title==null||text==null)return false;
+        NotificationManager nm=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);if(nm==null)return false;
+        if(Build.VERSION.SDK_INT>=26)nm.createNotificationChannel(new NotificationChannel(NOTIFICATION_CHANNEL,"POSTLAIN events",NotificationManager.IMPORTANCE_DEFAULT));
+        Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,NOTIFICATION_CHANNEL):new Notification.Builder(this);
+        b.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(text).setAutoCancel(true);
+        nm.notify(id,b.build());return true;
+    }
+    private boolean canGamingOverlay(){return Build.VERSION.SDK_INT<23||Settings.canDrawOverlays(this);}
+    private void requestGamingOverlay(){
+        if(canGamingOverlay())return;
+        try{startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));}
+        catch(RuntimeException ex){Toast.makeText(this,"Overlay permission is unavailable on this device",Toast.LENGTH_SHORT).show();}
+    }
+    private void showGamingOverlay(){
+        if(!canGamingOverlay()){requestGamingOverlay();return;}
+        WindowManager wm=(WindowManager)getSystemService(WINDOW_SERVICE);if(wm==null)return;
+        TextView panel=new TextView(this);panel.setText("POSTLAIN Gaming\nTap to close");panel.setTextColor(Color.WHITE);panel.setBackgroundColor(0xD010141C);panel.setPadding(28,20,28,20);
+        int type=Build.VERSION.SDK_INT>=26?WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY:WindowManager.LayoutParams.TYPE_PHONE;
+        WindowManager.LayoutParams lp=new WindowManager.LayoutParams(-2,-2,type,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT);
+        lp.gravity=Gravity.TOP|Gravity.END;lp.x=24;lp.y=80;
+        try{wm.addView(panel,lp);panel.setOnClickListener(v->{try{wm.removeView(panel);}catch(RuntimeException ignored){}});}
+        catch(RuntimeException ex){Toast.makeText(this,"Gaming overlay is unavailable for this context",Toast.LENGTH_SHORT).show();}
+    }
+    private void pulse(){
+        Vibrator v=(Vibrator)getSystemService(VIBRATOR_SERVICE);
+        if(v!=null&&v.hasVibrator())v.vibrate(VibrationEffect.createOneShot(12,VibrationEffect.DEFAULT_AMPLITUDE));
+    }
+    private int lastGamepadId=-1;
+    private AudioTrack chime;
+    // Locally synthesized signature chime; any input stops it (boot skip).
+    private void playChime(){
+        short[] pcm=nativeStartupChime(handle);
+        if(pcm==null||pcm.length==0)return;
+        AudioTrack track=new AudioTrack.Builder()
+                .setAudioAttributes(new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                .setAudioFormat(new AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(48000)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                .setBufferSizeInBytes(pcm.length*2)
+                .setTransferMode(AudioTrack.MODE_STATIC).build();
+        if(track.write(pcm,0,pcm.length)!=pcm.length){track.release();return;}
+        chime=track;
+        track.play();
+        new Handler(getMainLooper()).postDelayed(()->{if(chime==track)stopChime();},2000);
+    }
+    private void stopChime(){
+        if(chime==null)return;
+        try{chime.stop();}catch(IllegalStateException ex){Log.w(TAG,"chime stop: "+ex.getMessage());}
+        chime.release();
+        chime=null;
+    }
+
+    private boolean hasAllFilesAccess(){return Build.VERSION.SDK_INT<30||Environment.isExternalStorageManager();}
+    private void requestAllFilesAccess(){
+        if(hasAllFilesAccess())return;
+        try{startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,Uri.parse("package:"+getPackageName())));}
+        catch(RuntimeException ex){try{startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));}catch(RuntimeException ignored){requestLauncherdataTree();}}
+    }
+    private void ensureLauncherdataAccess(){
+        if(hasAllFilesAccess())return;
+        requestAllFilesAccess();
+    }
+    private void requestLauncherdataTree(){
+        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION|Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+        startActivityForResult(i,REQUEST_LAUNCHERDATA_TREE);
+    }
+    private Uri launcherdataTree(){
+        String s=getPreferences(MODE_PRIVATE).getString(PREF_LAUNCHERDATA_TREE,null);
+        if(s==null||s.isEmpty())return null;
+        try{return Uri.parse(s);}catch(Exception e){return null;}
+    }
+    private void discoverLaunchableApps(){
+        Intent launcher=new Intent(Intent.ACTION_MAIN);launcher.addCategory(Intent.CATEGORY_LAUNCHER);
+        java.util.List<ResolveInfo> apps=getPackageManager().queryIntentActivities(launcher,0);
+        if(apps==null||apps.isEmpty()){Toast.makeText(this,"No launchable apps are visible",Toast.LENGTH_SHORT).show();return;}
+        java.util.ArrayList<ResolveInfo> safe=new java.util.ArrayList<>();
+        java.util.ArrayList<String> labels=new java.util.ArrayList<>();
+        for(ResolveInfo ri:apps){if(ri.activityInfo==null||ri.activityInfo.packageName.equals(getPackageName()))continue;safe.add(ri);CharSequence l=ri.loadLabel(getPackageManager());labels.add(l==null?ri.activityInfo.packageName:l.toString());}
+        new AlertDialog.Builder(this).setTitle("Add installed app").setItems(labels.toArray(new String[0]),(d,which)->{
+            ResolveInfo ri=safe.get(which);String pkg=ri.activityInfo.packageName;
+            if(InstalledAppStore.add(this,pkg,labels.get(which))){nativeInstalledAdd(handle,pkg,labels.get(which));Toast.makeText(this,"Added "+labels.get(which),Toast.LENGTH_SHORT).show();}
+            else Toast.makeText(this,"Could not add app",Toast.LENGTH_SHORT).show();
+        }).setNegativeButton("Cancel",null).show();
+    }
+    private boolean launchInstalledPackage(String pkg){
+        if(pkg==null||pkg.isEmpty())return false;
+        try{
+            Intent launch=getPackageManager().getLaunchIntentForPackage(pkg);
+            if(launch==null)return false;
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(launch);
+            return true;
+        }catch(RuntimeException ex){
+            Log.w(TAG,"package launch failed: "+pkg,ex);
+            return false;
+        }
+    }
+
+    private String displayName(Uri uri){
+        try(Cursor c=getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){
+            if(c!=null&&c.moveToFirst()){
+                String name=c.getString(0);
+                if(name!=null&&!name.isEmpty())return name.length()>128?name.substring(0,128):name;
+            }
+        }catch(RuntimeException ignored){}
+        return "Untitled";
+    }
+
+    private void openContent(Uri uri){
+        try{
+            Intent open=new Intent(Intent.ACTION_VIEW);
+            open.setDataAndType(uri,getContentResolver().getType(uri));
+            open.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(open);
+        }catch(RuntimeException ex){Toast.makeText(this,"No compatible app or access was revoked",Toast.LENGTH_SHORT).show();}
+    }
+
+    @Override public void doFrame(long t){
+        framePending=false;
+        if(!resumed||!attached||handle==0||destroyed||!hasPresentedFrame)return;
+        lastFrameTime=Math.max(t,lastFrameTime+1);
+        int st=nativeFrame(handle,lastFrameTime);
+        if(st!=0){fail("frame",st);return;}
+        if(++healthyFrames==60){nativeRecovered(2);nativeRecovered(3);}
+        scheduleFrame();
+    }
+    @Override public void surfaceCreated(SurfaceHolder h){ /* Await nonzero surfaceChanged. */ }
+    @Override public void surfaceChanged(SurfaceHolder h,int f,int w,int he){
+        if(w<=0||he<=0)return;
+        int viewW=surface.getWidth(),viewH=surface.getHeight();
+        if(viewW>0&&viewH>0){w=viewW;he=viewH;}
+        boolean changed=surfaceW!=w||surfaceH!=he;
+        surfaceW=w;surfaceH=he;surfaceReady=true;
+        if(changed)restartForDimensions(w,he);
+        else startForSurfaceIfReady();
+    }
+    @Override public void surfaceDestroyed(SurfaceHolder h){
+        surfaceReady=false;
+        hasPresentedFrame=false;
+        stopFrames();
+        if(handle!=0){
+            int st=nativeSurfaceLost(handle);
+            if(st!=0){fail("surface detach",st);return;}
+        }
+        attached=false;
+        surfaceReady=false;
+        hasPresentedFrame=false;
+    }
+    @Override protected void onResume(){
+        super.onResume(); resumed=true;
+        if(hasAllFilesAccess()&&!LauncherdataStore.ensureLayout())Log.w(TAG,"launcherdata layout unavailable");
+        if(handle!=0){nativeOverlayCapability(handle,canGamingOverlay());nativeNotificationCapability(handle,Build.VERSION.SDK_INT<33||canNotify());}
+        if(attached&&handle!=0&&!faulted){
+            int st=nativeForeground(handle);
+            if(st!=0){fail("resume foreground",st);return;}
+        }
+        startForSurfaceIfReady();
+        if(identityUnlocked)refreshIdentityLeaseOnResume();
+        scheduleFrame();
+    }
+    @Override protected void onPause(){
+        resumed=false; stopFrames();
+        if(handle!=0){
+            int st=nativeBackground(handle);
+            if(st!=0)fail("background",st);
+        }
+        super.onPause();
+    }
+    @Override public boolean dispatchKeyEvent(KeyEvent e){
+        if(!resumed||faulted||!attached||handle==0)return super.dispatchKeyEvent(e);
+        stopChime();
+        int key=e.getKeyCode();
+        if(key==KeyEvent.KEYCODE_VOLUME_UP||key==KeyEvent.KEYCODE_VOLUME_DOWN||key==KeyEvent.KEYCODE_VOLUME_MUTE||key==KeyEvent.KEYCODE_POWER||key==KeyEvent.KEYCODE_HOME||key==KeyEvent.KEYCODE_BACK)return super.dispatchKeyEvent(e);
+        int a=e.getAction();
+        if(a!=KeyEvent.ACTION_DOWN&&a!=KeyEvent.ACTION_UP)return super.dispatchKeyEvent(e);
+        int source=e.getSource();
+        boolean gamepad=(source&InputDevice.SOURCE_GAMEPAD)==InputDevice.SOURCE_GAMEPAD||(source&InputDevice.SOURCE_DPAD)==InputDevice.SOURCE_DPAD;
+        if(gamepad){
+            InputDevice device=e.getDevice();
+            int id=device==null?-1:device.getId();
+            if(id!=lastGamepadId){lastGamepadId=id;nativeInputSource(handle,1,device==null?"":device.getName());}
+            else nativeInputSource(handle,1,null);
+        }else if((source&InputDevice.SOURCE_KEYBOARD)==InputDevice.SOURCE_KEYBOARD)nativeInputSource(handle,2,null);
+        int st=nativeKey(handle,e.getKeyCode(),a,e.getEventTime()*1000000L);
+        if(st!=0)fail("key",st); else handleProductAction();
+        return true;
+    }
+    @Override protected void onDestroy(){
+        destroyed=true; stopFrames(); stopChime();
+        if(attached&&handle!=0){ voidDetach(); }
+        if(handle!=0){
+            int st=nativeDestroy(handle);
+            if(st!=0)Log.e(TAG,"destroy failed; native ownership retained "+st);
+            else handle=0;
+        }
+        if(identityIo!=null)identityIo.shutdownNow();
+        super.onDestroy();
+    }
+    private void voidDetach(){
+        int st=nativeSurfaceLost(handle);
+        if(st!=0)Log.w(TAG,"destroy detach "+st);
+        else attached=false;
+    }
+
+    private void restoreIdentityLease(){
+        // POSTLAIN ID is the server account id. A previously authenticated local
+        // account can enter immediately; the bearer is revalidated by backend calls
+        // when an online identity operation is requested.
+        if(identityClient!=null&&identityClient.hasLocalIdentity())unlockVerifiedIdentity("local");
+    }
+
+    private void startIdentitySignIn(){
+        if(identityBusy||identityUnlocked||identityClient==null)return;
+        identityBusy=true;
+        identityClient.signIn(new PostlainNativeIdentityClient.Result(){
+            @Override public void success(String postlainId){
+                if(postlainId==null||postlainId.isEmpty()){identityFailed("invalid_postlain_id");return;}
+                identityClient.profile(new PostlainNativeIdentityClient.Result(){
+                    @Override public void success(String username){
+                        if(username==null||username.isEmpty())promptUsername();
+                        else unlockVerifiedIdentity("google");
                     }
-                    product.checkAndInstall(true,(ok,message)->android.widget.Toast.makeText(this,message,1).show());
-                }).show();
-        });
-        status.setOnClickListener(v->{
-            if(Build.VERSION.SDK_INT>=30&&!Environment.isExternalStorageManager()){
-                try{startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,Uri.parse("package:"+getPackageName())));}
-                catch(android.content.ActivityNotFoundException e){startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));}
-            }else if(Build.VERSION.SDK_INT<30&&checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)!=0){
-                requestPermissions(new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE},1);
-            }else refresh();
+                    @Override public void error(String reason){identityFailed(reason);}
+                });
+            }
+            @Override public void error(String reason){identityFailed(reason);}
         });
     }
-    @Override protected void onResume(){super.onResume();refresh();}
-    private boolean loaded;
-    private void refresh(){
-        if(handle==0){status.setText("Không khởi tạo được lõi POSTLAIN");return;}
-        if(Build.VERSION.SDK_INT>=30?!Environment.isExternalStorageManager():checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)!=0){
-            status.setText("Chạm để cấp quyền lưu module");return;
-        }
-        if(!ReleaseCatalogTrust.provisioned()||BuildConfig.POSTLAIN_DISTRIBUTION_ORIGIN.isEmpty()){
-            status.setText("Thiếu cấu hình cập nhật module");return;
-        }
-        status.setText("POSTLAIN · Lõi đang chạy\nChạm để kiểm tra cập nhật module");
-        updates.check(nativePlatformAbi(handle));
-        loadScene();
+
+    private void promptUsername(){
+        if(destroyed){identityBusy=false;return;}
+        EditText input=new EditText(this);
+        input.setSingleLine(true);
+        input.setHint("3-24 letters, numbers or _");
+        new AlertDialog.Builder(this)
+            .setTitle("Choose your POSTLAIN username")
+            .setMessage("Your username is unique and cannot be changed later.")
+            .setView(input)
+            .setCancelable(false)
+            .setPositiveButton("Continue",(d,w)->identityClient.enrollUsername(
+                input.getText().toString().trim(),new PostlainNativeIdentityClient.Result(){
+                    @Override public void success(String accepted){unlockVerifiedIdentity("google");}
+                    @Override public void error(String reason){identityFailed(reason);}
+                }))
+            .setNegativeButton("Cancel",(d,w)->identityBusy=false)
+            .show();
     }
-    private void loadScene(){
-        if(!loaded&&!isDestroyed()){
-            identityIo.execute(()->{
-                byte[] data=LauncherdataStore.asset(this,"postlain.startup",65536);
-                String document=data==null?null:new String(data,java.nio.charset.StandardCharsets.UTF_8);
-                runOnUiThread(()->{
-                    if(!loaded&&!isFinishing()&&!isDestroyed()&&document!=null){
-                        loaded=true;
-                        ModuleScreen.open(this,document,status);
+
+    private void unlockVerifiedIdentity(String source){
+        identityBusy=false;
+        identityUnlocked=true;
+        previewEntered=true;
+        if(handle!=0){
+            int st=nativeIdentityVerified(handle);
+            if(st!=0){identityUnlocked=false;fail("identity gate",st);return;}
+        }
+        Log.i(TAG,"POSTLAIN ID unlocked by "+source);
+    }
+
+    private void refreshIdentityLeaseOnResume(){
+        if(!identityUnlocked||identityBusy||identityClient==null)return;
+        identityClient.profile(new PostlainNativeIdentityClient.Result(){
+            @Override public void success(String username){Log.i(TAG,"POSTLAIN ID session valid");}
+            @Override public void error(String reason){Log.i(TAG,"POSTLAIN ID online refresh deferred");}
+        });
+    }
+
+    private void refreshIdentityLease(){
+        if(identityBusy||!identityUnlocked||identityClient==null)return;
+        identityBusy=true;
+        identityClient.profile(new PostlainNativeIdentityClient.Result(){
+            @Override public void success(String username){
+                identityBusy=false;
+                Toast.makeText(PostlainActivity.this,"POSTLAIN ID connected",Toast.LENGTH_SHORT).show();
+            }
+            @Override public void error(String reason){
+                identityBusy=false;
+                Toast.makeText(PostlainActivity.this,"POSTLAIN ID refresh deferred",Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    private void beginIdentityTransfer(){
+        if(identityBusy||!identityUnlocked)return;
+        qrScanner.scan("Scan new device QR",new PostlainQrScanner.Result(){
+            @Override public void value(String raw){
+                String hash=parseDeviceQr(raw);
+                if(hash==null){Toast.makeText(PostlainActivity.this,"Invalid device QR",Toast.LENGTH_LONG).show();return;}
+                createTransferFor(hash);
+            }
+            @Override public void error(String reason){if(!"cancelled".equals(reason))showTargetFallback();}
+        });
+    }
+    private String parseDeviceQr(String raw){
+        if(raw==null)return null;
+        String prefix="POSTLAIN-ID-DEVICE:1:android:";
+        if(!raw.startsWith(prefix))return null;
+        String hash=raw.substring(prefix.length()).toLowerCase(java.util.Locale.ROOT);
+        return hash.matches("[a-f0-9]{64}")?hash:null;
+    }
+    private void createTransferFor(String hash){
+        identityBusy=true;
+        identityClient.beginDeviceTransfer(hash,new PostlainNativeIdentityClient.Result(){
+            @Override public void success(String token){
+                identityBusy=false;
+                showQrPayload("Transfer POSTLAIN ID","POSTLAIN-ID-TRANSFER:1:android:"+hash+":"+token,
+                    "Scan this QR on the new device. It expires in 10 minutes.");
+            }
+            @Override public void error(String reason){identityFailed(reason);}
+        });
+    }
+    private void showTargetFallback(){
+        EditText target=new EditText(this);target.setSingleLine(true);target.setHint("64-character target device code");
+        new AlertDialog.Builder(this).setTitle("Enter new device code").setView(target)
+          .setPositiveButton("Create transfer",(d,w)->{
+            String hash=target.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
+            if(hash.matches("[a-f0-9]{64}"))createTransferFor(hash);
+            else Toast.makeText(this,"Invalid target device code",Toast.LENGTH_LONG).show();
+          }).setNegativeButton("Cancel",null).show();
+    }
+
+    private void receiveIdentityTransfer(){
+        if(identityBusy)return;
+        identityIo.execute(()->{
+            try{
+                String code=identityClient.deviceHash();
+                runOnUiThread(()->showReceiveTransferDialog(code));
+            }catch(Exception ex){runOnUiThread(()->identityFailed("device_identity_failed"));}
+        });
+    }
+    private void showReceiveTransferDialog(String deviceCode){
+        String devicePayload="POSTLAIN-ID-DEVICE:1:android:"+deviceCode;
+        showQrPayload("Receive POSTLAIN ID",devicePayload,
+          "Scan this QR with the old device. Then tap Scan transfer QR.",
+          ()->qrScanner.scan("Scan transfer QR",new PostlainQrScanner.Result(){
+            @Override public void value(String raw){completeIdentityTransfer(raw,deviceCode);}
+            @Override public void error(String reason){if(!"cancelled".equals(reason))showTransferFallback(deviceCode);}
+          }));
+    }
+    private void showTransferFallback(String deviceCode){
+        EditText payload=new EditText(this);payload.setSingleLine(false);payload.setHint("Paste transfer payload");
+        new AlertDialog.Builder(this).setTitle("Paste transfer payload").setView(payload)
+          .setPositiveButton("Transfer",(d,w)->completeIdentityTransfer(payload.getText().toString().trim(),deviceCode))
+          .setNegativeButton("Cancel",null).show();
+    }
+    private void completeIdentityTransfer(String payload,String expectedDevice){
+        String[] parts=payload.split(":",5);
+        if(parts.length!=5||!"POSTLAIN-ID-TRANSFER".equals(parts[0])||!"1".equals(parts[1])||
+           !"android".equals(parts[2])||!expectedDevice.equals(parts[3])||
+           !parts[4].matches("[A-Za-z0-9_-]{32,128}")){
+            Toast.makeText(this,"Invalid or wrong-device transfer QR",Toast.LENGTH_LONG).show();return;
+        }
+        identityBusy=true;
+        identityClient.completeDeviceTransfer(parts[4],new PostlainNativeIdentityClient.Result(){
+            @Override public void success(String ignored){
+                identityBusy=false;lockIdentity("device_transfer_completed");
+                Toast.makeText(PostlainActivity.this,"Device moved. Sign in with Google once to finish.",Toast.LENGTH_LONG).show();
+            }
+            @Override public void error(String reason){identityFailed(reason);}
+        });
+    }
+    private void showQrPayload(String title,String payload,String message){showQrPayload(title,payload,message,null);}
+    private void showQrPayload(String title,String payload,String message,Runnable action){
+        try{
+            BitMatrix bits=new QRCodeWriter().encode(payload,BarcodeFormat.QR_CODE,720,720);
+            Bitmap bitmap=Bitmap.createBitmap(720,720,Bitmap.Config.ARGB_8888);
+            for(int y=0;y<720;y++)for(int x=0;x<720;x++)bitmap.setPixel(x,y,bits.get(x,y)?Color.BLACK:Color.WHITE);
+            ImageView image=new ImageView(this);image.setImageBitmap(bitmap);image.setAdjustViewBounds(true);
+            EditText text=new EditText(this);text.setText(payload);text.setSelectAllOnFocus(true);
+            LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.addView(image);box.addView(text);
+            AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle(title).setMessage(message).setView(box)
+              .setNeutralButton("Copy",(d,w)->copyTransfer(payload)).setNegativeButton("Close",null);
+            if(action!=null)b.setPositiveButton("Scan transfer QR",(d,w)->action.run());
+            b.show();
+        }catch(Exception ex){showCopyableTransferPayload(payload);}
+    }
+    private void copyTransfer(String payload){
+        android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+        if(cm!=null)cm.setPrimaryClip(android.content.ClipData.newPlainText("POSTLAIN ID",payload));
+    }
+    private void showCopyableTransferPayload(String payload){
+        EditText value=new EditText(this);value.setText(payload);value.setSelectAllOnFocus(true);value.setSingleLine(false);
+        new AlertDialog.Builder(this).setTitle("POSTLAIN ID payload").setView(value)
+          .setPositiveButton("Copy",(d,w)->copyTransfer(payload)).setNegativeButton("Close",null).show();
+    }
+
+    private void signOutIdentity(){
+        if(identityBusy)return;
+        new AlertDialog.Builder(this).setTitle("Sign out of POSTLAIN ID?")
+            .setMessage("Local session and offline entitlement will be removed from this device.")
+            .setPositiveButton("Sign out",(d,w)->{
+                identityBusy=true;
+                identityClient.signOut(new PostlainNativeIdentityClient.Result(){
+                    @Override public void success(String result){
+                        identityBusy=false;lockIdentity("signed_out");
+                        Toast.makeText(PostlainActivity.this,"Signed out",Toast.LENGTH_SHORT).show();
+                    }
+                    @Override public void error(String reason){
+                        identityBusy=false;identityClient.clearLocalIdentity();lockIdentity("local_logout");
                     }
                 });
-            });
+            }).setNegativeButton("Cancel",null).show();
+    }
+
+    private void lockIdentity(String reason){
+        identityBusy=false;identityUnlocked=false;previewEntered=false;
+        if(handle!=0){
+            int st=nativeIdentityLocked(handle);
+            if(st!=0){fail("identity lock",st);return;}
         }
+        Log.i(TAG,"POSTLAIN ID locked: "+reason);
+    }
+
+    private void identityFailed(String reason){
+        identityBusy=false;
+        Log.w(TAG,"POSTLAIN ID remains locked: "+reason);
+        Toast.makeText(this,"POSTLAIN ID sign-in failed. Access remains locked.",Toast.LENGTH_LONG).show();
+    }
+
+    private static int[] vietnameseCodepoints(){
+        // Vietnamese precomposed letters plus combining marks commonly emitted by input methods.
+        String chars="ÀÁẠẢÃÂẦẤẬẨẪĂẰẮẶẲẴÈÉẸẺẼÊỀẾỆỂỄÌÍỊỈĨÒÓỌỎÕÔỒỐỘỔỖƠỜỚỢỞỠÙÚỤỦŨƯỪỨỰỬỮỲÝỴỶỸĐàáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ";
+        return chars.codePoints().distinct().toArray();
+    }
+    private static byte[] createUnicodeFont(int[] codepoints){
+        final int cw=24,ch=40,cols=8,rows=(codepoints.length+cols-1)/cols;
+        Bitmap b=Bitmap.createBitmap(cw*cols,ch*rows,Bitmap.Config.ARGB_8888);
+        try{
+            Canvas canvas=new Canvas(b);Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG|Paint.LINEAR_TEXT_FLAG);
+            p.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));p.setTextSize(32f);p.setColor(Color.WHITE);
+            for(int n=0;n<codepoints.length;++n)canvas.drawText(new String(Character.toChars(codepoints[n])),(n%cols)*cw+2f,(n/cols)*ch+32f,p);
+            int[] px=new int[b.getWidth()*b.getHeight()];byte[] alpha=new byte[px.length];
+            b.getPixels(px,0,b.getWidth(),0,0,b.getWidth(),b.getHeight());
+            for(int n=0;n<px.length;++n)alpha[n]=(byte)(px[n]>>>24);return alpha;
+        }finally{b.recycle();}
+    }
+
+    private static byte[] createFont(){
+        final int cw=24,ch=40,cols=16,rows=6;
+        Bitmap b=Bitmap.createBitmap(cw*cols,ch*rows,Bitmap.Config.ARGB_8888);
+        try{
+            Canvas c=new Canvas(b); Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG|Paint.LINEAR_TEXT_FLAG);
+            p.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));p.setTextSize(32f);p.setColor(Color.WHITE);
+            for(int code=32;code<128;++code){int i=code-32;c.drawText(String.valueOf((char)code),(i%cols)*cw+2f,(i/cols)*ch+32f,p);}
+            int[] px=new int[b.getWidth()*b.getHeight()];byte[] a=new byte[px.length];
+            b.getPixels(px,0,b.getWidth(),0,0,b.getWidth(),b.getHeight());
+            for(int i=0;i<px.length;++i)a[i]=(byte)(px[i]>>>24);
+            return a;
+        }finally{b.recycle();}
     }
 }
