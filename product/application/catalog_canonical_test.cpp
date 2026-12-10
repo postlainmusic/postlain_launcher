@@ -2,7 +2,7 @@
 int main(){
  using namespace postlain::product;
  CatalogEntry e;
- e.artifact={"x","a/b","Themes",7,99,42,1,ArtifactKind::Data,0,0,0,0,0,{},
+ e.artifact={"x","a/b","Themes",7,99,42,1,ArtifactKind::Data,0,0,0,0,0,0,{},
      "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"};
  e.channel=1;
  e.issuer="postlain";
