@@ -26,13 +26,13 @@ double sample_at(double t) noexcept {
 }
 } // namespace
 
-size_t boot_chime_frames(uint32_t sample_rate) noexcept {
+size_t startup_chime_frames(uint32_t sample_rate) noexcept {
     return sample_rate == 0 ? 0 : static_cast<size_t>(kDurationSec * sample_rate);
 }
 
-size_t render_boot_chime(int16_t* out, size_t capacity, uint32_t sample_rate) noexcept {
+size_t render_startup_chime(int16_t* out, size_t capacity, uint32_t sample_rate) noexcept {
     if (out == nullptr) return 0;
-    const size_t count = std::min(capacity, boot_chime_frames(sample_rate));
+    const size_t count = std::min(capacity, startup_chime_frames(sample_rate));
     for (size_t i = 0; i < count; ++i) {
         const double t = static_cast<double>(i) / static_cast<double>(sample_rate);
         out[i] = static_cast<int16_t>(std::lround(std::clamp(sample_at(t), -1.0, 1.0) * 32767.0));
@@ -41,7 +41,7 @@ size_t render_boot_chime(int16_t* out, size_t capacity, uint32_t sample_rate) no
 }
 size_t render_sonic_cue(SonicCue cue, int16_t* out, size_t capacity, uint32_t sample_rate, bool quiet) noexcept {
     if (out == nullptr || sample_rate == 0 || quiet) return 0;
-    if (cue == SonicCue::Boot) return render_boot_chime(out, capacity, sample_rate);
+    if (cue == SonicCue::Startup) return render_startup_chime(out, capacity, sample_rate);
     const double duration = cue == SonicCue::Warning ? 0.22 : 0.12;
     const double frequency = cue == SonicCue::Confirm ? 880.0 : (cue == SonicCue::Back ? 440.0 : 330.0);
     const size_t count = std::min(capacity, static_cast<size_t>(duration * sample_rate));
