@@ -94,6 +94,8 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private native String nativeTakeLibrary(long h);
     private native String nativeTakeOpenUri(long h);
     private native int nativeTakeCommand(long h);
+    private native int nativeTakeHostAction(long h);
+    private native String nativeTakeHostActionPayload(long h);
     private native int nativeSearch(long h,String query);
     private native boolean nativeHighContrast(long h);
     private native int nativeFont(long h,byte[] atlas);
@@ -448,6 +450,8 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             getPreferences(MODE_PRIVATE).edit().putBoolean("high_contrast",contrast).apply();
         String library=nativeTakeLibrary(handle);
         if(library!=null)getPreferences(MODE_PRIVATE).edit().putString("library",library).apply();
+        int hostAction=nativeTakeHostAction(handle);
+        if(hostAction!=0){String payload=nativeTakeHostActionPayload(handle);dispatchHostAction(hostAction,payload);return;}
         int command=nativeTakeCommand(handle);
         if(command==8){dispatchHostAction(HOST_ACTION_GOOGLE_SIGN_IN,null);return;}
         if(command==9){refreshIdentityLease();return;}
