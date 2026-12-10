@@ -25,6 +25,7 @@ int main() {
     if(incompatible_tx.begin(incompatible,1,"/storage/emulated/0/POSTLAIN_LAUNCHER/launcherdata")!=PLF_OK)return 18;
     if(incompatible_tx.commit_verified_sha256(128,incompatible.sha256,true,true)!=PLF_OK)return 19;
     if(incompatible_tx.activate()!=PLF_INCOMPATIBLE_SERVICE)return 20;
+    incompatible_tx.reset();
     runtime.set_host_capabilities(0x3);
     DistributionTransaction transaction(&runtime);
     // A failed verification must be explicitly abortable and leave no stale transaction state.
