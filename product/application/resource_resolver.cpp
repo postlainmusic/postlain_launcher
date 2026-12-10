@@ -11,5 +11,6 @@ plf_status ResourceResolver::provide_image(std::string uri,uint32_t w,uint32_t h
  try{for(auto&e:entries_)if(e.uri==uri){e.image={revision,w,h,std::move(rgba)};e.last_use=++clock_;trim();return PLF_OK;}entries_.push_back({std::move(uri),{revision,w,h,std::move(rgba)},++clock_});trim();return PLF_OK;}catch(const std::bad_alloc&){return PLF_OUT_OF_MEMORY;}
 }
 const ResourceImage* ResourceResolver::resolve_image(std::string_view uri)noexcept{for(auto&e:entries_)if(e.uri==uri){e.last_use=++clock_;return &e.image;}return nullptr;}
-void ResourceResolver::invalidate(std::string_view uri)noexcept{entries_.erase(std::remove_if(entries_.begin(),entries_.end(),[&](const Entry&e){return e.uri==uri;}),entries_.end());}\nvoid ResourceResolver::invalidate_prefix(std::string_view prefix)noexcept{entries_.erase(std::remove_if(entries_.begin(),entries_.end(),[&](const Entry&e){return e.uri.size()>=prefix.size()&&e.uri.compare(0,prefix.size(),prefix)==0;}),entries_.end());}
+void ResourceResolver::invalidate(std::string_view uri)noexcept{entries_.erase(std::remove_if(entries_.begin(),entries_.end(),[&](const Entry&e){return e.uri==uri;}),entries_.end());}
+void ResourceResolver::invalidate_prefix(std::string_view prefix)noexcept{entries_.erase(std::remove_if(entries_.begin(),entries_.end(),[&](const Entry&e){return e.uri.size()>=prefix.size()&&e.uri.compare(0,prefix.size(),prefix)==0;}),entries_.end());}
 }
