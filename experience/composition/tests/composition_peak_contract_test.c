@@ -5,13 +5,13 @@
 #include <stdlib.h>
 #define CHECK(x) do { if(!(x)){fprintf(stderr,"COMPOSITION FAIL %s:%d %s\n",__FILE__,__LINE__,#x);abort();} }while(0)
 int main(void){
-  const pxc_api_v1* api=pxc_get_api(1,2);
+  const pxc_api_v1* api=pxc_get_api(1,PXC_ABI_MINOR);
   const plt_api_v1* bridge_api=plt_get_api(1,3);
   const ple_api_v1* kernel=ple_get_api(1,1);
   const plp_api_v1* platform=plp_get_api(1,0);
   CHECK(api && bridge_api && kernel && platform);
-  CHECK(api==pxc_get_api(1,0) && api->minor==2 && api->glyph_atlas_set);
-  CHECK(!pxc_get_api(1,3) && !plt_get_api(1,4));
+  CHECK(api==pxc_get_api(1,0) && api->minor==PXC_ABI_MINOR && api->glyph_atlas_set);
+  CHECK(!pxc_get_api(1,PXC_ABI_MINOR+1) && !plt_get_api(1,4));
   CHECK(api->render_mode_set && bridge_api->scene_supported &&
         bridge_api->present_scene && bridge_api->gpu_timing);
   plp_adapter_v1 adapter={0};adapter.struct_size=sizeof(adapter);
@@ -134,6 +134,6 @@ int main(void){
   CHECK(kernel->stop(ee)==PLF_OK);
   CHECK(kernel->destroy_checked(&ee)==PLF_OK);
   CHECK(platform->destroy_checked(&host,1000)==PLF_OK);
-  puts("Composition ABI 1.2 Unicode atlas, GPU fallback, CPU cache, scene hierarchy, sonic and evidence gates PASS");
+  puts("Composition current ABI Unicode atlas, GPU fallback, CPU cache, scene hierarchy, sonic and evidence gates PASS");
   return 0;
 }
