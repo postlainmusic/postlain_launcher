@@ -47,42 +47,8 @@ int main() {
     CHECK(render_startup_chime(nullptr, 100, kChimeSampleRate) == 0);
     CHECK(render_startup_chime(small.data(), small.size(), 0) == 0);
 
-    // Startup host: warning -> mandatory identity -> entry. Readiness never bypasses identity.
-    StartupPresentation startup;
-    // Cold-start invariant: a default Boot object is safe and starts at Warning.
-    CHECK(!startup.accepts_enter());
-    startup.begin(0, false);
-    CHECK(startup.update(2000 * kMs, true) == StartupPhase::Warning);
-    CHECK(!startup.accepts_enter());
-    startup.request_enter(2000 * kMs); // ignored before Entry
-    CHECK(startup.update(2200 * kMs, true) == StartupPhase::Identity);
-    startup.identity_verified(2201 * kMs);
-    CHECK(startup.phase() == StartupPhase::Entry && startup.accepts_enter());
-    startup.set_module_available(true);
-    startup.request_enter(2202 * kMs);
-    CHECK(startup.update(2202 * kMs, false) == StartupPhase::Entry);
-    CHECK(startup.update(2203 * kMs, true) == StartupPhase::Ready);
-
-    StartupPresentation restored;
-    restored.begin(0, true);
-    CHECK(restored.phase() == StartupPhase::Warning);
-    CHECK(restored.update(2200 * kMs, true) == StartupPhase::Entry);
-
-    CHECK(std::string(StartupModuleContract::kId) == "postlain.startup");
-    CHECK(StartupModuleContract::kContractVersion == 1);
-    CHECK(StartupModuleContract::kRequiredCapabilities == 0);
-
-    // Home requires both a finished startup and the POSTLAIN ID gate. Production gate stays closed.
-    RuntimeIdentityProvider closed_provider;
-    IdentityGate closed(closed_provider);
-    (void)closed.authenticate();
-    CHECK(!home_reachable(StartupPhase::Ready, closed));
-    FakeProvider provider;
-    IdentityGate test_gate(provider);
-    CHECK(!home_reachable(StartupPhase::Ready, test_gate));
-    CHECK(test_gate.authenticate() == PLF_OK);
-    CHECK(!home_reachable(StartupPhase::Entry, test_gate));
-    CHECK(home_reachable(StartupPhase::Ready, test_gate));
+    // Startup sequencing is qualified separately by experience_state_machine_test.
+    // This suite intentionally contains no named Product startup states.
 
     // Discovery tips: each tip shown once per context, in table order.
     CHECK(next_tip(TipContext::Identity, 0) == Tip::ConsoleFocus);
