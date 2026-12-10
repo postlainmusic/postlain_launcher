@@ -71,15 +71,17 @@ jobs:
           import json,sys
           p,e,mid=sys.argv[1:]; live=json.load(open(p)); entry=json.load(open(e))[0]
           old=next((x for x in live if x.get("id")==mid),None)
+          unchanged=False
           if old:
             ov,nv=int(old.get("version",0)),int(entry["version"])
             if ov>nv: raise SystemExit("refusing module downgrade: "+mid)
             if ov==nv:
               if old.get("sha256")!=entry.get("sha256") or old.get("object_key")!=entry.get("object_key"):
                 raise SystemExit("refusing same-version module byte replacement: "+mid)
-              print("module already published identically: "+mid,file=sys.stderr);continue
-          live=[x for x in live if x.get("id")!=mid]; live.append(entry)
-          json.dump(live,open(p,"w"),ensure_ascii=False,separators=(",",":"));open(p,"a").write("\n")
+              unchanged=True
+          if not unchanged:
+            live=[x for x in live if x.get("id")!=mid]; live.append(entry)
+            json.dump(live,open(p,"w"),ensure_ascii=False,separators=(",",":"));open(p,"a").write("\n")
           PY
             if python3 - "$RUNNER_TEMP/catalog.json" "$id" "$version" "$sha" <<'PY'
           import json,sys
