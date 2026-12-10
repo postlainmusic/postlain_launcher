@@ -1,8 +1,6 @@
 package com.postlain.launcher;
 
-import android.app.AlertDialog;
 import android.widget.*;
-import android.util.Base64;
 import com.postlain.framework.ecosystem.PostlainNativeIdentityClient;
 import android.os.*;
 import android.content.Intent;
@@ -16,25 +14,34 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity 
     private boolean identityBusy;
     private Runnable verified;
     void authenticate(Runnable next){
-        if(identityBusy)return;
+        if(identityBusy||identityClient==null)return;
         verified=next;
-        byte[] key=identityPublicKey();
-        String kid=BuildConfig.POSTLAIN_IDENTITY_KEY_ID;
-        if(key==null||kid.isEmpty()){identityFailed("Thiếu khóa POSTLAIN ID");return;}
+        // POSTLAIN ID is the server-side account id. The backend creates it
+        // automatically on the first verified Google sign-in and returns the
+        // same id for every later sign-in of that Google subject.
+        if(identityClient.hasLocalIdentity()){
+            unlockVerifiedIdentity();
+            return;
+        }
         identityBusy=true;
-        identityIo.execute(()->{
-            try{
-                identityClient.restoredLease(key,kid);
-                runOnUiThread(()->unlockVerifiedIdentity("offline",""));
-            }catch(Exception missing){
-                runOnUiThread(()->{identityBusy=false;if(!isDestroyed()&&!isFinishing())startIdentitySignIn();});
+        identityClient.signIn(new PostlainNativeIdentityClient.Result(){
+            @Override public void success(String postlainId){
+                if(postlainId==null||postlainId.isEmpty()){
+                    identityFailed("POSTLAIN ID không hợp lệ");
+                    return;
+                }
+                unlockVerifiedIdentity();
             }
+            @Override public void error(String reason){identityFailed(reason);}
         });
     }
     private void identityFailed(String reason){
-        runOnUiThread(()->{identityBusy=false;Toast.makeText(this,reason,Toast.LENGTH_LONG).show();});
+        runOnUiThread(()->{
+            identityBusy=false;
+            Toast.makeText(this,reason,Toast.LENGTH_LONG).show();
+        });
     }
-    private void unlockVerifiedIdentity(String source,String tier){
+    private void unlockVerifiedIdentity(){
         identityBusy=false;
         if(!isDestroyed()&&!isFinishing()&&verified!=null){
             Runnable next=verified;
@@ -42,73 +49,6 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity 
             next.run();
         }
     }
-    private byte[] identityPublicKey(){
-        String encoded=BuildConfig.POSTLAIN_IDENTITY_PUBLIC_KEY;
-        if(encoded==null||encoded.isEmpty())return null;
-        try{return Base64.decode(encoded,Base64.DEFAULT);}
-        catch(IllegalArgumentException ex){return null;}
-    }
-    private void startIdentitySignIn(){
-        if(identityBusy||identityClient==null)return;
-        identityBusy=true;
-        byte[] key=identityPublicKey();
-        String kid=BuildConfig.POSTLAIN_IDENTITY_KEY_ID;
-        if(key==null||kid==null||kid.isEmpty()){
-            identityBusy=false;
-            Toast.makeText(this,"POSTLAIN ID trust is not provisioned",Toast.LENGTH_LONG).show();
-            return;
-        }
-        identityClient.signIn(new PostlainNativeIdentityClient.Result(){
-            @Override public void success(String subject){
-                identityClient.profile(new PostlainNativeIdentityClient.Result(){
-                    @Override public void success(String username){
-                        if(username==null||username.isEmpty())promptUsername(key,kid);
-                        else acquireVerifiedLease(key,kid);
-                    }
-                    @Override public void error(String reason){identityFailed(reason);}
-                });
-            }
-            @Override public void error(String reason){identityFailed(reason);}
-        });
-    }
-
-    private void promptUsername(byte[] key,String kid){
-        if(isDestroyed()||isFinishing()){identityBusy=false;return;}
-        EditText input=new EditText(this);
-        input.setSingleLine(true);
-        input.setHint("3-24 letters, numbers or _");
-        new AlertDialog.Builder(this)
-            .setTitle("Choose your POSTLAIN username")
-            .setMessage("Your username is unique and cannot be changed later.")
-            .setView(input)
-            .setCancelable(false)
-            .setPositiveButton("Continue",(d,w)->{
-                String value=input.getText().toString().trim();
-                identityClient.enrollUsername(value,new PostlainNativeIdentityClient.Result(){
-                    @Override public void success(String accepted){acquireVerifiedLease(key,kid);}
-                    @Override public void error(String reason){
-                        identityBusy=false;
-                        Toast.makeText(PostlainActivity.this,
-                            "Username unavailable. Sign in again to retry.",Toast.LENGTH_LONG).show();
-                    }
-                });
-            })
-            .setNegativeButton("Cancel",(d,w)->identityBusy=false)
-            .show();
-    }
-
-    private void acquireVerifiedLease(byte[] key,String kid){
-        identityIo.execute(()->{
-            try{
-                com.postlain.framework.ecosystem.PostlainSignedLease.Claims claims=
-                    identityClient.verifiedLease(key,kid);
-                runOnUiThread(()->unlockVerifiedIdentity("online",claims.tier));
-            }catch(Exception ex){
-                runOnUiThread(()->identityFailed("entitlement_verification_failed"));
-            }
-        });
-    }
-
 
     static { System.loadLibrary("postlain_product_android"); }
     private static final ExecutorService identityIo=Executors.newSingleThreadExecutor();

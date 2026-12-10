@@ -8,7 +8,6 @@ permissions:
   contents: read
 jobs:
   build:
-    environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -37,8 +36,6 @@ jobs:
           POSTLAIN_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.POSTLAIN_ANDROID_KEYSTORE_PASSWORD }}
           POSTLAIN_ANDROID_KEY_ALIAS: ${{ secrets.POSTLAIN_ANDROID_KEY_ALIAS }}
           POSTLAIN_ANDROID_KEY_PASSWORD: ${{ secrets.POSTLAIN_ANDROID_KEY_PASSWORD }}
-          POSTLAIN_IDENTITY_KEY_ID: ${{ vars.POSTLAIN_IDENTITY_KEY_ID || secrets.POSTLAIN_IDENTITY_KEY_ID }}
-          POSTLAIN_IDENTITY_PUBLIC_KEY: ${{ secrets.POSTLAIN_IDENTITY_PUBLIC_KEY || vars.POSTLAIN_IDENTITY_PUBLIC_KEY || secrets.POSTLAIN_IDENTITY_PUBLIC_KEY_SPKI_B64 }}
           ORIGIN: ${{ vars.POSTLAIN_DISTRIBUTION_ORIGIN }}
           KEY_ID: ${{ vars.POSTLAIN_CATALOG_KEY_ID }}
           PUBLIC_KEY: ${{ secrets.POSTLAIN_CATALOG_PUBLIC_KEY_SPKI_B64 }}
@@ -46,10 +43,6 @@ jobs:
           set -euo pipefail
           test -n "$ORIGIN" && test -n "$KEY_ID" && test -n "$PUBLIC_KEY" || exit 1
           gradle -p product/android testDebugUnitTest externalNativeBuildRelease
-          if [[ -z "$POSTLAIN_IDENTITY_KEY_ID" || -z "$POSTLAIN_IDENTITY_PUBLIC_KEY" ]]; then
-            echo "::error::Missing POSTLAIN ID verification key or key ID"
-            exit 1
-          fi
           gradle -p product/android assembleRelease --build-cache --no-daemon \
             -PpostlainDistributionOrigin="$ORIGIN" -PpostlainCatalogKeyId="$KEY_ID" -PpostlainCatalogPublicKey="$PUBLIC_KEY" \
             -PpostlainVersionCode=116 -PpostlainVersionName=1.0.116
