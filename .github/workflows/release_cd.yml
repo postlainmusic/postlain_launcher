@@ -55,6 +55,13 @@ jobs:
           source_version="$(sed -n "s/.*postlainVersionCode') ?: '\\([0-9][0-9]*\\)'.*/\\1/p" product/android/build.gradle | head -1)"
           VERSION="$source_version"
           if [[ "${{ github.event_name }}" == "workflow_dispatch" && -n "$MANUAL_VERSION" ]]; then VERSION="$MANUAL_VERSION"; fi
+          if [[ "${{ github.event_name }}" == "workflow_run" ]]; then
+            current="$(curl --fail --silent --show-error --location --max-redirs 0 --header 'Accept: application/json' "$ORIGIN/v1/catalog" || true)"
+            if [[ -n "$current" ]]; then
+              live="$(python3 -c 'import json,sys; x=json.load(sys.stdin); print(max([int(e.get("version",0)) for e in x if e.get("id")=="postlain.apk"] or [0]))' <<<"$current")"
+              if (( VERSION <= live )); then VERSION=$((live+1)); fi
+            fi
+          fi
           [[ "$VERSION" =~ ^[1-9][0-9]{0,9}$ && "$VERSION" -le 2100000000 ]] || { echo "::error::Invalid Android versionCode"; exit 1; }
           [[ "$ORIGIN" == https://?* && -n "$KEY_ID" ]] || { echo "::error::Check distribution origin and catalog key ID"; exit 1; }
           echo "code=$VERSION" >> "$GITHUB_OUTPUT"
