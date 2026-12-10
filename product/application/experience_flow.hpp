@@ -4,18 +4,18 @@
 #include "product/application/experience_contract.hpp"
 
 namespace postlain::product {
-enum class BootPhase : uint8_t { Warning, Identity, Entry, Ready };
-enum class BootVisualSource : uint8_t { Fallback, Module };
+enum class StartupPhase : uint8_t { Warning, Identity, Entry, Ready };
+enum class StartupVisualSource : uint8_t { Fallback, Module };
 
-struct BootModuleContract {
-    static constexpr const char* kId = "postlain.boot";
+struct StartupModuleContract {
+    static constexpr const char* kId = "postlain.startup";
     static constexpr uint64_t kContractVersion = 1;
     static constexpr uint64_t kRequiredCapabilities = 0; // presentation never owns Android permissions
 };
 
-// Boot Core owns sequence/readiness only. Visuals, motion, shaders and audio may be supplied
-// by postlain.boot. A missing/broken module falls back to this contract without blocking launch.
-class BootPresentation final {
+// Startup host owns sequence/readiness only. Visuals, motion, shaders and audio may be supplied
+// by postlain.startup. A missing/broken module falls back to this contract without blocking launch.
+class StartupPresentation final {
 public:
     static constexpr uint64_t kWarningNs = 1800ull * 1000000ull;
     static constexpr uint64_t kIdentityTransitionNs = 250ull * 1000000ull;
@@ -24,16 +24,16 @@ public:
     void set_module_available(bool available) noexcept { module_available_ = available; }
     void identity_verified(uint64_t now_ns) noexcept;
     void request_enter(uint64_t now_ns) noexcept;
-    BootPhase update(uint64_t now_ns, bool ready) noexcept;
-    [[nodiscard]] BootPhase phase() const noexcept { return phase_; }
-    [[nodiscard]] BootVisualSource visual_source() const noexcept {
-        return module_available_ ? BootVisualSource::Module : BootVisualSource::Fallback;
+    StartupPhase update(uint64_t now_ns, bool ready) noexcept;
+    [[nodiscard]] StartupPhase phase() const noexcept { return phase_; }
+    [[nodiscard]] StartupVisualSource visual_source() const noexcept {
+        return module_available_ ? StartupVisualSource::Module : StartupVisualSource::Fallback;
     }
-    [[nodiscard]] bool accepts_enter() const noexcept { return phase_ == BootPhase::Entry; }
-    [[nodiscard]] bool complete() const noexcept { return phase_ == BootPhase::Ready; }
+    [[nodiscard]] bool accepts_enter() const noexcept { return phase_ == StartupPhase::Entry; }
+    [[nodiscard]] bool complete() const noexcept { return phase_ == StartupPhase::Ready; }
 
 private:
-    BootPhase phase_ = BootPhase::Warning;
+    StartupPhase phase_ = StartupPhase::Warning;
     uint64_t begin_ns_ = 0;
     uint64_t identity_ns_ = 0;
     bool module_available_ = false;
@@ -41,8 +41,8 @@ private:
     bool enter_requested_ = false;
 };
 
-// Home is reachable only after Boot Core is Ready and the mandatory POSTLAIN ID gate authenticated.
-[[nodiscard]] bool home_reachable(BootPhase boot, const IdentityGate& gate) noexcept;
+// Home is reachable only after Startup host is Ready and the mandatory POSTLAIN ID gate authenticated.
+[[nodiscard]] bool home_reachable(StartupPhase startup, const IdentityGate& gate) noexcept;
 
 enum class TipContext : uint8_t { Identity, Home };
 enum class Tip : uint8_t { ConsoleFocus, PersonalSwitch, LibraryAdd, None };
