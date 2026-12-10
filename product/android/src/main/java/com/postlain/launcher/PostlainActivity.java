@@ -131,6 +131,9 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private native int nativeDistributionCommit(long h,String sha256,boolean activationOk);
     private native int nativeDistributionAbort(long h);
     private native long nativePlatformAbi(long h);
+    private native long nativeHostActionRequest(long h,int action,long requiredCapability,long deadlineNs);
+    private native int nativeHostActionStart(long h,long actionHandle);
+    private native int nativeHostActionComplete(long h,long actionHandle,int status);
 
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
@@ -203,6 +206,26 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
 
     /** Single Android boundary for semantic module/host actions. */
     private boolean dispatchHostAction(int action,String payload){
+        final long actionHandle=handle==0?0:nativeHostActionRequest(handle,action,hostActionCapability(action),System.nanoTime()+30_000_000_000L);
+        if(actionHandle==0)return false;
+        if(nativeHostActionStart(handle,actionHandle)!=0)return false;
+        boolean accepted=dispatchAndroidHostAction(action,payload);
+        nativeHostActionComplete(handle,actionHandle,accepted?0:1);
+        return accepted;
+    }
+    private long hostActionCapability(int action){
+        switch(action){
+            case HOST_ACTION_GOOGLE_SIGN_IN:return 1L<<0;
+            case HOST_ACTION_OPEN_URL:return 1L<<1;
+            case HOST_ACTION_PERMISSION:return 1L<<2;
+            case HOST_ACTION_SETTINGS:return 1L<<3;
+            case HOST_ACTION_INSTALL_UPDATE:return 1L<<4;
+            case HOST_ACTION_ENTER:
+            case HOST_ACTION_HOME:return 1L<<5;
+            default:return 0;
+        }
+    }
+    private boolean dispatchAndroidHostAction(int action,String payload){
         if(destroyed)return false;
         try{
             switch(action){
