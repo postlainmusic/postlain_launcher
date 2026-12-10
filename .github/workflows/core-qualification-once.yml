@@ -8,6 +8,7 @@ permissions:
   contents: read
 jobs:
   build:
+    environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -37,7 +38,7 @@ jobs:
           POSTLAIN_ANDROID_KEY_ALIAS: ${{ secrets.POSTLAIN_ANDROID_KEY_ALIAS }}
           POSTLAIN_ANDROID_KEY_PASSWORD: ${{ secrets.POSTLAIN_ANDROID_KEY_PASSWORD }}
           POSTLAIN_IDENTITY_KEY_ID: ${{ vars.POSTLAIN_IDENTITY_KEY_ID || secrets.POSTLAIN_IDENTITY_KEY_ID }}
-          POSTLAIN_IDENTITY_PUBLIC_KEY: ${{ secrets.POSTLAIN_IDENTITY_PUBLIC_KEY || vars.POSTLAIN_IDENTITY_PUBLIC_KEY }}
+          POSTLAIN_IDENTITY_PUBLIC_KEY: ${{ secrets.POSTLAIN_IDENTITY_PUBLIC_KEY || vars.POSTLAIN_IDENTITY_PUBLIC_KEY || secrets.POSTLAIN_IDENTITY_PUBLIC_KEY_SPKI_B64 }}
           ORIGIN: ${{ vars.POSTLAIN_DISTRIBUTION_ORIGIN }}
           KEY_ID: ${{ vars.POSTLAIN_CATALOG_KEY_ID }}
           PUBLIC_KEY: ${{ secrets.POSTLAIN_CATALOG_PUBLIC_KEY_SPKI_B64 }}
