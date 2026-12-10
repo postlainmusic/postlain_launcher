@@ -1,5 +1,6 @@
 #include "product/application/experience_state_machine.hpp"
 #include <new>
+#include <utility>
 namespace postlain::product {
 plf_status ExperienceStateMachine::configure(std::vector<ExperienceState> s)noexcept{if(s.empty()||s.size()>32)return PLF_INVALID_ARGUMENT;for(const auto&x:s)if(x.id.empty()||x.id.size()>64)return PLF_INVALID_ARGUMENT;try{states_=std::move(s);}catch(const std::bad_alloc&){return PLF_OUT_OF_MEMORY;}index_=0;started_=false;complete_=false;enter_=false;return PLF_OK;}
 void ExperienceStateMachine::begin(uint64_t now,bool identity)noexcept{index_=0;entered_ns_=now;started_=true;identity_=identity;enter_=false;complete_=states_.empty();}
