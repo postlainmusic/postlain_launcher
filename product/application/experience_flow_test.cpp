@@ -54,29 +54,24 @@ int main() {
     CHECK(boot.phase() == BootPhase::Warning);
     CHECK(boot.visual_source() == BootVisualSource::Fallback);
     CHECK(!boot.accepts_enter());
-    boot.begin(0, false);
-    CHECK(boot.update(1000 * kMs, true, false) == BootPhase::Warning);
-    CHECK(boot.update(BootPresentation::kWarningNs, true, false) == BootPhase::Identity);
+    boot.begin(0);
+    CHECK(boot.update(1000 * kMs) == BootPhase::Warning);
+    CHECK(boot.update(BootPresentation::kWarningNs) == BootPhase::Identity);
     CHECK(!boot.accepts_enter());
     boot.request_enter(BootPresentation::kWarningNs); // ignored before Entry
-    CHECK(boot.update(BootPresentation::kWarningNs + kMs, true, false) == BootPhase::Identity);
+    CHECK(boot.update(BootPresentation::kWarningNs + kMs) == BootPhase::Identity);
     boot.identity_verified(BootPresentation::kWarningNs + 2 * kMs);
     CHECK(boot.phase() == BootPhase::Entry && boot.accepts_enter());
     CHECK(boot.visual_source() == BootVisualSource::Fallback);
     boot.set_module_available(true);
     CHECK(boot.visual_source() == BootVisualSource::Module);
     boot.request_enter(BootPresentation::kWarningNs + 3 * kMs);
-    CHECK(boot.update(BootPresentation::kWarningNs + 3 * kMs, false, false) == BootPhase::Entry);
-    CHECK(boot.update(BootPresentation::kWarningNs + 4 * kMs, true, false) == BootPhase::Ready);
+    CHECK(boot.update(BootPresentation::kWarningNs + 3 * kMs, false) == BootPhase::Entry);
+    CHECK(boot.update(BootPresentation::kWarningNs + 4 * kMs) == BootPhase::Ready);
 
     BootPresentation restored;
-    restored.begin(0, true);
-    CHECK(restored.update(BootPresentation::kWarningNs, true, false) == BootPhase::Entry);
-
-    BootPresentation timed;
-    timed.begin(0, false);
-    CHECK(timed.update(kMs, false, true) == BootPhase::Recovery);
-    CHECK(!timed.accepts_enter());
+    restored.begin(0);
+    CHECK(restored.update(BootPresentation::kWarningNs) == BootPhase::Entry);
 
     CHECK(std::string(BootModuleContract::kId) == "postlain.boot");
     CHECK(BootModuleContract::kContractVersion == 1);
