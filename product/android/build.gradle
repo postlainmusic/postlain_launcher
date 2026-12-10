@@ -7,6 +7,8 @@ android {
   applicationId 'com.postlain.launcher'; minSdk 26; targetSdk 34; versionCode releaseVersionCode; versionName releaseVersionName
   buildConfigField 'String','POSTLAIN_CATALOG_KEY_ID','"'+(project.findProperty('postlainCatalogKeyId') ?: '')+'"'
   buildConfigField 'String','POSTLAIN_CATALOG_PUBLIC_KEY','"'+(project.findProperty('postlainCatalogPublicKey') ?: '')+'"'
+  buildConfigField 'String','POSTLAIN_CATALOG_PREVIOUS_KEY_ID','"'+(project.findProperty('postlainCatalogPreviousKeyId') ?: '')+'"'
+  buildConfigField 'String','POSTLAIN_CATALOG_PREVIOUS_PUBLIC_KEY','"'+(project.findProperty('postlainCatalogPreviousPublicKey') ?: '')+'"'
   buildConfigField 'String','POSTLAIN_DISTRIBUTION_ORIGIN','"'+(project.findProperty('postlainDistributionOrigin') ?: '')+'"'
   buildConfigField 'String','POSTLAIN_IDENTITY_KEY_ID','"'+(project.findProperty('postlainIdentityKeyId') ?: 'identity-2026-01')+'"'
   buildConfigField 'String','POSTLAIN_IDENTITY_PUBLIC_KEY','"'+(project.findProperty('postlainIdentityPublicKey') ?: 'MCowBQYDK2VwAyEA64HjqLOWg5ftC6cSiFaP8kJlXOGlM5LVDSZNZH1CsjQ=')+'"'
