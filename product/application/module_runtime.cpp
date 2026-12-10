@@ -1,5 +1,6 @@
 #include "product/application/module_runtime.hpp"
 #include "product/application/distribution_runtime.hpp"
+#include <utility>
 namespace postlain::product {
 static plf_string_view sv(const std::string&s){return{s.data(),s.size()};}
 static plf_status downloaded_noop(void*,plf_context*)noexcept{return PLF_OK;}
@@ -30,7 +31,8 @@ plf_status ModuleRuntime::register_downloaded(const ArtifactSpec&s)noexcept{
  manifest.descriptor.initialize=downloaded_noop;manifest.descriptor.start=downloaded_noop;manifest.descriptor.stop=downloaded_noop;manifest.descriptor.shutdown=downloaded_noop;
  manifest.descriptor.suspend=downloaded_noop;manifest.descriptor.resume=downloaded_noop;
  auto st=api_->register_module(registry_,&manifest);if(st!=PLF_OK)return st;
- if(!manager_->upsert({s.id,s.version,ModuleState::Installed,false,s.capabilities,s.optional_capabilities,s.budget,0,s.generation?s.generation:s.version})){(void)api_->unregister_module(registry_,sv(s.id));return PLF_QUEUE_FULL;}
+ ManagedModule managed{};managed.id=s.id;managed.version=s.version;managed.state=ModuleState::Installed;managed.required_capabilities=s.capabilities;managed.optional_capabilities=s.optional_capabilities;managed.budget=s.budget;managed.generation=s.generation?s.generation:s.version;managed.state_schema=s.state_schema;managed.minimum_state_schema=s.minimum_state_schema;
+ if(!manager_->upsert(std::move(managed))){(void)api_->unregister_module(registry_,sv(s.id));return PLF_QUEUE_FULL;}
  return PLF_OK;
 }
 plf_status ModuleRuntime::unregister_downloaded(const std::string&id)noexcept{if(!api_||!registry_||!manager_||id.empty())return PLF_INVALID_ARGUMENT;auto st=api_->unregister_module(registry_,sv(id));if(st!=PLF_OK)return st;return manager_->erase(id)?PLF_OK:PLF_INVALID_STATE;}
