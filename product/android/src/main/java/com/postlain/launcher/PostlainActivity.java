@@ -318,6 +318,10 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             LauncherdataStore.clearPrivateCandidateBoot(this,"postlain.startup");startupCandidatePending=false;
             startupActive=LauncherdataStore.activeModuleText(this,"postlain.startup",64*1024);
         }
+        if(startupActive==null&&LauncherdataStore.activePrivateModule(this,"postlain.startup")!=null){
+            if(!LauncherdataStore.rollbackPrivate(this,"postlain.startup")){fail("startup integrity quarantine",1);return;}
+            startupActive=LauncherdataStore.activeModuleText(this,"postlain.startup",64*1024);
+        }
         String startupModule=startupActive==null?null:startupActive.text;
         handle=nativeCreate(renderW,renderH,first,getPreferences(MODE_PRIVATE).getBoolean("high_contrast",false),
                 getPreferences(MODE_PRIVATE).getString("library",null),startupModule,error);
