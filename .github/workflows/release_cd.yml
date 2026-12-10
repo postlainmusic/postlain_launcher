@@ -26,8 +26,9 @@ permissions:
   contents: read
 
 concurrency:
+  # Collapse rapid successive CI completions into the newest production candidate.
   group: postlain-production-release
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   qualify-build-release:
