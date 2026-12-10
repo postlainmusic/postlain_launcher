@@ -67,7 +67,13 @@ final class ModuleScreen {
         label(box,page.optString("body"),18);
         Button next=new Button(host);
         // Never synthesize authentication or execute actions supplied by data.
-        if(page.has("action")||"identity".equals(page.optString("state"))){
+        if("google_sign_in".equals(page.optString("action")) && host instanceof PostlainActivity){
+            next.setText(page.optString("action_label","Google"));
+            next.setOnClickListener(v->((PostlainActivity)host).authenticate(()->{
+                if(index+1<pages.length())show(index+1);
+                else host.setContentView(fallback);
+            }));
+        }else if(page.has("action")||"identity".equals(page.optString("state"))){
             label(box,"Lõi chưa hỗ trợ thao tác này.",16);
             next.setText("Trạng thái cập nhật");
             next.setOnClickListener(v->host.setContentView(fallback));
