@@ -12,6 +12,7 @@ Run: `python3 -m unittest discover -s tests/engineering_quality -v`.
 - `test_ci_plan.py`
 - `test_distribution_release.py`
 - `test_framework_qualification.py`
+- `test_module_package.py`
 - `test_product_tracker.py`
 - `test_repository_intelligence.py`
 - `test_tooling.py`
