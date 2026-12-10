@@ -82,6 +82,8 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private boolean nativeLoaded, resumed, attached, framePending, destroyed, surfaceReady;
     private boolean hasPresentedFrame, faulted;
     private int healthyFrames;
+    private boolean startupCandidatePending;
+    private boolean startupCandidateConfirmed;
     private ExecutorService identityIo;
     private PostlainNativeIdentityClient identityClient;
     private PostlainPermissionCenter permissionCenter;
