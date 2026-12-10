@@ -68,7 +68,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private static final int REQUEST_LAUNCHERDATA_TREE=0x5054;
     private static final String PREF_LAUNCHERDATA_TREE="launcherdata_tree";
     private SurfaceView surface;
-    private TextView diagnostic;
+    private final Handler mainHandler=new Handler(Looper.getMainLooper());
     private long handle, generation, lastFrameTime;
     private boolean identityUnlocked,identityBusy;
     private int surfaceW, surfaceH, renderW=640, renderH=360;
@@ -137,9 +137,6 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         surface.setFocusable(true);
         surface.setFocusableInTouchMode(true);
         root.addView(surface,new FrameLayout.LayoutParams(-1,-1));
-        diagnostic=new TextView(this);
-        diagnostic.setVisibility(View.GONE);
-        root.addView(diagnostic,new FrameLayout.LayoutParams(1,1));
         setContentView(root);
         identityIo=Executors.newSingleThreadExecutor();
         identityClient=new PostlainNativeIdentityClient(this,identityIo,getMainExecutor());
@@ -159,10 +156,10 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         restoreIdentityLease();
         // Production builds opportunistically check the signed catalog after startup.
         // Android still owns the final install-consent UI for sideloaded updates.
-        diagnostic.postDelayed(()->checkForProductUpdate(true),2500);
+        mainHandler.postDelayed(()->checkForProductUpdate(true),2500);
         // Downloadable modules/data update independently of the APK. A module is
         // activated only after signed-catalog, SHA-256, ABI/policy and native checks pass.
-        diagnostic.postDelayed(()->{
+        mainHandler.postDelayed(()->{
             if(moduleUpdates!=null&&!destroyed&&handle!=0)moduleUpdates.check(nativePlatformAbi(handle));
         },3200);
 
@@ -181,7 +178,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         });
 
         // Load only after the Java UI exists. KL7 has independently verified this .so loads.
-        diagnostic.post(()->{
+        mainHandler.post(()->{
             if(destroyed)return;
             try{
                 System.loadLibrary("postlain_product_android");
@@ -189,7 +186,6 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
                 // Actual bootstrap starts only with nonzero surfaceChanged dimensions.
                 startForSurfaceIfReady();
             }catch(Throwable t){
-                diagnostic.setText("POSTLAIN startup error\n"+t.getClass().getSimpleName()+": "+t.getMessage());
                 Log.e(TAG,"startup",t);
             }
         });
@@ -275,7 +271,6 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         final int firstFrame=nativeFrame(handle,lastFrameTime);
         if(firstFrame!=0){fail("first visible frame",firstFrame);return;}
         hasPresentedFrame=true;
-        diagnostic.setVisibility(View.GONE);
         scheduleFrame();
     }
 
@@ -296,7 +291,6 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         renderH=Math.max(1,h);
         hasPresentedFrame=false;
         faulted=false;
-        diagnostic.setVisibility(View.GONE);
         startForSurfaceIfReady();
     }
 
@@ -326,9 +320,8 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         int component=componentFor(where);
         int action=nativeLoaded?nativeRecover(component,status):3;
         // Never replace the startup splash with recovery/debug UI. A bounded retry is silent.
-        diagnostic.setVisibility(View.GONE);
         if(action==0&&!destroyed&&surfaceW>0&&surfaceH>0){
-            diagnostic.post(()->{if(!destroyed)restartForDimensions(surfaceW,surfaceH);});
+            mainHandler.post(()->{if(!destroyed)restartForDimensions(surfaceW,surfaceH);});
             return;
         }
         Log.e(TAG,"runtime stopped component="+component+" action="+action);
