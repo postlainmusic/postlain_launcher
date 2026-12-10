@@ -791,6 +791,16 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
     r->startup_machine.identity_verified(0);
     return scene(*r);
 }
+extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeModuleImage(JNIEnv* env,jobject,jlong h,jstring uri,jlong revision,jintArray argb,jint w,jint he){
+    auto* r=reinterpret_cast<R*>(h);if(!r||!uri||!argb||revision<=0||w<=0||he<=0||w>4096||he>4096)return PLF_INVALID_ARGUMENT;
+    const char* raw=env->GetStringUTFChars(uri,nullptr);if(!raw)return PLF_OUT_OF_MEMORY;std::string resource(raw);env->ReleaseStringUTFChars(uri,raw);
+    if(resource.rfind("module://",0)!=0||resource.find("..")!=std::string::npos)return PLF_INVALID_ARGUMENT;
+    const uint64_t count=uint64_t(w)*uint64_t(he);if(count>16ull*1024ull*1024ull||env->GetArrayLength(argb)!=static_cast<jsize>(count))return PLF_INVALID_ARGUMENT;
+    std::vector<jint> pixels(static_cast<size_t>(count));env->GetIntArrayRegion(argb,0,static_cast<jsize>(count),pixels.data());if(env->ExceptionCheck())return PLF_INTERNAL_ERROR;
+    std::vector<uint8_t> rgba;try{rgba.resize(static_cast<size_t>(count)*4u);}catch(...){return PLF_OUT_OF_MEMORY;}
+    for(size_t i=0;i<static_cast<size_t>(count);++i){const uint32_t p=static_cast<uint32_t>(pixels[i]);const size_t o=i*4u;rgba[o]=uint8_t((p>>16)&255u);rgba[o+1]=uint8_t((p>>8)&255u);rgba[o+2]=uint8_t(p&255u);rgba[o+3]=uint8_t((p>>24)&255u);}
+    const auto st=r->resources.provide_image(std::move(resource),uint32_t(w),uint32_t(he),std::move(rgba),static_cast<uint64_t>(revision));if(st==PLF_OK)(void)scene(*r);return st;
+}
 extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeStartupIcon(JNIEnv* env,jobject,jlong h,jintArray argb,jint w,jint he){
     auto* r=reinterpret_cast<R*>(h);
     if(!r||!argb||w<=0||he<=0||w>1024||he>1024)return PLF_INVALID_ARGUMENT;
