@@ -284,7 +284,19 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         if(!nativeLoaded||handle!=0||destroyed)return;
         boolean first=!identityUnlocked;
         int[] error=new int[2];
-        LauncherdataStore.ActiveModuleText startupActive=LauncherdataStore.activeModuleText(this,"postlain.startup",64*1024);\n        String startupModule=startupActive==null?null:startupActive.text;
+        startupCandidatePending=LauncherdataStore.privateCandidatePending(this,"postlain.startup");
+        if(startupCandidatePending){
+            if(!LauncherdataStore.recoverCrashLoopCandidate(this,"postlain.startup",2)){fail("startup crash-loop rollback",1);return;}
+            startupCandidatePending=LauncherdataStore.privateCandidatePending(this,"postlain.startup");
+            if(startupCandidatePending&&LauncherdataStore.beginPrivateCandidateBoot(this,"postlain.startup")<1){fail("startup health marker",1);return;}
+        }
+        LauncherdataStore.ActiveModuleText startupActive=LauncherdataStore.activeModuleText(this,"postlain.startup",64*1024);
+        if(startupCandidatePending&&startupActive==null){
+            if(!LauncherdataStore.recoverPrivateCandidate(this,"postlain.startup")){fail("startup rollback",1);return;}
+            LauncherdataStore.clearPrivateCandidateBoot(this,"postlain.startup");startupCandidatePending=false;
+            startupActive=LauncherdataStore.activeModuleText(this,"postlain.startup",64*1024);
+        }
+        String startupModule=startupActive==null?null:startupActive.text;
         handle=nativeCreate(renderW,renderH,first,getPreferences(MODE_PRIVATE).getBoolean("high_contrast",false),
                 getPreferences(MODE_PRIVATE).getString("library",null),startupModule,error);
         if(handle==0){fail("bootstrap stage "+error[0],error[1]);return;}
@@ -394,7 +406,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     }
     // Bounded recovery policy lives in native RecoveryManager; Java only executes its decision.
     private void fail(String where,int status){
-        if(startupCandidatePending&&!startupCandidateConfirmed){if(LauncherdataStore.rollbackPrivate(this,"postlain.startup")){startupCandidatePending=false;Log.e(TAG,"startup candidate rolled back after "+where);}}
+        if(startupCandidatePending&&!startupCandidateConfirmed){if(LauncherdataStore.rollbackPrivate(this,"postlain.startup")){LauncherdataStore.clearPrivateCandidateBoot(this,"postlain.startup");startupCandidatePending=false;Log.e(TAG,"startup candidate rolled back after "+where);}}
         faulted=true;
         hasPresentedFrame=false;
         healthyFrames=0;
