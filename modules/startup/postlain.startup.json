@@ -1,7 +1,7 @@
 {
   "schema": "postlain.startup.v1",
   "id": "postlain.startup",
-  "version": 9,
+  "version": 10,
   "contract_version": 1,
   "capabilities": [
     "identity.google",
