@@ -81,7 +81,16 @@ jobs:
           live=[x for x in live if x.get("id")!=mid]; live.append(entry)
           json.dump(live,open(p,"w"),ensure_ascii=False,separators=(",",":"));open(p,"a").write("\n")
           PY
-            printf '%s\t%s\n' "$package" "$key" >> "$RUNNER_TEMP/uploads.tsv"
+            if python3 - "$RUNNER_TEMP/catalog.json" "$id" "$version" "$sha" <<'PY'
+          import json,sys
+          p,mid,version,sha=sys.argv[1:]; old=next((x for x in json.load(open(p)) if x.get("id")==mid),None)
+          raise SystemExit(0 if old and int(old.get("version",0))==int(version) and old.get("sha256")==sha else 1)
+          PY
+            then
+              echo "Skipping identical live module $id v$version"
+            else
+              printf '%s\t%s\n' "$package" "$key" >> "$RUNNER_TEMP/uploads.tsv"
+            fi
           done < "$RUNNER_TEMP/changed.txt"
           test -s "$RUNNER_TEMP/uploads.tsv" || { echo "No publishable module changes"; exit 0; }
           echo "CATALOG_SHA=$(sha256sum "$RUNNER_TEMP/catalog.work.json"|awk '{print $1}')" >> "$GITHUB_ENV"
