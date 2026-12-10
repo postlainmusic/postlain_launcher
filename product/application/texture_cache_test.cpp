@@ -1,0 +1,2 @@
+#include "product/application/texture_cache.hpp"
+int main(){using namespace postlain::product;TextureCache c(2);uint64_t a=0,b=0;bool up=false;if(c.bind("system://app-icon",1,a,up)!=PLF_OK||!up||!a)return 1;if(c.bind("system://app-icon",1,b,up)!=PLF_OK||up||a!=b)return 2;if(c.bind("system://app-icon",2,b,up)!=PLF_OK||!up||a!=b)return 3;c.invalidate("system://app-icon");if(c.bind("system://app-icon",2,b,up)!=PLF_OK||!up||b==a)return 4;return 0;}
