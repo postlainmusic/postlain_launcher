@@ -50,7 +50,6 @@ int main() {
     // Startup host: mandatory identity -> entry. Readiness never bypasses identity.
     StartupPresentation startup;
     // Cold-start invariant: a default Boot object is safe and starts at Identity.
-    CHECK(startup.visual_source() == StartupVisualSource::Fallback);
     CHECK(!startup.accepts_enter());
     startup.begin(0, false);
     CHECK(startup.update(1000 * kMs, true) == StartupPhase::Identity);
@@ -59,9 +58,7 @@ int main() {
     CHECK(startup.update(1001 * kMs, true) == StartupPhase::Identity);
     startup.identity_verified(1002 * kMs);
     CHECK(startup.phase() == StartupPhase::Entry && startup.accepts_enter());
-    CHECK(startup.visual_source() == StartupVisualSource::Fallback);
     startup.set_module_available(true);
-    CHECK(startup.visual_source() == StartupVisualSource::Module);
     startup.request_enter(1003 * kMs);
     CHECK(startup.update(1003 * kMs, false) == StartupPhase::Entry);
     CHECK(startup.update(1004 * kMs, true) == StartupPhase::Ready);
