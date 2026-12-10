@@ -4,7 +4,7 @@
 #include "product/application/experience_contract.hpp"
 
 namespace postlain::product {
-enum class BootPhase : uint8_t { Warning, Identity, Entry, Ready, Recovery };
+enum class BootPhase : uint8_t { Warning, Identity, Entry, Ready };
 enum class BootVisualSource : uint8_t { Fallback, Module };
 
 struct BootModuleContract {
@@ -24,7 +24,7 @@ public:
     void set_module_available(bool available) noexcept { module_available_ = available; }
     void identity_verified(uint64_t now_ns) noexcept;
     void request_enter(uint64_t now_ns) noexcept;
-    BootPhase update(uint64_t now_ns, bool ready, bool timed_out) noexcept;
+    BootPhase update(uint64_t now_ns, bool ready) noexcept;
     [[nodiscard]] BootPhase phase() const noexcept { return phase_; }
     [[nodiscard]] BootVisualSource visual_source() const noexcept {
         return module_available_ ? BootVisualSource::Module : BootVisualSource::Fallback;
