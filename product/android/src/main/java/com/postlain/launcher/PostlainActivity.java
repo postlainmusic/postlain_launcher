@@ -112,8 +112,8 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity 
 
     static { System.loadLibrary("postlain_product_android"); }
     private static final ExecutorService identityIo=Executors.newSingleThreadExecutor();
-    private final long handle=nativeCore();
-    private native long nativeCore();
+    private long handle;
+    private native long nativeCore(int width,int height);
     private native int nativeDistributionBegin(long h,String id,String objectKey,String targetDirectory,long version,long size,long digest,long minimumAbi,int kind,long capabilities,String sha256,long platformAbi);
     private native int nativeDistributionCommit(long h,String sha256,boolean activationOk);
     private native int nativeDistributionAbort(long h);
@@ -122,6 +122,8 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity 
     private TextView status;
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
+        android.util.DisplayMetrics display=getResources().getDisplayMetrics();
+        handle=nativeCore(display.widthPixels,display.heightPixels);
         status=new TextView(this);
         status.setGravity(android.view.Gravity.CENTER);
         setContentView(status);
