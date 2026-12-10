@@ -1,5 +1,5 @@
 name: POSTLAIN Full APK qualification v116 Once
-# Full APK release qualification; retrigger after recovery-store repair
+# Full APK release qualification; recovery-store repair verified in source
 on:
   push:
     branches: [main]
