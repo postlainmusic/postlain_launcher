@@ -115,17 +115,25 @@ void startup_elements(R& r,std::vector<pfu_element>& e,std::vector<std::string>&
     const float content=std::min(W-2.f*inset,maxw);
     const float x=(W-content)*.5f;
     const auto phase=r.startup.phase();
-    if(phase==StartupPhase::Identity){
-        // Scope extraction to the identity section prevents duplicate keys from crossing states.
+    if(phase==StartupPhase::Warning){
+        const auto wp=j.find("\"state\": \"warning\"");const std::string warning=wp==std::string::npos?j:j.substr(wp);
+        const std::string title=startup_json_string(warning,"title","");
+        const std::string body=startup_json_string(warning,"body","");
+        e.push_back(el_s(2,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,x,.38f*H,content,72,keep(text,title)));
+        auto lines=startup_lines(body,std::max<size_t>(12,size_t(content/20.f)),3);
+        for(size_t i=0;i<lines.size();++i)e.push_back(el_s(20+i,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,x,.50f*H+float(i)*44.f,content,40,keep(text,lines[i])));
+    }else if(phase==StartupPhase::Identity){
         const auto ip=j.find("\"state\": \"identity\"");const std::string identity=ip==std::string::npos?j:j.substr(ip);
         const std::string title=startup_json_string(identity,"title","");
-        const std::string action=startup_json_string(identity,"action_label","");
-        e.push_back(el_s(2,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,x,.31f*H,content,64,keep(text,title)));
-        const float buttonW=std::min(content,520.f),buttonX=(W-buttonW)*.5f;
-        e.push_back(el_s(4,1,PXC_COMPONENT_BUTTON,PXC_VISIBLE|PXC_FOCUSABLE|PXC_ACCESSIBLE,buttonX,.48f*H,buttonW,72,keep(text,action)));
-        const std::string policy=startup_json_string(identity,"policy_text","");
-        if(!policy.empty()){auto lines=startup_lines(policy,std::max<size_t>(12,size_t(content/20.f)),3);
-        for(size_t i=0;i<lines.size();++i)e.push_back(el_s(20+i,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,x,.62f*H+float(i)*46.f,content,40,keep(text,lines[i])));}
+        const std::string icon=startup_json_string(identity,"google_icon_label","G");
+        const std::string terms=startup_json_string(identity,"terms_label","");
+        const std::string privacy=startup_json_string(identity,"privacy_label","");
+        e.push_back(el_s(2,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,x,.30f*H,content,64,keep(text,title)));
+        const float button=72.f,buttonX=(W-button)*.5f;
+        e.push_back(el_s(4,1,PXC_COMPONENT_BUTTON,PXC_VISIBLE|PXC_FOCUSABLE|PXC_ACCESSIBLE,buttonX,.45f*H,button,button,keep(text,icon)));
+        const float linkW=std::min(content*.46f,260.f),gap=24.f,total=2.f*linkW+gap,left=(W-total)*.5f;
+        if(!terms.empty())e.push_back(el_s(20,1,PXC_COMPONENT_BUTTON,kFocusable,left,.60f*H,linkW,44,keep(text,terms)));
+        if(!privacy.empty())e.push_back(el_s(21,1,PXC_COMPONENT_BUTTON,kFocusable,left+linkW+gap,.60f*H,linkW,44,keep(text,privacy)));
     }else if(phase==StartupPhase::Entry){
         const auto ep=j.find("\"state\": \"entry\"");const std::string entry=ep==std::string::npos?j:j.substr(ep);
         const std::string mark=startup_json_string(entry,"mark","");
