@@ -128,6 +128,37 @@ jobs:
         run: |
           ctest --test-dir out/ci --output-on-failure --no-tests=error -R "$TEST_REGEX" --output-junit "$RUNNER_TEMP/postlain-ctest.xml"
 
+      - name: Compile Android Product native release path
+        if: steps.plan.outputs.android_unit == 'true' || steps.plan.outputs.native == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'ndk;27.2.12479018' 'cmake;3.22.1' >/dev/null
+          gradle -p product/android compileReleaseJavaWithJavac buildCMakeRelWithDebInfo --build-cache --no-daemon
+
+      - name: Validate Startup Module host contract
+        if: steps.plan.outputs.android_unit == 'true' || steps.plan.outputs.native == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=json.loads(Path("modules/startup/postlain.startup.json").read_text(encoding="utf-8"))
+          assert p["schema"]=="postlain.startup.v1"
+          assert p["id"]=="postlain.startup"
+          assert p["contract_version"]==1
+          assert p["activation"]=="next_launch"
+          assert p["host_abi"]["major"]==1 and p["host_abi"]["minimum_minor"]<=0
+          states=p["sequence"]
+          assert [s["state"] for s in states]==["warning","identity","entry"]
+          for state in states:
+              for e in state.get("elements",[]):
+                  if e.get("action")=="host.open_url":
+                      assert e.get("payload","").startswith("https://")
+          PY
+
       - name: Framework Qualification Engine / per-criterion evidence report
         if: always() && steps.plan.outcome == 'success'
         shell: bash
