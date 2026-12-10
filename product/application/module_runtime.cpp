@@ -14,12 +14,19 @@ plf_status ModuleRuntime::initialize(ApplicationContext&app,ModuleManager&m,pfm_
 plf_status ModuleRuntime::register_downloaded(const ArtifactSpec&s)noexcept{
  if(!api_||!registry_||!manager_||s.kind!=ArtifactKind::Executable||s.id.empty()||!s.version)return PLF_INVALID_ARGUMENT;
  if((s.capabilities&~host_capabilities_)!=0)return PLF_INCOMPATIBLE_SERVICE;
- if(s.minimum_state_schema>s.state_schema)return PLF_INVALID_ARGUMENT;
+ if(s.minimum_state_schema>s.state_schema||s.dependencies.size()>64)return PLF_INVALID_ARGUMENT;
+ std::vector<plm_dependency> dependencies;try{dependencies.reserve(s.dependencies.size());}catch(...){return PLF_OUT_OF_MEMORY;}
+ for(const auto& d:s.dependencies){
+  if(d.id.empty()||!d.minimum_version)return PLF_INVALID_ARGUMENT;
+  bool found=false;for(const auto& m:manager_->modules())if(m.id==d.id&&m.version>=d.minimum_version){found=true;break;}
+  if(!found&&!d.optional)return PLF_INCOMPATIBLE_SERVICE;
+  plm_dependency dep{};dep.module_id=sv(d.id);dep.minimum.major=static_cast<uint32_t>(d.minimum_version>>32);dep.minimum.minor=static_cast<uint32_t>(d.minimum_version&0xffffffffu);dep.optional=d.optional?1u:0u;dependencies.push_back(dep);
+ }
  pfm_manifest manifest{};manifest.struct_size=sizeof(manifest);manifest.kind=PFM_EXTENSION;
  manifest.descriptor.struct_size=sizeof(manifest.descriptor);manifest.descriptor.module_id=sv(s.id);
  manifest.descriptor.module_version.major=static_cast<uint32_t>(s.version>>32);
  manifest.descriptor.module_version.minor=static_cast<uint32_t>(s.version&0xffffffffu);
- manifest.descriptor.contract_major=PLM_CONTRACT_MAJOR;manifest.descriptor.contract_minor=PLM_CONTRACT_MINOR;manifest.descriptor.required_capabilities=s.capabilities;
+ manifest.descriptor.contract_major=PLM_CONTRACT_MAJOR;manifest.descriptor.contract_minor=PLM_CONTRACT_MINOR;manifest.descriptor.required_capabilities=s.capabilities;manifest.descriptor.dependencies=dependencies.data();manifest.descriptor.dependency_count=dependencies.size();
  manifest.descriptor.initialize=downloaded_noop;manifest.descriptor.start=downloaded_noop;manifest.descriptor.stop=downloaded_noop;manifest.descriptor.shutdown=downloaded_noop;
  manifest.descriptor.suspend=downloaded_noop;manifest.descriptor.resume=downloaded_noop;
  auto st=api_->register_module(registry_,&manifest);if(st!=PLF_OK)return st;
