@@ -1,0 +1,267 @@
+name: POSTLAIN Foundation APK Comprehensive Qualification
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: postlain-foundation-apk-qualification
+  cancel-in-progress: true
+
+jobs:
+  source-native-apk:
+    name: Source / Native / APK Contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 2}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.9', cache-read-only: false}
+
+      - name: Governance and repository integrity
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests/engineering_quality -v
+          python3 tools/automation/dependency_guard.py --repo . --json
+          python3 tools/automation/repository_intelligence.py --repo . --all --json
+
+      - name: Full native Foundation build and CTest
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ninja-build ccache
+          cmake -S . -B out/foundation-qualification -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          cmake --build out/foundation-qualification --parallel 4
+          ctest --test-dir out/foundation-qualification --output-on-failure --no-tests=error --output-junit "$RUNNER_TEMP/foundation-ctest.xml"
+
+      - name: Android JVM tests and native Product compile
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018' 'cmake;3.22.1' >/dev/null
+          sudo apt-get install -y -qq glslang-tools spirv-tools
+          gradle -p product/android testDebugUnitTest compileReleaseJavaWithJavac buildCMakeRelWithDebInfo --build-cache --no-daemon
+
+      - name: Foundation APK boundary contract
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq "main.assets.srcDirs = []" product/android/build.gradle
+          grep -Fq "abiFilters 'arm64-v8a'" product/android/build.gradle
+          ! find product/android/src/main -path '*/assets/*' -type f | grep -q .
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=json.loads(Path("modules/startup/postlain.startup.json").read_text(encoding="utf-8"))
+          assert p["id"]=="postlain.startup"
+          assert p["schema"]=="postlain.startup.v1"
+          assert p["contract_version"]==1
+          assert p["host_abi"]["major"]==1
+          assert p["activation"]=="next_launch"
+          PY
+
+      - name: Framework qualification
+        run: |
+          set -euo pipefail
+          python3 framework/ecosystem/qualification/qualification_engine.py --repo . --ctest-junit "$RUNNER_TEMP/foundation-ctest.xml" --report "$RUNNER_TEMP/foundation-framework.json"
+
+      - name: Upload static evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: foundation-static-evidence
+          path: |
+            ${{ runner.temp }}/foundation-ctest.xml
+            ${{ runner.temp }}/foundation-framework.json
+          if-no-files-found: warn
+          retention-days: 30
+
+  emulator-runtime:
+    name: Fresh Install / Runtime / Recovery
+    needs: source-native-apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17', cache: gradle}
+
+      - name: Build production-trust release APK
+        env:
+          ORIGIN: ${{ vars.POSTLAIN_DISTRIBUTION_ORIGIN }}
+          KEY_ID: ${{ vars.POSTLAIN_CATALOG_KEY_ID }}
+          PUBLIC_KEY: ${{ secrets.POSTLAIN_CATALOG_PUBLIC_KEY_SPKI_B64 }}
+          PREVIOUS_KEY_ID: ${{ vars.POSTLAIN_CATALOG_PREVIOUS_KEY_ID }}
+          PREVIOUS_PUBLIC_KEY: ${{ secrets.POSTLAIN_CATALOG_PREVIOUS_PUBLIC_KEY_SPKI_B64 }}
+        run: |
+          set -euo pipefail
+          [[ "$ORIGIN" == https://* ]] && test -n "$KEY_ID" && test -n "$PUBLIC_KEY"
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018' 'cmake;3.22.1' >/dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq glslang-tools spirv-tools
+          gradle -p product/android assembleRelease --build-cache --no-daemon \
+            -PpostlainDistributionOrigin="$ORIGIN" -PpostlainCatalogKeyId="$KEY_ID" -PpostlainCatalogPublicKey="$PUBLIC_KEY" \
+            -PpostlainCatalogPreviousKeyId="$PREVIOUS_KEY_ID" -PpostlainCatalogPreviousPublicKey="$PREVIOUS_PUBLIC_KEY"
+          APK="$(find product/android/build/outputs/apk/release -name '*.apk' -type f | head -1)"
+          test -s "$APK"; unzip -tq "$APK"
+          cp "$APK" /tmp/foundation-unsigned.apk
+          BT="$SDK/build-tools/35.0.0"
+          keytool -genkeypair -noprompt -keystore /tmp/foundation-test.jks -storepass postlain -keypass postlain -alias foundation -keyalg RSA -keysize 2048 -validity 2 -dname "CN=POSTLAIN Foundation Qualification,O=POSTLAIN,C=VN"
+          "$BT/apksigner" sign --ks /tmp/foundation-test.jks --ks-key-alias foundation --ks-pass pass:postlain --key-pass pass:postlain --out /tmp/foundation.apk /tmp/foundation-unsigned.apk
+          "$BT/apksigner" verify --verbose /tmp/foundation.apk
+          "$BT/aapt" dump badging /tmp/foundation.apk > /tmp/apk-badging.txt
+          grep -Fq "package: name='com.postlain.launcher'" /tmp/apk-badging.txt
+          sha256sum /tmp/foundation.apk
+
+      - name: Prepare comprehensive runtime probe
+        run: |
+          cat > /tmp/foundation-probe.sh <<'PROBE'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          PKG=com.postlain.launcher
+          ACT=com.postlain.launcher/.PostlainActivity
+          E="$GITHUB_WORKSPACE/foundation-runtime-evidence"
+          mkdir -p "$E"
+          fail(){ echo "FAIL: $*" | tee -a "$E/result.txt"; exit 1; }
+          alive(){ adb shell pidof "$PKG" | tr -d '\r' | grep -q .; }
+          fatal_check(){
+            adb logcat -d -v threadtime > "$E/logcat-$1.txt"
+            adb logcat -b crash -d -v threadtime > "$E/crash-$1.txt" || true
+            ! grep -E -i 'FATAL EXCEPTION.*com\.postlain\.launcher|Fatal signal.*postlain|SIGSEGV|SIGABRT|UnsatisfiedLinkError|ANR in com\.postlain\.launcher' "$E/logcat-$1.txt" || fail "fatal runtime evidence in $1"
+          }
+          adb wait-for-device
+          for i in $(seq 1 90); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
+          [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || fail "emulator boot"
+
+          # 1. Clean install, no stale app state.
+          adb uninstall "$PKG" >/dev/null 2>&1 || true
+          adb install -t /tmp/foundation.apk
+          adb shell pm clear "$PKG" >/dev/null
+          adb logcat -c
+          adb shell am start -W -n "$ACT" | tee "$E/fresh-start.txt"
+          handoff=0
+          for i in $(seq 1 60); do
+            adb logcat -d -v brief | grep -Fq FOUNDATION_STARTUP_HANDOFF && { handoff=1; break; }
+            adb logcat -d -v brief | grep -Fq FOUNDATION_STARTUP_BLOCKED && break
+            sleep 1
+          done
+          [ "$handoff" = 1 ] || fail "fresh install did not hand off Startup"
+          alive || fail "process died after Startup handoff"
+          fatal_check fresh
+
+          # 2. launcherdata and installed package survive normal lifecycle.
+          adb shell input keyevent KEYCODE_HOME
+          sleep 2
+          adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
+          sleep 5
+          alive || fail "background/foreground"
+          fatal_check foreground
+
+          # 3. Force-stop/relaunch must use installed verified Startup without requiring APK repair.
+          adb logcat -c
+          adb shell am force-stop "$PKG"
+          adb shell am start -W -n "$ACT" | tee "$E/relaunch.txt"
+          sleep 8
+          alive || fail "force-stop relaunch"
+          fatal_check relaunch
+
+          # 4. Configuration pressure: rotations/resizes cannot kill Product host.
+          adb shell settings put system accelerometer_rotation 0 || true
+          adb shell settings put system user_rotation 1 || true
+          sleep 2
+          adb shell settings put system user_rotation 0 || true
+          sleep 3
+          alive || fail "configuration change"
+          fatal_check config
+
+          # 5. Permission denial path: revoke runtime permissions and relaunch.
+          for p in android.permission.CAMERA android.permission.RECORD_AUDIO android.permission.POST_NOTIFICATIONS android.permission.ACCESS_FINE_LOCATION android.permission.ACCESS_COARSE_LOCATION; do
+            adb shell pm revoke "$PKG" "$p" >/dev/null 2>&1 || true
+          done
+          adb shell am force-stop "$PKG"
+          adb logcat -c
+          adb shell am start -W -n "$ACT" >/dev/null
+          sleep 8
+          alive || fail "permission denial path"
+          fatal_check permissions
+
+          # 6. Temporary network loss must not crash a previously bootstrapped Foundation.
+          adb shell svc wifi disable || true
+          adb shell svc data disable || true
+          adb shell am force-stop "$PKG"
+          adb logcat -c
+          adb shell am start -W -n "$ACT" >/dev/null
+          sleep 10
+          alive || fail "offline relaunch"
+          fatal_check offline
+          adb shell svc wifi enable || true
+          adb shell svc data enable || true
+
+          # 7. Repeated lifecycle soak catches double-init/destroy and JNI/surface races.
+          for i in $(seq 1 8); do
+            adb shell input keyevent KEYCODE_HOME
+            sleep 1
+            adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
+            sleep 1
+            alive || fail "lifecycle soak iteration $i"
+          done
+          fatal_check soak
+
+          # 8. Package metadata and memory/process evidence.
+          adb shell dumpsys package "$PKG" > "$E/package.txt"
+          adb shell dumpsys meminfo "$PKG" > "$E/meminfo.txt" || true
+          adb shell dumpsys activity activities > "$E/activities.txt" || true
+          echo PASS | tee "$E/result.txt"
+          PROBE
+          chmod +x /tmp/foundation-probe.sh
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm || true
+
+      - name: Run Foundation runtime matrix
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash /tmp/foundation-probe.sh
+
+      - name: Upload runtime evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: foundation-runtime-evidence
+          path: foundation-runtime-evidence/
+          if-no-files-found: warn
+          retention-days: 30
+
+  acceptance:
+    name: Foundation APK Acceptance Gate
+    if: always()
+    needs: [source-native-apk, emulator-runtime]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every Foundation gate
+        env:
+          STATIC: ${{ needs.source-native-apk.result }}
+          RUNTIME: ${{ needs.emulator-runtime.result }}
+        run: |
+          set -euo pipefail
+          echo "Static/native/APK: $STATIC" >> "$GITHUB_STEP_SUMMARY"
+          echo "Fresh-install/runtime/recovery: $RUNTIME" >> "$GITHUB_STEP_SUMMARY"
+          [[ "$STATIC" == success && "$RUNTIME" == success ]] || {
+            echo "::error::Foundation APK comprehensive qualification FAILED"
+            exit 1
+          }
+          echo "FOUNDATION APK COMPREHENSIVE QUALIFICATION: PASS" >> "$GITHUB_STEP_SUMMARY"
