@@ -372,7 +372,8 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_postlain_launcher_PostlainActivity_n
                 module.find("\"schema\": \"postlain.startup.v1\"")!=std::string::npos&&
                 module.find("\"id\": \"postlain.startup\"")!=std::string::npos&&
                 module.find("\"contract_version\": 1")!=std::string::npos&&
-                startup_json_number(module,"major",0.f)==1.f&&\n                startup_json_number(module,"minimum_minor",0.f)<=0.f&&
+                startup_json_number(module,"major",0.f)==1.f&&
+                startup_json_number(module,"minimum_minor",0.f)<=0.f&&
                 module.find("\"system://app-icon\"")!=std::string::npos&&
                 module.find("\"host.identity.google_sign_in\"")!=std::string::npos&&
                 module.find("\"activation\": \"next_launch\"")!=std::string::npos;
@@ -841,9 +842,12 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
     const char* a=env->GetStringUTFChars(id,nullptr);const char* b=env->GetStringUTFChars(objectKey,nullptr);
     const char* d=env->GetStringUTFChars(target,nullptr);const char* e=env->GetStringUTFChars(sha256,nullptr);
     if(!a||!b||!d||!e){if(a)env->ReleaseStringUTFChars(id,a);if(b)env->ReleaseStringUTFChars(objectKey,b);if(d)env->ReleaseStringUTFChars(target,d);if(e)env->ReleaseStringUTFChars(sha256,e);return PLF_OUT_OF_MEMORY;}
-    postlain::product::ArtifactSpec spec{a,b,d,static_cast<uint64_t>(version),static_cast<uint64_t>(size),
-      static_cast<uint64_t>(digest),static_cast<uint64_t>(minimumAbi),static_cast<postlain::product::ArtifactKind>(kind),
-      static_cast<uint64_t>(capabilities),e};
+    postlain::product::ArtifactSpec spec{};
+    spec.id=a;spec.object_key=b;spec.target_directory=d;
+    spec.version=static_cast<uint64_t>(version);spec.byte_size=static_cast<uint64_t>(size);
+    spec.digest=static_cast<uint64_t>(digest);spec.minimum_abi=static_cast<uint64_t>(minimumAbi);
+    spec.kind=static_cast<postlain::product::ArtifactKind>(kind);
+    spec.capabilities=static_cast<uint64_t>(capabilities);spec.sha256=e;
     env->ReleaseStringUTFChars(id,a);env->ReleaseStringUTFChars(objectKey,b);env->ReleaseStringUTFChars(target,d);env->ReleaseStringUTFChars(sha256,e);
     auto st=r->distribution.begin(spec,static_cast<uint64_t>(platformAbi),"/storage/emulated/0/POSTLAIN_LAUNCHER/launcherdata");
     if(st==PLF_OK)r->distribution_pending=true;return st;
