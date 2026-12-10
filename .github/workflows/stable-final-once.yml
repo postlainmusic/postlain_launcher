@@ -1,4 +1,5 @@
 name: POSTLAIN Stable Final Once
+# one-shot trigger
 on:
   push:
     branches: [main]
