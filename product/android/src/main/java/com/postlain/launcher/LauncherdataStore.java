@@ -112,7 +112,7 @@ final class LauncherdataStore {
  }
  static boolean markPrivateCandidate(Context c,String id){return safe(id)&&c.getSharedPreferences("module_health",0).edit().putBoolean("candidate:"+id,true).commit();}
  static boolean privateCandidatePending(Context c,String id){return safe(id)&&c.getSharedPreferences("module_health",0).getBoolean("candidate:"+id,false);}
- static int beginPrivateCandidateBoot(Context c,String id){
+ static int privateCandidateBootAttempts(Context c,String id){return safe(id)?c.getSharedPreferences("module_health",0).getInt("boot:"+id,0):0;}\n static int beginPrivateCandidateBoot(Context c,String id){
   if(!privateCandidatePending(c,id))return 0;android.content.SharedPreferences p=c.getSharedPreferences("module_health",0);int attempts=p.getInt("boot:"+id,0)+1;return p.edit().putInt("boot:"+id,attempts).commit()?attempts:-1;
  }
  static boolean clearPrivateCandidateBoot(Context c,String id){return c.getSharedPreferences("module_health",0).edit().remove("boot:"+id).commit();}
