@@ -42,9 +42,34 @@ jobs:
     environment: production
     steps:
       - uses: actions/checkout@v4
-        with: {fetch-depth: 2}
+        with:
+          fetch-depth: 2
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Determine whether qualified source changes APK/Foundation inputs
+        id: apk_gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git diff --name-only HEAD^ HEAD > "$RUNNER_TEMP/changed.txt"
+          release=false
+          while IFS= read -r p; do
+            case "$p" in
+              product/android/*|product/application/*|foundation/*|controllers/*|platform/*|experience/*|contracts/*|sdk/*|framework/*|CMakeLists.txt|cmake/*)
+                release=true; break ;;
+            esac
+          done < "$RUNNER_TEMP/changed.txt"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+          if [[ "$release" != "true" ]]; then
+            echo "Qualified commit has no APK/Foundation input changes; production APK release is intentionally skipped." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Resolve source release version
+        if: steps.apk_gate.outputs.release == 'true'
         id: version
         shell: bash
         env:
@@ -69,7 +94,7 @@ jobs:
           echo "name=1.0.$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Reject production downgrade or duplicate version
-        if: github.event_name == 'workflow_run' || inputs.publish == true
+        if: steps.apk_gate.outputs.release == 'true' && (github.event_name == 'workflow_run' || inputs.publish == true)
         shell: bash
         env:
           ORIGIN: ${{ vars.POSTLAIN_DISTRIBUTION_ORIGIN }}
@@ -83,7 +108,7 @@ jobs:
           fi
 
       - name: Check publishing credentials
-        if: github.event_name == 'workflow_run' || inputs.publish == true
+        if: steps.apk_gate.outputs.release == 'true' && (github.event_name == 'workflow_run' || inputs.publish == true)
         env:
           TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -92,6 +117,7 @@ jobs:
           : "${ACCOUNT:?Missing CLOUDFLARE_ACCOUNT_ID}"
 
       - name: Governance and release-tool tests
+        if: steps.apk_gate.outputs.release == 'true'
         run: |
           set -euo pipefail
           python3 -m unittest discover -s tests/engineering_quality -v
@@ -99,12 +125,15 @@ jobs:
           python3 tools/automation/repository_intelligence.py --repo . --all --json
 
       - name: Set up Java and Gradle
+        if: steps.apk_gate.outputs.release == 'true'
         uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: '17'}
       - uses: gradle/actions/setup-gradle@v4
+        if: steps.apk_gate.outputs.release == 'true'
         with: {gradle-version: '8.9', cache-read-only: false}
 
       - name: Materialize signing material
+        if: steps.apk_gate.outputs.release == 'true'
         shell: bash
         env:
           KEYSTORE_B64: ${{ secrets.POSTLAIN_ANDROID_KEYSTORE_B64 }}
@@ -121,6 +150,7 @@ jobs:
           cmp "$RUNNER_TEMP/derived-public.pem" "$RUNNER_TEMP/catalog-public.pem"
 
       - name: Preflight Android PKCS12 signing identity
+        if: steps.apk_gate.outputs.release == 'true'
         shell: bash
         env:
           POSTLAIN_ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/postlain-release.jks
@@ -164,6 +194,7 @@ jobs:
           echo "Android PKCS12 PrivateKeyEntry and locked release certificate fingerprint validated." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Install Android native toolchain
+        if: steps.apk_gate.outputs.release == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -173,6 +204,7 @@ jobs:
           sudo apt-get install -y -qq glslang-tools spirv-tools ninja-build ccache
 
       - name: Build signed Product APK with production trust
+        if: steps.apk_gate.outputs.release == 'true'
         env:
           POSTLAIN_ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/postlain-release.jks
           POSTLAIN_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.POSTLAIN_ANDROID_KEYSTORE_PASSWORD }}
@@ -194,6 +226,7 @@ jobs:
             -PpostlainVersionCode="${{ steps.version.outputs.code }}" -PpostlainVersionName="${{ steps.version.outputs.name }}"
 
       - name: Verify APK and create signed catalog
+        if: steps.apk_gate.outputs.release == 'true'
         id: release
         shell: bash
         env:
@@ -231,13 +264,14 @@ jobs:
           merged=[x for x in live if x.get("id")!="postlain.apk"]
           merged.append(entry)
           json.dump(merged,open(out_path,"w",encoding="utf-8"),ensure_ascii=False,separators=(",",":"))
-          open(out_path,"a").write("\\n")
+          open(out_path,"a").write("\n")
           PY
           catalog_sha=$(sha256sum "$RUNNER_TEMP/release/catalog.json"|awk '{print $1}')
           echo "object_key=$key" >> "$GITHUB_OUTPUT"; echo "catalog_sha=$catalog_sha" >> "$GITHUB_OUTPUT"
           echo "artifact_sha=$sha" >> "$GITHUB_OUTPUT"
 
       - name: Upload release candidate evidence
+        if: steps.apk_gate.outputs.release == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: POSTLAIN-Production-Release-Candidate-${{ steps.version.outputs.code }}
@@ -248,7 +282,7 @@ jobs:
           retention-days: 30
 
       - name: Publish immutable artifact, history, then catalog pointer
-        if: github.event_name == 'workflow_run' || inputs.publish == true
+        if: steps.apk_gate.outputs.release == 'true' && (github.event_name == 'workflow_run' || inputs.publish == true)
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -264,7 +298,7 @@ jobs:
           echo "Published artifact first, immutable catalog history second, live catalog pointer last." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Enforce R2 APK retention policy
-        if: github.event_name == 'workflow_run' || inputs.publish == true
+        if: steps.apk_gate.outputs.release == 'true' && (github.event_name == 'workflow_run' || inputs.publish == true)
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -290,7 +324,7 @@ jobs:
           done < "$RUNNER_TEMP/r2-delete.txt"
 
       - name: Verify published production endpoints
-        if: github.event_name == 'workflow_run' || inputs.publish == true
+        if: steps.apk_gate.outputs.release == 'true' && (github.event_name == 'workflow_run' || inputs.publish == true)
         shell: bash
         env:
           ORIGIN: ${{ vars.POSTLAIN_DISTRIBUTION_ORIGIN }}
