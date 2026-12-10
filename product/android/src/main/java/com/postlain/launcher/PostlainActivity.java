@@ -394,6 +394,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     }
     // Bounded recovery policy lives in native RecoveryManager; Java only executes its decision.
     private void fail(String where,int status){
+        if(startupCandidatePending&&!startupCandidateConfirmed){if(LauncherdataStore.rollbackPrivate(this,"postlain.startup")){startupCandidatePending=false;Log.e(TAG,"startup candidate rolled back after "+where);}}
         faulted=true;
         hasPresentedFrame=false;
         healthyFrames=0;
@@ -650,7 +651,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         lastFrameTime=Math.max(t,lastFrameTime+1);
         int st=nativeFrame(handle,lastFrameTime);
         if(st!=0){fail("frame",st);return;}
-        if(++healthyFrames==60){nativeRecovered(2);nativeRecovered(3);}
+        if(++healthyFrames==60){nativeRecovered(2);nativeRecovered(3);if(startupCandidatePending&&!startupCandidateConfirmed){startupCandidateConfirmed=LauncherdataStore.confirmPrivateHealthy(this,"postlain.startup");if(startupCandidateConfirmed)startupCandidatePending=false;else{fail("startup health commit",1);return;}}}
         scheduleFrame();
     }
     @Override public void surfaceCreated(SurfaceHolder h){ /* Await nonzero surfaceChanged. */ }
