@@ -399,7 +399,12 @@ static jlong native_create_impl(
         if(r->startup_machine_ready)r->startup_machine_ready=postlain::product::parse_presentation_states(r->startup_module,r->startup_states)==PLF_OK;
         r->startup_module_valid=r->startup_machine_ready;
     }
-    if(!r->startup_module_valid||!r->startup_machine_ready){\n        write(1,PLF_INVALID_ARGUMENT);\n        delete r;\n        return 0;\n    }\n    // Identity gate: only IdentityGate authentication clears onboarding; the caller cannot skip it.
+    if(!r->startup_module_valid||!r->startup_machine_ready){
+        write(1,PLF_INVALID_ARGUMENT);
+        delete r;
+        return 0;
+    }
+    // Identity gate: only IdentityGate authentication clears onboarding; the caller cannot skip it.
     r->first=true;
     if(saved){
         const char* chars=env->GetStringUTFChars(saved,nullptr);
