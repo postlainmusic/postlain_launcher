@@ -3,7 +3,9 @@ namespace postlain::product {
 bool ModuleManager::upsert(ManagedModule m){
  if(m.id.empty())return false;
  for(auto&x:modules_)if(x.id==m.id){if(m.generation<x.generation)return false;x=std::move(m);return true;}
- if(modules_.size()>=kMax)return false;modules_.push_back(std::move(m));return true;
+ if(modules_.size()>=kMax)return false;
+ modules_.push_back(std::move(m));
+ return true;
 }
 bool ModuleManager::erase(const std::string&id)noexcept{for(auto it=modules_.begin();it!=modules_.end();++it)if(it->id==id){modules_.erase(it);return true;}return false;}
 bool ModuleManager::transition(const std::string&id,ModuleState s)noexcept{
@@ -15,7 +17,11 @@ bool ModuleManager::transition(const std::string&id,ModuleState s)noexcept{
   (from==ModuleState::Suspended&&(s==ModuleState::Active||s==ModuleState::Installed||s==ModuleState::Failed||s==ModuleState::Quarantined))||
   (from==ModuleState::Failed&&x.rollback_available&&s==ModuleState::Installed)||
   (from==ModuleState::Quarantined&&x.rollback_available&&s==ModuleState::Installed);
- if(!allowed)return false;x.state=s;return true;}return false;
+ if(!allowed)return false;
+ x.state=s;
+ return true;
+ }
+ return false;
 }
 bool ModuleManager::mark_rollback(const std::string&id,bool v)noexcept{for(auto&x:modules_)if(x.id==id){x.rollback_available=v;return true;}return false;}
 bool ModuleManager::compatible(const std::string&id,uint64_t host)const noexcept{for(const auto&x:modules_)if(x.id==id)return (x.required_capabilities&~host)==0;return false;}
