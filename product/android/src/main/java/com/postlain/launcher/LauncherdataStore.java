@@ -57,10 +57,10 @@ final class LauncherdataStore {
  static String activePrivateText(File base,String id,int maxBytes){
   if(!safe(id)||maxBytes<=0)return null;
   try{
-   File root=base.getCanonicalFile(),activeDir=contained(root,"Modules"),active=contained(activeDir,id);
-   if(!active.isFile()||Files.isSymbolicLink(active.toPath())||active.length()<=0||active.length()>maxBytes)return null;
-   byte[] data=Files.readAllBytes(active.toPath());
-   return new String(data,java.nio.charset.StandardCharsets.UTF_8);
+   File root=base.getCanonicalFile(),activeDir=contained(root,"Modules"),active=contained(activeDir,id),file=active;
+   if(active.isDirectory()&&!Files.isSymbolicLink(active.toPath())){file=new File(active,ModulePackage.MANIFEST).getCanonicalFile();String prefix=active.getCanonicalPath()+File.separator;if(!file.getPath().startsWith(prefix))return null;}
+   if(!file.isFile()||Files.isSymbolicLink(file.toPath())||file.length()<=0||file.length()>maxBytes)return null;
+   byte[] data=Files.readAllBytes(file.toPath());return new String(data,java.nio.charset.StandardCharsets.UTF_8);
   }catch(IOException|RuntimeException e){return null;}
  }
  static boolean remember(Context c,String id,String digest){
