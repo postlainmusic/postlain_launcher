@@ -1,9 +1,10 @@
-name: POSTLAIN Core qualification v116 Once
+name: POSTLAIN Full APK qualification v116 Once
 # Include permission bootstrap policy in qualification
 on:
   push:
     branches: [main]
     paths: ['.github/workflows/core-qualification-once.yml']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -55,7 +56,7 @@ jobs:
           "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools/35.0.0/apksigner" verify --verbose --print-certs "${apk[0]}"
       - uses: actions/upload-artifact@v4
         with:
-          name: POSTLAIN-Core-candidate-v116
+          name: POSTLAIN-Full-APK-candidate-v116
           path: product/android/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 7
