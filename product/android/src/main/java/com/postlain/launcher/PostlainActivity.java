@@ -340,7 +340,6 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         int tipSeen=nativeTipSeen(handle);
         if(getPreferences(MODE_PRIVATE).getInt("tip_seen",0)!=tipSeen)
             getPreferences(MODE_PRIVATE).edit().putInt("tip_seen",tipSeen).apply();
-        if(!nativeNeedsOnboarding(handle))
         boolean contrast=nativeHighContrast(handle);
         if(getPreferences(MODE_PRIVATE).getBoolean("high_contrast",false)!=contrast)
             getPreferences(MODE_PRIVATE).edit().putBoolean("high_contrast",contrast).apply();
