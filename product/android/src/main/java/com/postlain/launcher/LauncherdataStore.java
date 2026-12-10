@@ -58,7 +58,7 @@ final class LauncherdataStore {
  static ActiveModuleText activeModuleText(File base,String id,int maxBytes){String text=activePrivateText(base,id,maxBytes);if(text==null)return null;try{File active=contained(contained(base.getCanonicalFile(),"Modules"),id);return new ActiveModuleText(text,active.isFile());}catch(IOException|RuntimeException e){return null;}}
  static String activePrivateText(Context context,String id,int maxBytes){
   ActiveModuleText x=activeModuleText(context,id,maxBytes);if(x==null)return null;
-  if(!x.legacy)try{File active=activePrivateModule(context,id);if(active==null)return null;String expected=context.getSharedPreferences("verified_assets",0).getString("manifest:"+id,null);if(expected==null||!expected.equals(ModulePackage.digest(new File(active,ModulePackage.MANIFEST))))return null;}catch(Exception e){return null;}
+  if(!x.legacy)try{File active=activePrivateModule(context,id);if(active==null)return null;android.content.SharedPreferences p=context.getSharedPreferences("verified_assets",0);String expected=p.getString("manifest:"+id,null),actual=ModulePackage.digest(new File(active,ModulePackage.MANIFEST));if(expected==null){if(p.getString(id,null)==null||!p.edit().putString("manifest:"+id,actual).commit())return null;expected=actual;}if(!expected.equals(actual))return null;}catch(Exception e){return null;}
   return x.text;
  }
  static String activePrivateText(File base,String id,int maxBytes){
