@@ -1,9 +1,17 @@
 {
   "schema": "postlain.startup.v1",
   "id": "postlain.startup",
-  "version": 7,
+  "version": 8,
   "contract_version": 1,
-  "capabilities": [],
+  "capabilities": [
+    "identity.google",
+    "navigation",
+    "resource.system_app_icon",
+    "ui.image_texture",
+    "motion",
+    "semantic_input",
+    "accessibility"
+  ],
   "activation": "next_launch",
   "background": {
     "palette": [
@@ -38,7 +46,7 @@
       "state": "identity",
       "transition_in": "fade",
       "title": "Vui lòng xác minh để sử dụng dịch vụ",
-      "action": "google_sign_in",
+      "action": "host.identity.google_sign_in",
       "action_label": "",
       "action_style": "round_google_icon",
       "action_min_height_dp": 72,
@@ -58,8 +66,21 @@
       "prompt_controller": "Press O or tap anywhere to enter",
       "prompt_touch": "Press O or tap anywhere to enter",
       "transition_out": "fade",
-      "mark_asset": "app_icon",
-      "mark_role": "postlain_appicon"
+      "mark_role": "postlain_appicon",
+      "mark_resource": "system://app-icon",
+      "enter_action": "host.navigation.enter"
     }
-  ]
+  ],
+  "host_abi": {
+    "major": 1,
+    "minimum_minor": 0
+  },
+  "actions": {
+    "google_sign_in": "host.identity.google_sign_in",
+    "enter": "host.navigation.enter",
+    "home": "host.navigation.home"
+  },
+  "resources": {
+    "app_icon": "system://app-icon"
+  }
 }
