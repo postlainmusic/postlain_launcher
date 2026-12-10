@@ -34,7 +34,9 @@ plf_status ActionRegistry::request(HostAction a,uint64_t required,uint64_t deadl
   if(slot==kMax)return PLF_QUEUE_FULL;
  }
  const auto h=next_++;requests_[slot]={h,a,required,deadline};results_[slot]={h,AsyncState::Pending,PLF_OK};
- if(count_<kMax)++count_;handle=h;return PLF_OK;
+ if(count_<kMax)++count_;
+ handle=h;
+ return PLF_OK;
 }
 plf_status ActionRegistry::start(uint64_t h)noexcept{for(size_t i=0;i<count_;++i)if(results_[i].handle==h){if(results_[i].state!=AsyncState::Pending)return PLF_INVALID_STATE;results_[i].state=AsyncState::Running;return PLF_OK;}return PLF_NOT_FOUND;}
 plf_status ActionRegistry::complete(uint64_t h,plf_status st)noexcept{for(size_t i=0;i<count_;++i)if(results_[i].handle==h){if(results_[i].state!=AsyncState::Running)return PLF_INVALID_STATE;results_[i].status=st;results_[i].state=st==PLF_OK?AsyncState::Succeeded:AsyncState::Failed;return PLF_OK;}return PLF_NOT_FOUND;}
