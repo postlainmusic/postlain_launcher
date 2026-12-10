@@ -104,8 +104,8 @@ final class LauncherdataStore {
   if(!safe(id))return false;
   try{
    File dir=contained(base,"Modules"),active=contained(dir,id),old=contained(dir,".previous-"+id);
-   if(old.exists())Files.move(old.toPath(),active.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-   else Files.deleteIfExists(active.toPath());
+   if(active.exists())ModulePackage.deleteTree(active);
+   if(old.exists()&&!old.renameTo(active))return false;
    syncDir(dir);return true;
   }catch(IOException|RuntimeException e){return false;}
  }
