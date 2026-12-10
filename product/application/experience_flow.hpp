@@ -4,40 +4,8 @@
 #include "product/application/experience_contract.hpp"
 
 namespace postlain::product {
-enum class StartupPhase : uint8_t { Warning, Identity, Entry, Ready };
-struct StartupModuleContract {
-    static constexpr const char* kId = "postlain.startup";
-    static constexpr uint64_t kContractVersion = 1;
-    static constexpr uint64_t kRequiredCapabilities = 0; // presentation never owns Android permissions
-};
-
-// Startup host owns sequence/readiness only. Visuals, motion, shaders and audio may be supplied
-// by postlain.startup. A missing/broken module never injects Product presentation from the APK.
-class StartupPresentation final {
-public:
-    static constexpr uint64_t kWarningDurationNs = 2200ull * 1000000ull;
-    static constexpr uint64_t kIdentityTransitionNs = 250ull * 1000000ull;
-
-    void begin(uint64_t now_ns, bool identity_verified=false) noexcept;
-    void set_module_available(bool available) noexcept { module_available_ = available; }
-    void identity_verified(uint64_t now_ns) noexcept;
-    void request_enter(uint64_t now_ns) noexcept;
-    StartupPhase update(uint64_t now_ns, bool ready) noexcept;
-    [[nodiscard]] StartupPhase phase() const noexcept { return phase_; }
-    [[nodiscard]] bool accepts_enter() const noexcept { return phase_ == StartupPhase::Entry; }
-    [[nodiscard]] bool complete() const noexcept { return phase_ == StartupPhase::Ready; }
-
-private:
-    StartupPhase phase_ = StartupPhase::Warning;
-    uint64_t begin_ns_ = 0;
-    uint64_t identity_ns_ = 0;
-    bool module_available_ = false;
-    bool identity_verified_ = false;
-    bool enter_requested_ = false;
-};
-
-// Home is reachable only after Startup host is Ready and the mandatory POSTLAIN ID gate authenticated.
-[[nodiscard]] bool home_reachable(StartupPhase startup, const IdentityGate& gate) noexcept;
+// Startup sequencing is data-driven by ExperienceStateMachine. This file retains only
+// reusable discovery and motion behavior; no Product startup states live in the APK.
 
 enum class TipContext : uint8_t { Identity, Home };
 enum class Tip : uint8_t { ConsoleFocus, PersonalSwitch, LibraryAdd, None };
