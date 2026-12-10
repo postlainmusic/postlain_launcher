@@ -27,7 +27,7 @@ final class DistributionCoordinator {
     JSONObject entry=null;
     for(int i=0;i<catalog.length();i++){JSONObject e=catalog.getJSONObject(i);if("postlain.startup".equals(e.optString("id"))){if(entry!=null)throw new SecurityException("duplicate artifact");entry=e;}}
     if(entry==null)throw new SecurityException("startup artifact unavailable");
-    Verified v=verifyEntry(entry,0,Long.MAX_VALUE);
+    Verified v=verifyEntry(entry,0,1);
     if(v.version!=expectedVersion||v.kind!=0||!"Modules".equals(v.targetDirectory))throw new SecurityException("startup catalog changed");
     DistributionDownloader.Result downloaded=DistributionDownloader.download(activity,BuildConfig.POSTLAIN_DISTRIBUTION_ORIGIN,v.objectKey,v.id,v.size,true);
     if(!MessageDigest.isEqual(downloaded.sha256,hex(v.sha256)))throw new SecurityException("artifact SHA-256 mismatch");
