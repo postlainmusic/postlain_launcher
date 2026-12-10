@@ -16,6 +16,11 @@ plf_status DistributionTransaction::activate()noexcept{
  st=modules_->activate(artifact_.id);if(st!=PLF_OK){const auto cleanup=modules_->unregister_downloaded(artifact_.id);(void)distribution_.rollback(cleanup==PLF_OK);return st;}
  return PLF_OK;
 }
+plf_status DistributionTransaction::confirm_healthy()noexcept{
+ if(artifact_.kind!=ArtifactKind::Executable||!modules_||distribution_.record().phase!=InstallPhase::Activated)return PLF_INVALID_STATE;
+ auto st=modules_->confirm_healthy(artifact_.id);if(st!=PLF_OK)return st;
+ return PLF_OK;
+}
 plf_status DistributionTransaction::rollback(bool ok)noexcept{return distribution_.rollback(ok);}
 void DistributionTransaction::reset()noexcept{
  distribution_=DistributionRuntime{};
