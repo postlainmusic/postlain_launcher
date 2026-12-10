@@ -32,7 +32,7 @@ Use `python3 tools/automation/repository_intelligence.py --repo . --all --json`;
 - Platform ABI: 1.0
 - Experience ABI: 1.1
 - Technology Bridge ABI: 1.3
-- Composition ABI: 1.2
+- Composition ABI: 1.3
 - Application ABI: 1.2
 - Information ABI: 1.2
 - Resource ABI: 1.2
