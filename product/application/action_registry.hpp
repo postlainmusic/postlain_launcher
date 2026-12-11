@@ -5,7 +5,7 @@
 #include <string_view>
 #include "foundation/abi/postlain_foundation.h"
 namespace postlain::product {
-enum class HostAction:uint16_t{IdentityGoogleSignIn=1,OpenUrl=2,RequestPermission=3,OpenSettings=4,InstallUpdate=5,NavigationEnter=6,NavigationHome=7};
+enum class HostAction:uint16_t{IdentityGoogleSignIn=1,OpenUrl=2,RequestPermission=3,OpenSettings=4,InstallUpdate=5,NavigationEnter=6,NavigationHome=7,FilePicker=8,PackageLaunch=9,NotificationPost=10,AudioFocus=11,Haptic=12,SecureStore=13};
 [[nodiscard]] HostAction host_action_from_name(std::string_view name)noexcept;
 [[nodiscard]] uint64_t host_action_capability(HostAction action)noexcept;
 enum class AsyncState:uint8_t{Pending,Running,Succeeded,Failed,Cancelled,TimedOut};
