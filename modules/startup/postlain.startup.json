@@ -1,7 +1,7 @@
 {
   "schema": "postlain.startup.v1",
   "id": "postlain.startup",
-  "version": 13,
+  "version": 14,
   "contract_version": 1,
   "capabilities": [
     "identity.google",
@@ -125,13 +125,13 @@
       "elements": [
         {
           "key": 2,
-          "type": "text",
-          "text": "P",
+          "type": "image",
+          "resource": "system://app-icon",
           "accessibility_label": "POSTLAIN",
           "x": 0.5,
           "y": 0.29,
-          "w": 180,
-          "h": 180,
+          "w": 160,
+          "h": 160,
           "align": "center"
         },
         {
@@ -159,5 +159,7 @@
     "enter": "host.navigation.enter",
     "home": "host.navigation.home"
   },
-  "resources": {}
+  "resources": {
+    "app_icon": "system://app-icon"
+  }
 }
