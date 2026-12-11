@@ -1,7 +1,7 @@
 {
   "schema": "postlain.startup.v1",
   "id": "postlain.startup",
-  "version": 12,
+  "version": 13,
   "contract_version": 1,
   "capabilities": [
     "identity.google",
@@ -15,28 +15,31 @@
   "activation": "next_launch",
   "background": {
     "palette": [
-      "#070A18",
-      "#152D7A",
-      "#5A2DCC",
-      "#5267FF"
+      "#050509",
+      "#102B72",
+      "#3C2B9A",
+      "#5267FF",
+      "#6B3DF0"
     ],
     "motion": "continuous_surreal_flow",
-    "continuity": "persistent_across_sequence"
+    "continuity": "persistent_across_sequence",
+    "depth": "layered_ambient",
+    "motion_intensity": 0.42
   },
   "layout": {
-    "safe_horizontal_inset_dp": 32,
-    "content_max_width_dp": 560,
+    "safe_horizontal_inset_dp": 40,
+    "content_max_width_dp": 920,
     "text_wrap": true,
     "clip_to_safe_area": true,
     "debug_labels": false,
     "text_overflow": "expand",
-    "vertical_scroll": true,
-    "safe_vertical_inset_dp": 24
+    "vertical_scroll": false,
+    "safe_vertical_inset_dp": 32
   },
   "sequence": [
     {
       "state": "warning",
-      "duration_ms": 2200,
+      "duration_ms": 2600,
       "transition_in": "fade",
       "transition_out": "fade",
       "elements": [
@@ -45,9 +48,9 @@
           "type": "text",
           "text": "CẢNH BÁO",
           "x": 0.5,
-          "y": 0.38,
+          "y": 0.34,
           "w": 1,
-          "h": 72,
+          "h": 56,
           "align": "center"
         },
         {
@@ -55,9 +58,9 @@
           "type": "text",
           "text": "Sản phẩm này không phải là thuốc và không có tác dụng thay thế thuốc chữa bệnh",
           "x": 0.5,
-          "y": 0.5,
-          "w": 1,
-          "h": 132,
+          "y": 0.45,
+          "w": 0.82,
+          "h": 120,
           "align": "center",
           "wrap": true
         }
@@ -74,9 +77,9 @@
           "type": "text",
           "text": "Vui lòng xác minh để sử dụng dịch vụ",
           "x": 0.5,
-          "y": 0.3,
+          "y": 0.27,
           "w": 1,
-          "h": 64,
+          "h": 58,
           "align": "center"
         },
         {
@@ -85,9 +88,9 @@
           "text": "G",
           "action": "host.identity.google_sign_in",
           "x": 0.5,
-          "y": 0.45,
-          "w": 72,
-          "h": 72,
+          "y": 0.43,
+          "w": 76,
+          "h": 76,
           "align": "center"
         },
         {
@@ -97,9 +100,9 @@
           "action": "host.open_url",
           "payload": "https://postlain.com/terms",
           "x": 0.3,
-          "y": 0.6,
-          "w": 0.42,
-          "h": 44
+          "y": 0.62,
+          "w": 0.32,
+          "h": 40
         },
         {
           "key": 21,
@@ -108,9 +111,9 @@
           "action": "host.open_url",
           "payload": "https://postlain.com/privacy",
           "x": 0.7,
-          "y": 0.6,
-          "w": 0.42,
-          "h": 44
+          "y": 0.62,
+          "w": 0.32,
+          "h": 40
         }
       ],
       "gate": "host.identity.verified"
@@ -122,24 +125,24 @@
       "elements": [
         {
           "key": 2,
-          "type": "image",
-          "resource": "system://app-icon",
+          "type": "text",
+          "text": "P",
           "accessibility_label": "POSTLAIN",
           "x": 0.5,
-          "y": 0.3,
-          "w": 160,
-          "h": 160,
+          "y": 0.29,
+          "w": 180,
+          "h": 180,
           "align": "center"
         },
         {
           "key": 3,
           "type": "text",
-          "text_controller": "Press O or tap anywhere to enter",
-          "text_touch": "Press O or tap anywhere to enter",
+          "text_controller": "Press O to enter",
+          "text_touch": "Tap anywhere to enter",
           "action": "host.navigation.enter",
           "x": 0.5,
-          "y": 0.58,
-          "w": 1,
+          "y": 0.6,
+          "w": 0.72,
           "h": 48,
           "align": "center"
         }
@@ -156,7 +159,5 @@
     "enter": "host.navigation.enter",
     "home": "host.navigation.home"
   },
-  "resources": {
-    "app_icon": "system://app-icon"
-  }
+  "resources": {}
 }
