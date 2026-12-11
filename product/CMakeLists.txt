@@ -40,6 +40,8 @@ add_library(postlain_product_application STATIC
     application/module_manifest_v2.cpp
     application/module_bus.cpp
     application/hot_composition.cpp
+    application/localization_runtime.cpp
+    application/security_policy.cpp
     application/discovery.cpp
     application/installed_library.cpp
     application/distribution_layout.cpp
@@ -145,6 +147,9 @@ if(BUILD_TESTING)
   add_executable(postlain_product_launch_policy_test application/launch_policy_test.cpp)
   target_link_libraries(postlain_product_launch_policy_test PRIVATE postlain::product_application)
   add_test(NAME postlain_product_launch_policy COMMAND postlain_product_launch_policy_test)
+  add_executable(postlain_product_final_platform_contract_test application/final_platform_contract_test.cpp)
+  target_link_libraries(postlain_product_final_platform_contract_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_final_platform_contract COMMAND postlain_product_final_platform_contract_test)
   add_executable(postlain_product_module_bus_test application/module_bus_test.cpp)
   target_link_libraries(postlain_product_module_bus_test PRIVATE postlain::product_application)
   add_test(NAME postlain_product_module_bus COMMAND postlain_product_module_bus_test)
