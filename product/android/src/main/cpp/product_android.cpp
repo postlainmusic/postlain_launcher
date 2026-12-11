@@ -133,12 +133,7 @@ void startup_elements(R& r,std::vector<pfu_element>& e,std::vector<std::string>&
         const uint32_t kind=button?PXC_COMPONENT_BUTTON:PXC_COMPONENT_LABEL;
         const uint32_t flags=button?(PXC_VISIBLE|PXC_FOCUSABLE|PXC_ACCESSIBLE):PXC_VISIBLE;
         uint32_t style=2;
-        switch(d.material){
-            case PresentationMaterial::Primary: style=3; break;
-            case PresentationMaterial::Quiet: style=4; break;
-            case PresentationMaterial::Image: style=4; break;
-            default: style=2; break;
-        }
+        if(button)style=(state->id=="identity"&&d.action=="host.identity.google_sign_in")?3:4;
         if(d.wrap){
             auto lines=startup_lines(label,std::max<size_t>(24,size_t(w/13.f)),4);
             const float line_h=std::clamp(h/std::max<size_t>(1,lines.size()),34.f,54.f);
