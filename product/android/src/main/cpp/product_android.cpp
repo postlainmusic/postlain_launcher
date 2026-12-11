@@ -55,15 +55,18 @@ postlain::product::RecoveryManager g_recovery;
 plf_string_view sv(const char*s){return{s,std::strlen(s)};}
 pfu_element el(uint64_t k,uint64_t p,uint32_t kind,uint32_t flags,float x,float y,float w,float h,const char*l){pfu_element e{};e.struct_size=sizeof(e);e.key=k;e.parent_key=p;e.kind=kind;e.flags=flags;e.x=x;e.y=y;e.width=w;e.height=h;e.label=sv(l);e.style_id=1;return e;}
 
-// Atlas covers ASCII 32..126 only and labels are limited to 95 bytes by the UI Framework.
+// Preserve valid UTF-8 at the Product boundary. Composition ABI 1.2 provides
+// sparse Unicode glyph atlases; missing glyph fallback is a renderer concern,
+// never destructive ASCII replacement in the host.
 std::string ascii_label(const std::string& in,size_t max_chars){
-    std::string out;
-    const size_t limit=std::min<size_t>(max_chars,95);
-    for(const unsigned char c:in){
-        if(out.size()>=limit)break;
-        out+=(c>=32&&c<127)?static_cast<char>(c):'?';
+    std::string out;out.reserve(std::min<size_t>(in.size(),95));size_t cp=0;
+    for(size_t i=0;i<in.size()&&cp<max_chars&&out.size()<95;){
+        const unsigned char c=static_cast<unsigned char>(in[i]);size_t n=c<0x80?1:((c&0xe0)==0xc0?2:((c&0xf0)==0xe0?3:4));
+        if(i+n>in.size()||out.size()+n>95)break;
+        bool valid=n>0;for(size_t j=1;j<n&&valid;++j)valid=(static_cast<unsigned char>(in[i+j])&0xc0)==0x80;
+        if(!valid){++i;continue;}out.append(in,i,n);i+=n;++cp;
     }
-    if(in.size()>out.size()&&out.size()>=3)out.replace(out.size()-3,3,"...");
+    if(in.size()>out.size()&&out.size()+3<=95)out+="...";
     return out;
 }
 size_t label_chars(float width){return width>64.f?size_t(width/24.f)-1:3;}
