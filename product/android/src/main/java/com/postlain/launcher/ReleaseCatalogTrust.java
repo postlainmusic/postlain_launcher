@@ -3,6 +3,7 @@ import android.util.Base64;
 import java.security.KeyFactory;
 import java.security.PublicKey;
 import java.security.Signature;
+import java.security.NoSuchAlgorithmException;
 import java.security.spec.X509EncodedKeySpec;
 
 /** Release catalog trust anchor. Production key is injected by signed release config. */
@@ -19,10 +20,18 @@ final class ReleaseCatalogTrust {
   if(verifyWith(SPKI_B64,payload,signature))return true;
   return previousConfigured()&&verifyWith(PREVIOUS_SPKI_B64,payload,signature);
  }
+ private static KeyFactory edKeyFactory()throws Exception{
+  try{return KeyFactory.getInstance("Ed25519");}
+  catch(NoSuchAlgorithmException unavailable){return KeyFactory.getInstance("EdDSA");}
+ }
+ private static Signature edSignature()throws Exception{
+  try{return Signature.getInstance("Ed25519");}
+  catch(NoSuchAlgorithmException unavailable){return Signature.getInstance("EdDSA");}
+ }
  private static boolean verifyWith(String encoded,byte[] payload,byte[] signature)throws Exception{
   byte[] spki=Base64.decode(encoded,Base64.NO_WRAP);
-  PublicKey key=KeyFactory.getInstance("Ed25519").generatePublic(new X509EncodedKeySpec(spki));
-  Signature verifier=Signature.getInstance("Ed25519");verifier.initVerify(key);verifier.update(payload);return verifier.verify(signature);
+  PublicKey key=edKeyFactory().generatePublic(new X509EncodedKeySpec(spki));
+  Signature verifier=edSignature();verifier.initVerify(key);verifier.update(payload);return verifier.verify(signature);
  }
  private ReleaseCatalogTrust(){}
 }
