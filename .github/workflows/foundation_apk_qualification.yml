@@ -2,6 +2,24 @@ name: POSTLAIN Foundation APK Comprehensive Qualification
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'foundation/**'
+      - 'controllers/**'
+      - 'platform/**'
+      - 'experience/**'
+      - 'contracts/**'
+      - 'sdk/**'
+      - 'framework/**'
+      - 'product/android/**'
+      - 'product/**/*.cpp'
+      - 'product/**/*.h'
+      - 'product/**/*.hpp'
+      - 'tools/automation/**'
+      - 'tools/release/**'
+      - 'tests/engineering_quality/**'
+      - '.github/workflows/foundation_apk_qualification.yml'
 
 permissions:
   contents: read
