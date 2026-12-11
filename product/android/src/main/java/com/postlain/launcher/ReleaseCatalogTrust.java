@@ -4,6 +4,7 @@ import java.security.KeyFactory;
 import java.security.PublicKey;
 import java.security.Signature;
 import java.security.NoSuchAlgorithmException;
+import java.security.Provider;
 import net.i2p.crypto.eddsa.EdDSASecurityProvider;
 import java.security.spec.X509EncodedKeySpec;
 
@@ -21,18 +22,25 @@ final class ReleaseCatalogTrust {
   if(verifyWith(SPKI_B64,payload,signature))return true;
   return previousConfigured()&&verifyWith(PREVIOUS_SPKI_B64,payload,signature);
  }
- private static KeyFactory edKeyFactory()throws Exception{
-  try{return KeyFactory.getInstance("Ed25519");}
-  catch(NoSuchAlgorithmException unavailable){return KeyFactory.getInstance("EdDSA",new EdDSASecurityProvider());}
- }
- private static Signature edSignature()throws Exception{
-  try{return Signature.getInstance("Ed25519");}
-  catch(NoSuchAlgorithmException unavailable){return Signature.getInstance("NONEwithEdDSA",new EdDSASecurityProvider());}
- }
+ private static final Provider BUNDLED_EDDSA=new EdDSASecurityProvider();
  private static boolean verifyWith(String encoded,byte[] payload,byte[] signature)throws Exception{
   byte[] spki=Base64.decode(encoded,Base64.NO_WRAP);
-  PublicKey key=edKeyFactory().generatePublic(new X509EncodedKeySpec(spki));
-  Signature verifier=edSignature();verifier.initVerify(key);verifier.update(payload);return verifier.verify(signature);
+  X509EncodedKeySpec spec=new X509EncodedKeySpec(spki);
+  try{
+   KeyFactory factory=KeyFactory.getInstance("Ed25519");
+   PublicKey key=factory.generatePublic(spec);
+   Signature verifier=Signature.getInstance("Ed25519");
+   verifier.initVerify(key);
+   verifier.update(payload);
+   return verifier.verify(signature);
+  }catch(NoSuchAlgorithmException|java.security.InvalidKeyException unavailable){
+   KeyFactory factory=KeyFactory.getInstance("EdDSA",BUNDLED_EDDSA);
+   PublicKey key=factory.generatePublic(spec);
+   Signature verifier=Signature.getInstance("NONEwithEdDSA",BUNDLED_EDDSA);
+   verifier.initVerify(key);
+   verifier.update(payload);
+   return verifier.verify(signature);
+  }
  }
  private ReleaseCatalogTrust(){}
 }
