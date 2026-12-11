@@ -11,3 +11,8 @@
 # Keep generic signatures/annotations required by AndroidX, Credential Manager,
 # CameraX and ML Kit integrations while allowing unused implementation code to shrink.
 -keepattributes Signature,*Annotation*,InnerClasses,EnclosingMethod
+
+# ReleaseCatalogTrust instantiates the bundled EdDSA provider dynamically on Android
+# versions whose JCA does not expose Ed25519. R8 cannot infer provider class names.
+-keep class net.i2p.crypto.eddsa.** { *; }
+-dontwarn net.i2p.crypto.eddsa.**
