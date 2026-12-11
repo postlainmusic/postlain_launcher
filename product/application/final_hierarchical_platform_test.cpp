@@ -9,7 +9,7 @@ int main(){
  assert(p.composition().mount({"module.B","slot.child","component.B",1,0,1})==PLF_OK);
  assert(p.composition().expose({"module.B","slot.provider","provider",1,0,ExtensionCardinality::Multiple})==PLF_OK);
  assert(p.composition().mount({"module.C","slot.provider","provider.C",1,0,1})==PLF_OK);
- int service=1;assert(p.composition().publish({"module.B","service.search",1,3,&service})==PLF_OK);
+ [[maybe_unused]] int service=1;assert(p.composition().publish({"module.B","service.search",1,3,&service})==PLF_OK);
  ServiceLoan loan{};assert(p.composition().acquire("module.C","service.search",1,0,loan)==PLF_OK);
  assert(p.messages().send({0,0,ModuleMessageKind::Command,"module.A","module.B","focus",""})==PLF_OK);
  assert(p.routes().publish({"module.B","search://",1,0})==PLF_OK);
