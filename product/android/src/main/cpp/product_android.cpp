@@ -388,8 +388,8 @@ static jlong native_create_impl(
                 module.find("\"contract_version\": 1")!=std::string::npos&&
                 startup_json_number(module,"major",0.f)==1.f&&
                 startup_json_number(module,"minimum_minor",0.f)<=0.f&&
-                module.find("\"system://app-icon\"")!=std::string::npos&&
                 module.find("\"host.identity.google_sign_in\"")!=std::string::npos&&
+                module.find("\"host.navigation.enter\"")!=std::string::npos&&
                 module.find("\"activation\": \"next_launch\"")!=std::string::npos;
         }
     }
