@@ -1,7 +1,7 @@
 {
   "schema": "postlain.startup.v1",
   "id": "postlain.startup",
-  "version": 14,
+  "version": 15,
   "contract_version": 1,
   "capabilities": [
     "identity.google",
@@ -51,7 +51,8 @@
           "y": 0.34,
           "w": 1,
           "h": 56,
-          "align": "center"
+          "align": "center",
+          "material": "text"
         },
         {
           "key": 20,
@@ -62,10 +63,12 @@
           "w": 0.82,
           "h": 120,
           "align": "center",
-          "wrap": true
+          "wrap": true,
+          "material": "text"
         }
       ],
-      "gate": "timer"
+      "gate": "timer",
+      "transition_ms": 520
     },
     {
       "state": "identity",
@@ -80,7 +83,8 @@
           "y": 0.27,
           "w": 1,
           "h": 58,
-          "align": "center"
+          "align": "center",
+          "material": "text"
         },
         {
           "key": 4,
@@ -91,7 +95,8 @@
           "y": 0.43,
           "w": 76,
           "h": 76,
-          "align": "center"
+          "align": "center",
+          "material": "primary"
         },
         {
           "key": 20,
@@ -102,7 +107,8 @@
           "x": 0.3,
           "y": 0.62,
           "w": 0.32,
-          "h": 40
+          "h": 40,
+          "material": "quiet"
         },
         {
           "key": 21,
@@ -113,10 +119,12 @@
           "x": 0.7,
           "y": 0.62,
           "w": 0.32,
-          "h": 40
+          "h": 40,
+          "material": "quiet"
         }
       ],
-      "gate": "host.identity.verified"
+      "gate": "host.identity.verified",
+      "transition_ms": 420
     },
     {
       "state": "entry",
@@ -132,7 +140,8 @@
           "y": 0.29,
           "w": 160,
           "h": 160,
-          "align": "center"
+          "align": "center",
+          "material": "image"
         },
         {
           "key": 3,
@@ -144,10 +153,12 @@
           "y": 0.6,
           "w": 0.72,
           "h": 48,
-          "align": "center"
+          "align": "center",
+          "material": "text"
         }
       ],
-      "gate": "host.navigation.enter_and_ready"
+      "gate": "host.navigation.enter_and_ready",
+      "transition_ms": 520
     }
   ],
   "host_abi": {
