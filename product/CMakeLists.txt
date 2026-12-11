@@ -37,6 +37,7 @@ add_library(postlain_product_application STATIC
     application/theme_runtime.cpp
     application/motion_runtime.cpp
     application/media_runtime.cpp
+    application/module_manifest_v2.cpp
     application/discovery.cpp
     application/installed_library.cpp
     application/distribution_layout.cpp
@@ -142,6 +143,9 @@ if(BUILD_TESTING)
   add_executable(postlain_product_launch_policy_test application/launch_policy_test.cpp)
   target_link_libraries(postlain_product_launch_policy_test PRIVATE postlain::product_application)
   add_test(NAME postlain_product_launch_policy COMMAND postlain_product_launch_policy_test)
+  add_executable(postlain_product_platform_qualification_test application/platform_qualification_test.cpp)
+  target_link_libraries(postlain_product_platform_qualification_test PRIVATE postlain::product_application)
+  add_test(NAME postlain_product_platform_qualification COMMAND postlain_product_platform_qualification_test)
   add_executable(postlain_product_platform_services_test application/platform_services_test.cpp)
   target_link_libraries(postlain_product_platform_services_test PRIVATE postlain::product_application)
   add_test(NAME postlain_product_platform_services COMMAND postlain_product_platform_services_test)
