@@ -8,6 +8,12 @@ HostAction host_action_from_name(std::string_view n)noexcept{
  if(n=="host.update.install")return HostAction::InstallUpdate;
  if(n=="host.navigation.enter")return HostAction::NavigationEnter;
  if(n=="host.navigation.home")return HostAction::NavigationHome;
+ if(n=="host.file.pick")return HostAction::FilePicker;
+ if(n=="host.package.launch")return HostAction::PackageLaunch;
+ if(n=="host.notification.post")return HostAction::NotificationPost;
+ if(n=="host.audio.focus")return HostAction::AudioFocus;
+ if(n=="host.haptic")return HostAction::Haptic;
+ if(n=="host.secure_store")return HostAction::SecureStore;
  return static_cast<HostAction>(0);
 }
 uint64_t host_action_capability(HostAction a)noexcept{
@@ -18,6 +24,12 @@ uint64_t host_action_capability(HostAction a)noexcept{
   case HostAction::OpenSettings:return 1ull<<3;
   case HostAction::InstallUpdate:return 1ull<<4;
   case HostAction::NavigationEnter:case HostAction::NavigationHome:return 1ull<<5;
+  case HostAction::FilePicker:return 1ull<<34;
+  case HostAction::PackageLaunch:return 1ull<<35;
+  case HostAction::NotificationPost:return 1ull<<36;
+  case HostAction::AudioFocus:return 1ull<<37;
+  case HostAction::Haptic:return 1ull<<38;
+  case HostAction::SecureStore:return 1ull<<25;
   default:return 0;
  }
 }
