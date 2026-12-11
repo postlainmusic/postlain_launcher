@@ -2,6 +2,7 @@
 #include "product/application/application_context.hpp"
 #include "product/application/host_services.hpp"
 #include "product/application/experience_session.hpp"
+#include "product/application/application_platform.hpp"
 
 namespace postlain::product {
 // Owner-thread Product Host. Consumers must destroy Experience and registered
@@ -27,11 +28,13 @@ public:
     [[nodiscard]] ApplicationContext& context() noexcept { return context_; }
     [[nodiscard]] HostServices& services() noexcept { return services_; }
     [[nodiscard]] ExperienceSession& experience() noexcept { return experience_; }
+    [[nodiscard]] ApplicationPlatform& platform() noexcept { return platform_; }
 
 private:
     ApplicationContext context_{};
     HostServices services_{};
     ExperienceSession experience_{};
+    ApplicationPlatform platform_{};
     bool ready_ = false;
 };
 } // namespace postlain::product
