@@ -4,6 +4,7 @@ import java.security.KeyFactory;
 import java.security.PublicKey;
 import java.security.Signature;
 import java.security.NoSuchAlgorithmException;
+import net.i2p.crypto.eddsa.EdDSASecurityProvider;
 import java.security.spec.X509EncodedKeySpec;
 
 /** Release catalog trust anchor. Production key is injected by signed release config. */
@@ -22,11 +23,11 @@ final class ReleaseCatalogTrust {
  }
  private static KeyFactory edKeyFactory()throws Exception{
   try{return KeyFactory.getInstance("Ed25519");}
-  catch(NoSuchAlgorithmException unavailable){return KeyFactory.getInstance("EdDSA");}
+  catch(NoSuchAlgorithmException unavailable){return KeyFactory.getInstance("EdDSA",new EdDSASecurityProvider());}
  }
  private static Signature edSignature()throws Exception{
   try{return Signature.getInstance("Ed25519");}
-  catch(NoSuchAlgorithmException unavailable){return Signature.getInstance("EdDSA");}
+  catch(NoSuchAlgorithmException unavailable){return Signature.getInstance("NONEwithEdDSA",new EdDSASecurityProvider());}
  }
  private static boolean verifyWith(String encoded,byte[] payload,byte[] signature)throws Exception{
   byte[] spki=Base64.decode(encoded,Base64.NO_WRAP);
