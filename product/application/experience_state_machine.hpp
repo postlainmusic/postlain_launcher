@@ -6,13 +6,13 @@
 #include "foundation/abi/postlain_foundation.h"
 namespace postlain::product {
 enum class StateGate:uint8_t{None,IdentityVerified,EnterAndReady};
-struct ExperienceState{std::string id;uint64_t duration_ns=0;StateGate gate=StateGate::None;};
+struct ExperienceState{std::string id;uint64_t duration_ns=0;StateGate gate=StateGate::None;bool first_run_only=false;};
 class ExperienceStateMachine final{
  std::vector<ExperienceState> states_{};size_t index_=0;uint64_t entered_ns_=0;bool started_=false,identity_=false,enter_=false,complete_=false;
 public:
  [[nodiscard]] plf_status configure(std::vector<ExperienceState>)noexcept;
  void begin(uint64_t now,bool identity_verified=false)noexcept;
- void identity_verified(uint64_t now)noexcept;void request_enter()noexcept{enter_=true;}
+ void identity_verified(uint64_t now)noexcept;void request_enter()noexcept;
  [[nodiscard]] bool update(uint64_t now,bool ready)noexcept;
  [[nodiscard]] std::string_view state()const noexcept;
  [[nodiscard]] bool complete()const noexcept{return complete_;}

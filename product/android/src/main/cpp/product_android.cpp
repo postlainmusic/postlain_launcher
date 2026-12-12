@@ -80,29 +80,6 @@ pfu_element startup_el(uint64_t k,uint64_t p,uint32_t kind,uint32_t flags,float 
 
 const std::string& keep(std::vector<std::string>& t,std::string s){t.push_back(std::move(s));return t.back();}
 
-// Startup Module v1 is a bounded declarative payload. Core parses only presentation fields it owns;
-// malformed/missing values fall back locally without granting the module any capability.
-std::string startup_json_string(const std::string& json,const char* key,const char* fallback){
-    const std::string needle=std::string("\"")+key+"\"";
-    auto p=json.find(needle);if(p==std::string::npos)return fallback;
-    p=json.find(':',p+needle.size());if(p==std::string::npos)return fallback;
-    p=json.find('"',p+1);if(p==std::string::npos)return fallback;
-    std::string out;out.reserve(96);
-    for(++p;p<json.size()&&out.size()<512;++p){
-        const char c=json[p];if(c=='"')return out;
-        if(c=='\\'&&p+1<json.size()){const char n=json[++p];if(n=='n')out+='\n';else if(n=='t')out+='\t';else out+=n;}
-        else out+=c;
-    }
-    return fallback;
-}
-float startup_json_number(const std::string& json,const char* key,float fallback){
-    const std::string needle=std::string("\"")+key+"\"";
-    auto p=json.find(needle);if(p==std::string::npos)return fallback;
-    p=json.find(':',p+needle.size());if(p==std::string::npos)return fallback;
-    ++p;while(p<json.size()&&(json[p]==' '||json[p]=='\t'))++p;
-    char* end=nullptr;const float v=std::strtof(json.c_str()+p,&end);
-    return end==json.c_str()+p?fallback:v;
-}
 std::vector<std::string> startup_lines(const std::string& text,size_t max_codepoints,size_t max_lines){
     std::vector<std::string> lines;std::string line;size_t cp=0,last_space=std::string::npos;
     auto flush=[&](){if(!line.empty()){lines.push_back(line);line.clear();cp=0;last_space=std::string::npos;}};
@@ -377,44 +354,39 @@ static jlong native_create_impl(
     auto* r=new(std::nothrow)R();
     if(!r){write(1,PLF_OUT_OF_MEMORY);return 0;}
     r->w=uint32_t(w);r->h=uint32_t(h);
-    // Startup modules are declarative and capability-free. Validate the contract before
-    // allowing module presentation; malformed payloads fail closed to APK fallback.
+    // Startup modules are declarative. Parse the bounded contract before presenting module data.
     if(startupModule){
         const char* raw=env->GetStringUTFChars(startupModule,nullptr);
         if(raw){
             r->startup_module.assign(raw);
             env->ReleaseStringUTFChars(startupModule,raw);
-            const std::string& module=r->startup_module;
-            r->startup_module_valid=module.size()<=65536&&
-                module.find("\"schema\": \"postlain.startup.v1\"")!=std::string::npos&&
-                module.find("\"id\": \"postlain.startup\"")!=std::string::npos&&
-                module.find("\"contract_version\": 1")!=std::string::npos&&
-                startup_json_number(module,"major",0.f)==1.f&&
-                startup_json_number(module,"minimum_minor",0.f)<=0.f&&
-                module.find("\"system://app-icon\"")!=std::string::npos&&
-                module.find("\"host.identity.google_sign_in\"")!=std::string::npos&&
-                module.find("\"host.navigation.enter\"")!=std::string::npos&&
-                module.find("\"activation\": \"next_launch\"")!=std::string::npos;
+            postlain::product::PresentationManifest manifest;
+            r->startup_module_valid=
+                postlain::product::parse_presentation_manifest(r->startup_module,manifest)==PLF_OK;
+            if(r->startup_module_valid){
+                std::vector<postlain::product::ExperienceState> states;
+                states.reserve(manifest.states.size());
+                for(const auto& item:manifest.states){
+                    auto gate=postlain::product::StateGate::None;
+                    if(item.gate=="timer"){
+                        if(item.duration_ns==0){r->startup_module_valid=false;break;}
+                    }else if(item.gate=="host.identity.verified"){
+                        gate=postlain::product::StateGate::IdentityVerified;
+                    }else if(item.gate=="host.navigation.enter_and_ready"){
+                        gate=postlain::product::StateGate::EnterAndReady;
+                    }else{
+                        r->startup_module_valid=false;break;
+                    }
+                    states.push_back({item.id,item.duration_ns,gate,item.first_run_only});
+                }
+                if(r->startup_module_valid){
+                    r->startup_states=std::move(manifest.states);
+                    r->startup_machine_ready=
+                        r->startup_machine.configure(std::move(states))==PLF_OK;
+                    r->startup_module_valid=r->startup_machine_ready;
+                }
+            }
         }
-    }
-    if(r->startup_module_valid){
-        std::vector<postlain::product::ExperienceState> states;
-        size_t pos=0;
-        while((pos=r->startup_module.find("\"state\": \"",pos))!=std::string::npos){
-            pos+=10;const auto end=r->startup_module.find('"',pos);if(end==std::string::npos)break;
-            std::string id=r->startup_module.substr(pos,end-pos);const auto next=r->startup_module.find("\"state\": \"",end);
-            const std::string block=r->startup_module.substr(end,next==std::string::npos?std::string::npos:next-end);
-            uint64_t duration=static_cast<uint64_t>(std::max(0.f,startup_json_number(block,"duration_ms",0.f)))*1000000ull;
-            auto gate=postlain::product::StateGate::None;const auto gateName=startup_json_string(block,"gate","");
-            if(gateName=="timer"){if(duration==0){states.clear();break;}}
-            else if(gateName=="host.identity.verified")gate=postlain::product::StateGate::IdentityVerified;
-            else if(gateName=="host.navigation.enter_and_ready")gate=postlain::product::StateGate::EnterAndReady;
-            else{states.clear();break;}
-            states.push_back({std::move(id),duration,gate});pos=end+1;
-        }
-        r->startup_machine_ready=r->startup_machine.configure(std::move(states))==PLF_OK;
-        if(r->startup_machine_ready)r->startup_machine_ready=postlain::product::parse_presentation_states(r->startup_module,r->startup_states)==PLF_OK;
-        r->startup_module_valid=r->startup_machine_ready;
     }
     if(!r->startup_module_valid||!r->startup_machine_ready){
         write(1,PLF_INVALID_ARGUMENT);
