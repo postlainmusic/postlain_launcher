@@ -11,6 +11,7 @@ class StartupLayout(unittest.TestCase):
         states = json.loads(path.read_text(encoding="utf8"))["sequence"]
         self.assertEqual([s["gate"] for s in states], [
             "timer", "host.identity.verified", "host.navigation.enter_and_ready"])
+        self.assertEqual([s["state"] for s in states], ["warning", "identity", "entry"])
         for width, height in [(568, 320), (640, 360), (812, 360),
                               (1280, 720), (2436, 1080)]:
             content = min(width * .72, 920)
