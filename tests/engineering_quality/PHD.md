@@ -1,5 +1,6 @@
 # Engineering quality test map
 
+- `test_startup_layout.py`
 - `test_tooling.py`: five offline dependency guard cases, including EE -> Platform and forbidden reverse direction: allowed cross-layer dependency, rejected upward dependency, cycle detection and empty-tree truthfulness.
 - `test_repository_intelligence.py`: offline governance tests, including source-derived documentation drift, recovery and fixture skips for scoped context, path safety, PHD inventory changes, dependency and ABI version behavior.
 - `ENGINEERING_QUALITY_RULES.md`: local safeguards.
