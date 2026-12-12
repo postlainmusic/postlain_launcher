@@ -9,6 +9,7 @@
 - `module_manager.*`, `module_runtime.*`, `update_policy.*`, `distribution_*.*`, `catalog_*.*`: signed module/update planning, canonical catalog, staging/activation/rollback and Framework lifecycle bridge.
 - `entitlement.*`: Product wrapper over Ecosystem signed trust/lease state. Android performs server-backed identity UX and verifies the original signed lease before native Product unlock.
 - `visual_semantics.*`, `design_tokens.*`, `sonic.*`: theme-neutral semantic visual/audio contracts; final styling is Theme-owned.
+- `presentation_manifest.*`, `experience_state_machine.*`: bounded strict Startup manifest parsing and first-run/verified-session gated sequence transitions.
 - `*_test.cpp`: host qualification, including foundation/lifecycle stress, Phase 03 completion and Phase 04 entitlement contracts.
 
 Key invariants:
