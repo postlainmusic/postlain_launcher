@@ -1,4 +1,5 @@
 #include "product/application/presentation_manifest.hpp"
+#include "product/application/host_capabilities.hpp"
 #include <cmath>
 #include <cstdlib>
 #include <limits>
@@ -235,6 +236,22 @@ bool bounded(double value, double minimum, double maximum) noexcept {
     return std::isfinite(value) && value >= minimum && value <= maximum;
 }
 
+bool parse_color(const Json& value, uint32_t& color) noexcept {
+    if (value.type != Json::Type::String || value.string.size() != 7 ||
+        value.string[0] != '#') return false;
+    uint32_t rgb = 0;
+    for (size_t i = 1; i < value.string.size(); ++i) {
+        const char c = value.string[i];
+        rgb <<= 4;
+        if (c >= '0' && c <= '9') rgb |= uint32_t(c - '0');
+        else if (c >= 'a' && c <= 'f') rgb |= uint32_t(c - 'a' + 10);
+        else if (c >= 'A' && c <= 'F') rgb |= uint32_t(c - 'A' + 10);
+        else return false;
+    }
+    color = (rgb << 8) | 0xffu;
+    return true;
+}
+
 bool parse_element(const Json& value, PresentationElement& out) {
     if (value.type != Json::Type::Object) return false;
     double number = 0;
@@ -302,6 +319,13 @@ bool parse_element(const Json& value, PresentationElement& out) {
     out.columns = static_cast<uint32_t>(number);
     if (!bool_field(value, "wrap", false, out.wrap) ||
         !bool_field(value, "clip", false, out.clip)) return false;
+    if (out.layout != PresentationLayout::Absolute || out.parent_key != 1 ||
+        out.rotation != 0 || out.gap != 0 || out.columns != 1 || out.clip ||
+        !out.font_token.empty() || !out.enter_motion.empty() || !out.exit_motion.empty())
+        return false;
+    if (!out.style_token.empty() && out.style_token != "text" &&
+        out.style_token != "primary" && out.style_token != "quiet" &&
+        out.style_token != "image") return false;
     return true;
 }
 }
@@ -328,6 +352,10 @@ plf_status parse_presentation_states(const std::string& json,
                 !string_field(item, "gate", state.gate) ||
                 !string_field(item, "condition", state.condition)) return PLF_INVALID_ARGUMENT;
             for (const auto& previous : parsed) if (previous.id == state.id) return PLF_INVALID_ARGUMENT;
+            if ((!state.transition_in.empty() && state.transition_in != "fade" &&
+                 state.transition_in != "none") ||
+                (!state.transition_out.empty() && state.transition_out != "fade" &&
+                 state.transition_out != "none")) return PLF_INCOMPATIBLE_SERVICE;
             double number = 0;
             if (!number_field(item, "transition_ms", 360, number) ||
                 !bounded(number, 0, 10000) || std::floor(number) != number)
@@ -390,6 +418,12 @@ plf_status parse_presentation_manifest(const std::string& json,
             !bounded(number, 0, 0) || std::floor(number) != number)
             return PLF_INCOMPATIBLE_SERVICE;
         parsed.minimum_host_abi_minor = static_cast<uint32_t>(number);
+        if (!number_field(root, "minimum_foundation_release", 141, number) ||
+            !bounded(number, 141, std::numeric_limits<uint32_t>::max()) ||
+            std::floor(number) != number) return PLF_INVALID_ARGUMENT;
+        parsed.minimum_foundation_release = static_cast<uint32_t>(number);
+        if (parsed.minimum_foundation_release > HostCapabilityManifest::kFoundationRelease)
+            return PLF_INCOMPATIBLE_SERVICE;
         const Json* capabilities = member(root, "capabilities");
         if (!capabilities || capabilities->type != Json::Type::Array ||
             capabilities->array.size() > 64) return PLF_INVALID_ARGUMENT;
@@ -426,8 +460,51 @@ plf_status parse_presentation_manifest(const std::string& json,
         std::string activation;
         if (!string_field(root, "activation", activation) || activation != "next_launch")
             return PLF_INVALID_ARGUMENT;
+        const Json* background = member(root, "background");
+        if (background) {
+            std::string depth;
+            double intensity = 0,speed=0,cycles_x=0,cycles_y=0;
+            const Json* palette = member(*background, "palette");
+            if (background->type != Json::Type::Object ||
+                !string_field(*background, "motion", parsed.background.motion) ||
+                !string_field(*background, "continuity", parsed.background.continuity) ||
+                !string_field(*background, "depth", depth) ||
+                !number_field(*background, "motion_intensity", 0, intensity) ||
+                !number_field(*background, "motion_speed_hz", 0.035, speed) ||
+                !number_field(*background, "wave_cycles_x", 1.35, cycles_x) ||
+                !number_field(*background, "wave_cycles_y", 0.65, cycles_y) ||
+                !bounded(intensity, 0, 1) || !bounded(speed, 0, 0.25) ||
+                !bounded(cycles_x, 0.1, 5) || !bounded(cycles_y, 0.1, 5) ||
+                !palette || palette->type != Json::Type::Array ||
+                palette->array.size() < 2 || palette->array.size() > 8)
+                return PLF_INVALID_ARGUMENT;
+            if (parsed.background.motion != "continuous_surreal_flow" ||
+                parsed.background.continuity != "persistent_across_sequence" ||
+                depth != "layered_ambient") return PLF_INCOMPATIBLE_SERVICE;
+            parsed.background.motion_intensity = static_cast<float>(intensity);
+            parsed.background.motion_speed_hz = static_cast<float>(speed);
+            parsed.background.wave_cycles_x = static_cast<float>(cycles_x);
+            parsed.background.wave_cycles_y = static_cast<float>(cycles_y);
+            for (const auto& entry : palette->array) {
+                uint32_t color = 0;
+                if (!parse_color(entry, color)) return PLF_INVALID_ARGUMENT;
+                parsed.background.palette.push_back(color);
+            }
+        }
         const auto status = parse_presentation_states(json, parsed.states);
         if (status != PLF_OK) return status;
+        for (const auto& state : parsed.states) {
+            for (const auto& element : state.elements) {
+                if (element.action.empty()) continue;
+                if (element.action == "host.identity.google_sign_in" ||
+                    element.action == "host.navigation.enter" ||
+                    element.action == "host.navigation.home") continue;
+                if (element.action == "host.open_url" &&
+                    (element.payload == "https://postlain.com/terms" ||
+                     element.payload == "https://postlain.com/privacy")) continue;
+                return PLF_INCOMPATIBLE_SERVICE;
+            }
+        }
         out = std::move(parsed);
         return PLF_OK;
     } catch (const std::bad_alloc&) {

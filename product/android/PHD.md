@@ -7,6 +7,7 @@
 - `ApkUpdater.java`, `Distribution*.*`, `ReleaseCatalogTrust.java`: authenticated catalog/artifact staging and Android package-install handoff.
 - `InstalledAppStore.java`, `LauncherdataStore.java`: Android-side persistence for consented installed-app and launcherdata integration.
 - `src/main/cpp/product_android.cpp`: JNI Product bootstrap, native navigation/state, retained ANativeWindow lease, input bridge and verified-identity native gate.
+- `DistributionCoordinator.java`, `DistributionPolicy.java`, `build.gradle`: signed catalog host capability admission; Startup v18 remains backward-compatible with v17 catalog entries while requiring Foundation release 142 for the new signed capability marker.
 - `ANDROID_PRODUCT_RULES.md`: current Surface, identity, permission and safety invariants.
 
 Current behavior:

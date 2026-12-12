@@ -2,6 +2,7 @@
 #include "product/application/action_registry.hpp"
 int main(){using namespace postlain::product;
  static_assert(HostCapabilityManifest::kMajor==2);
+ static_assert(HostCapabilityManifest::kFoundationRelease==142);
  static_assert(HostCapabilityManifest::supports(kCapIdentityGoogle|kCapSystemAppIcon));
  static_assert(HostCapabilityManifest::supports(kCapHierarchicalModules|kCapExtensionSlots|kCapVersionedServices|kCapPresentationLayout|kCapMediaPlayback|kCapHotComposition));
  static_assert(!HostCapabilityManifest::supports(1ull<<63));

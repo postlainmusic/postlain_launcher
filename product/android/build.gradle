@@ -14,6 +14,7 @@ android {
   buildConfigField 'String','POSTLAIN_IDENTITY_PUBLIC_KEY','"'+(project.findProperty('postlainIdentityPublicKey') ?: 'MCowBQYDK2VwAyEA64HjqLOWg5ftC6cSiFaP8kJlXOGlM5LVDSZNZH1CsjQ=')+'"'
   buildConfigField 'long','POSTLAIN_ALLOWED_MODULE_CAPABILITIES',(project.findProperty('postlainAllowedModuleCapabilities') ?: '0')+'L'
   buildConfigField 'long','POSTLAIN_PROTECTED_BRAND_ID',(project.findProperty('postlainProtectedBrandId') ?: '0')+'L'
+  buildConfigField 'long','POSTLAIN_FOUNDATION_RELEASE','142L'
   ndk { abiFilters 'arm64-v8a' }; externalNativeBuild { cmake { cppFlags '-std=c++20' } }
  }
  buildFeatures { buildConfig true }

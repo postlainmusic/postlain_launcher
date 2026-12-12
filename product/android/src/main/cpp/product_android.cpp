@@ -4,6 +4,8 @@
 #include <android/log.h>
 #include <cstdio>
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <cstddef>
@@ -49,7 +51,72 @@
 #include "framework/navigation/abi/postlain_navigation.h"
 #include "framework/settings/abi/postlain_settings.h"
 namespace {
-struct R{plp_android_state as{};plp_adapter_v1 adapter{};postlain::product::NativeApplicationHost host{};pxc_runtime* comp=nullptr;pfu_session* ui=nullptr;const pfu_api_v1* uapi=nullptr;uint32_t w=0,h=0;bool first=false,scene=false;ANativeWindow* window=nullptr;pfn_navigation* nav=nullptr;const pfn_api_v1* napi=nullptr;pfs_settings* settings=nullptr;const pfs_api_v1* sapi=nullptr;int command=0;bool high_contrast=false;postlain::product::ContentLibrary lib{};size_t page=0;std::string open_uri{};bool lib_dirty=false;bool lib_rejected=false;postlain::product::ReadinessGate gate{};postlain::product::ModePreference mode=postlain::product::ModePreference::Personal;postlain::product::ControllerFamily family=postlain::product::ControllerFamily::Generic;postlain::product::InputModeTracker input{};postlain::product::RuntimeIdentityProvider identity_provider{};postlain::product::IdentityGate identity{identity_provider};bool identity_attempted=false;bool haptic_pending=false;bool startup_module_valid=false;std::string startup_module{};postlain::product::AccessibilityPrefs a11y{};postlain::product::ExperienceStateMachine startup_machine{};std::vector<postlain::product::PresentationState> startup_states{};postlain::product::ResourceResolver resources{16u*1024u*1024u};postlain::product::TextureCache textures{64};bool startup_machine_ready=false;bool startup_started=false;uint32_t tip_seen=0;postlain::product::Tip shown_tip=postlain::product::Tip::None;std::string search_query{};postlain::product::UniversalSearch search{};postlain::product::SettingsUndo settings_undo{};size_t settings_focus=SIZE_MAX;postlain::product::GameHub games{};postlain::product::InstalledLibrary installed{};std::string launch_package{};postlain::product::TechnologyCenter technology{};postlain::product::NotificationCenter notices{};postlain::product::SessionResume resume{};postlain::product::ProductivityWorkspace workspace{};uint64_t session_seq=0;postlain::product::ModuleManager modules{};postlain::product::ModuleRuntime module_runtime{};postlain::product::DistributionTransaction distribution{&module_runtime};bool module_runtime_ready=false;bool distribution_pending=false;bool overlay_capability=false;bool notification_capability=false;postlain::product::ActionRegistry actions{postlain::product::HostCapabilityManifest::kCapabilities};postlain::product::EventBus events{};postlain::product::HostAction pending_host_action=static_cast<postlain::product::HostAction>(0);std::string pending_host_payload{};std::vector<uint8_t> startup_icon_rgba{};uint32_t startup_icon_w=0,startup_icon_h=0;};
+struct R {
+    plp_android_state as{};
+    plp_adapter_v1 adapter{};
+    postlain::product::NativeApplicationHost host{};
+    pxc_runtime* comp=nullptr;
+    pfu_session* ui=nullptr;
+    const pfu_api_v1* uapi=nullptr;
+    uint32_t w=0,h=0;
+    bool first=false,scene=false;
+    ANativeWindow* window=nullptr;
+    pfn_navigation* nav=nullptr;
+    const pfn_api_v1* napi=nullptr;
+    pfs_settings* settings=nullptr;
+    const pfs_api_v1* sapi=nullptr;
+    int command=0;
+    bool high_contrast=false;
+    postlain::product::ContentLibrary lib{};
+    size_t page=0;
+    std::string open_uri{};
+    bool lib_dirty=false,lib_rejected=false;
+    postlain::product::ReadinessGate gate{};
+    postlain::product::ModePreference mode=postlain::product::ModePreference::Personal;
+    postlain::product::ControllerFamily family=postlain::product::ControllerFamily::Generic;
+    postlain::product::InputModeTracker input{};
+    postlain::product::RuntimeIdentityProvider identity_provider{};
+    postlain::product::IdentityGate identity{identity_provider};
+    bool identity_attempted=false,haptic_pending=false;
+    bool startup_module_valid=false;
+    std::string startup_module{};
+    postlain::product::AccessibilityPrefs a11y{};
+    postlain::product::ExperienceStateMachine startup_machine{};
+    std::vector<postlain::product::PresentationState> startup_states{};
+    postlain::product::PresentationBackground startup_background{};
+    std::array<float,8192> wave_x_sin{},wave_x_cos{};
+    std::string startup_scene_state{};
+    uint64_t current_frame_ns=0;
+    bool startup_scene_exiting=false;
+    postlain::product::ResourceResolver resources{16u*1024u*1024u};
+    postlain::product::TextureCache textures{64};
+    bool startup_machine_ready=false,startup_started=false;
+    uint32_t tip_seen=0;
+    postlain::product::Tip shown_tip=postlain::product::Tip::None;
+    std::string search_query{};
+    postlain::product::UniversalSearch search{};
+    postlain::product::SettingsUndo settings_undo{};
+    size_t settings_focus=SIZE_MAX;
+    postlain::product::GameHub games{};
+    postlain::product::InstalledLibrary installed{};
+    std::string launch_package{};
+    postlain::product::TechnologyCenter technology{};
+    postlain::product::NotificationCenter notices{};
+    postlain::product::SessionResume resume{};
+    postlain::product::ProductivityWorkspace workspace{};
+    uint64_t session_seq=0;
+    postlain::product::ModuleManager modules{};
+    postlain::product::ModuleRuntime module_runtime{};
+    postlain::product::DistributionTransaction distribution{&module_runtime};
+    bool module_runtime_ready=false,distribution_pending=false;
+    bool overlay_capability=false,notification_capability=false;
+    postlain::product::ActionRegistry actions{postlain::product::HostCapabilityManifest::kCapabilities};
+    postlain::product::EventBus events{};
+    postlain::product::HostAction pending_host_action=static_cast<postlain::product::HostAction>(0);
+    std::string pending_host_payload{};
+    std::vector<uint8_t> startup_icon_rgba{};
+    uint32_t startup_icon_w=0,startup_icon_h=0;
+};
 // Owner-thread only (Activity main thread); survives session recreation so retry streaks are bounded.
 postlain::product::RecoveryManager g_recovery;
 plf_string_view sv(const char*s){return{s,std::strlen(s)};}
@@ -113,13 +180,64 @@ void startup_elements(R& r,std::vector<pfu_element>& e,std::vector<std::string>&
         const uint32_t kind=button?PXC_COMPONENT_BUTTON:PXC_COMPONENT_LABEL;
         const uint32_t flags=button?(PXC_VISIBLE|PXC_FOCUSABLE|PXC_ACCESSIBLE):PXC_VISIBLE;
         uint32_t style=2;
-        if(button)style=(state->id=="identity"&&d.action=="host.identity.google_sign_in")?3:4;
+        if(d.material==PresentationMaterial::Primary||d.style_token=="primary")style=3;
+        else if(d.material==PresentationMaterial::Quiet||d.material==PresentationMaterial::Image||
+                d.style_token=="quiet"||d.style_token=="image")style=4;
+        else if(button)style=4;
         if(d.wrap){
             auto lines=startup_lines(label,std::max<size_t>(24,size_t(w/13.f)),4);
             const float line_h=std::clamp(h/std::max<size_t>(1,lines.size()),34.f,54.f);
             const float block_h=line_h*float(lines.size()),start_y=y+(h-block_h)*.5f;
             for(size_t i=0;i<lines.size();++i)e.push_back(startup_el(d.key+i,1,kind,flags,x,start_y+float(i)*line_h,w,line_h,keep(text,lines[i]),style));
         }else e.push_back(startup_el(d.key,1,kind,flags,x,y,w,h,keep(text,label),style));
+    }
+}
+void apply_startup_wave(R& r,uint8_t* pixels,uint32_t width,uint32_t height,
+                        size_t stride,uint64_t now) noexcept {
+    const auto& background=r.startup_background;
+    if(background.palette.size()<2||background.motion_intensity<=0.f||
+       !pixels||width>r.wave_x_sin.size()||height==0)return;
+    constexpr double pi=3.14159265358979323846;
+    const bool reduced=postlain::product::motion_duration_ms(
+        postlain::product::MotionKind::Ambient,r.a11y)==0;
+    const double phase=reduced?0.0:
+        std::fmod(static_cast<double>(now)*1.0e-9*2.0*pi*background.motion_speed_hz,2.0*pi);
+    const float amplitude=std::clamp(background.motion_intensity*.30f,0.f,.30f);
+    for(uint32_t y=0;y<height;++y){
+        const double vertical=2.0*pi*background.wave_cycles_y*
+            static_cast<double>(y)/static_cast<double>(height);
+        const float sy=static_cast<float>(std::sin(vertical+phase));
+        const float cy=static_cast<float>(std::cos(vertical+phase));
+        auto* row=pixels+size_t(y)*stride;
+        for(uint32_t x=0;x<width;++x){
+            const float wave=(r.wave_x_sin[x]*cy+r.wave_x_cos[x]*sy+1.f)*.5f;
+            const float light=wave*wave*amplitude;
+            if(light<.001f)continue;
+            const float position=width>1?
+                static_cast<float>(x)*static_cast<float>(background.palette.size()-1)/
+                    static_cast<float>(width-1):0.f;
+            const size_t index=std::min<size_t>(static_cast<size_t>(position),
+                                                background.palette.size()-2);
+            const float mix=position-static_cast<float>(index);
+            const uint32_t first=background.palette[index],second=background.palette[index+1];
+            uint8_t* pixel=row+size_t(x)*4u;
+            const float luminance=(54.f*pixel[0]+183.f*pixel[1]+19.f*pixel[2])/256.f;
+            const float alpha=light*std::clamp(1.f-luminance/192.f,0.f,1.f);
+            const uint8_t channels[3]={
+                static_cast<uint8_t>((first>>24)&0xffu),
+                static_cast<uint8_t>((first>>16)&0xffu),
+                static_cast<uint8_t>((first>>8)&0xffu)};
+            const uint8_t next[3]={
+                static_cast<uint8_t>((second>>24)&0xffu),
+                static_cast<uint8_t>((second>>16)&0xffu),
+                static_cast<uint8_t>((second>>8)&0xffu)};
+            for(size_t channel=0;channel<3;++channel){
+                const float target=static_cast<float>(channels[channel])+
+                    (static_cast<float>(next[channel])-channels[channel])*mix;
+                pixel[channel]=static_cast<uint8_t>(std::clamp(
+                    static_cast<float>(pixel[channel])*(1.f-alpha)+target*alpha,0.f,255.f));
+            }
+        }
     }
 }
 constexpr uint64_t kKeyNoticeBase=7000,kKeyHubBase=6000,kKeyOverlay=36,kKeyNotifications=35,kKeyGameHub=31,kKeyWorkspace=34,kKeySpaceBase=5000,kKeyQuickPlay=32,kKeyGameBase=4000,kKeyUndo=89,kKeyIdentityRefresh=94,kKeyIdentityTransfer=95,kKeyIdentityReceive=96,kKeyIdentitySignOut=97,kKeySearchResultBase=3000,kKeySettingsList=53,kKeySettings=73,kKeySettingBase=80,kKeyMode=70,kKeyContinue=30,kKeyAdd=63,kKeyMore=64,kKeyOpen=1000,kKeyRemove=2000;
@@ -313,11 +431,11 @@ void space_elements(R& r,std::vector<pfu_element>& e,std::vector<std::string>& t
         e.push_back(el_s(kKeySpaceBase+i,1,PXC_COMPONENT_BUTTON,kFocusable,.08f*float(r.w),(.22f+.10f*float(i))*float(r.h),.84f*float(r.w),.075f*float(r.h),keep(text,ascii_label(item.title,label_chars(.84f*float(r.w))))));
     }
 }
-plf_status scene(R&r){if(!r.comp)return PLF_INVALID_STATE;if(!r.ui){r.uapi=pfu_get_api(PFU_ABI_MAJOR,PFU_ABI_MINOR);if(!r.uapi)return PLF_INCOMPATIBLE_SERVICE;auto s=r.uapi->create(r.comp,64,&r.ui);if(s!=PLF_OK)return s;}const bool console=r.mode==postlain::product::ModePreference::Console;const float W=float(r.w),H=float(r.h);pxc_visual_profile v{};v.struct_size=sizeof(v);v.background_rgba=postlain::product::kDeepBlack;v.contrast=r.high_contrast?1.28f:1.04f;v.saturation=1.0f;auto s=r.uapi->visual(r.ui,&v);if(s!=PLF_OK)return s;pxc_style st{};st.struct_size=sizeof(st);st.token_id=1;const auto grad=postlain::product::cinematic_gradient(0);st.color_start=grad.start;st.color_end=grad.end;st.gradient_angle=.38f;st.highlight=.18f;st.shadow=.30f;st.corner_radius=22;s=r.uapi->style(r.ui,&st);if(s!=PLF_OK)return s;
+plf_status scene(R&r){if(!r.comp)return PLF_INVALID_STATE;if(!r.ui){r.uapi=pfu_get_api(PFU_ABI_MAJOR,PFU_ABI_MINOR);if(!r.uapi)return PLF_INCOMPATIBLE_SERVICE;auto s=r.uapi->create(r.comp,64,&r.ui);if(s!=PLF_OK)return s;}const bool console=r.mode==postlain::product::ModePreference::Console;const float W=float(r.w),H=float(r.h);pxc_visual_profile v{};v.struct_size=sizeof(v);v.background_rgba=postlain::product::kDeepBlack;v.contrast=r.high_contrast?1.28f:1.04f;v.saturation=1.0f;auto s=r.uapi->visual(r.ui,&v);if(s!=PLF_OK)return s;pxc_style st{};st.struct_size=sizeof(st);st.token_id=1;const auto grad=postlain::product::cinematic_gradient(0);st.color_start=r.startup_background.palette.size()>=2?r.startup_background.palette.front():grad.start;st.color_end=r.startup_background.palette.size()>=2?r.startup_background.palette.back():grad.end;st.gradient_angle=.38f;st.highlight=.18f;st.shadow=.30f;st.corner_radius=22;s=r.uapi->style(r.ui,&st);if(s!=PLF_OK)return s;
 pxc_style startupText{};startupText.struct_size=sizeof(startupText);startupText.token_id=2;startupText.color_start=0xFFFFFFFFu;startupText.color_end=0xDDE7FFFFu;startupText.gradient_angle=0.f;startupText.highlight=.08f;startupText.shadow=.08f;startupText.corner_radius=0.f;
 pxc_style startupPrimary{};startupPrimary.struct_size=sizeof(startupPrimary);startupPrimary.token_id=3;startupPrimary.color_start=0xFFFFFFFFu;startupPrimary.color_end=0xE8EEFFFFu;startupPrimary.gradient_angle=.2f;startupPrimary.highlight=.20f;startupPrimary.shadow=.18f;startupPrimary.corner_radius=999.f;
 pxc_style startupQuiet{};startupQuiet.struct_size=sizeof(startupQuiet);startupQuiet.token_id=4;startupQuiet.color_start=0xFFFFFF22u;startupQuiet.color_end=0xFFFFFF08u;startupQuiet.gradient_angle=.2f;startupQuiet.highlight=.10f;startupQuiet.shadow=.10f;startupQuiet.corner_radius=999.f;
-if(r.first){if((s=r.uapi->style(r.ui,&startupText))!=PLF_OK)return s;if((s=r.uapi->style(r.ui,&startupPrimary))!=PLF_OK)return s;if((s=r.uapi->style(r.ui,&startupQuiet))!=PLF_OK)return s;v.background_rgba=0x080A1BFFu;v.contrast=1.08f;v.saturation=1.18f;v.chromatic_shift=.012f;v.grain=.018f;if((s=r.uapi->visual(r.ui,&v))!=PLF_OK)return s;}
+if(r.first){if((s=r.uapi->style(r.ui,&startupText))!=PLF_OK)return s;if((s=r.uapi->style(r.ui,&startupPrimary))!=PLF_OK)return s;if((s=r.uapi->style(r.ui,&startupQuiet))!=PLF_OK)return s;}
 std::vector<pfu_element> e;std::vector<std::string> text;text.reserve(16);e.push_back(el(1,0,PXC_COMPONENT_CARD,PXC_VISIBLE,0,0,W,H,"POSTLAIN"));if(r.first){startup_elements(r,e,text,W,H);}else {pfn_snapshot route{};route.struct_size=sizeof(route);s=r.napi->snapshot(r.nav,&route);if(s!=PLF_OK)return s;if(route.current_route==2){library_elements(r,e,text);}else if(route.current_route==3){technology_elements(r,e,text);}else if(route.current_route==4){hub_elements(r,e,text);}else if(route.current_route==5){settings_elements(r,e,text);}else if(route.current_route==8){notification_elements(r,e,text);}else if(route.current_route==6){game_elements(r,e,text);}else if(route.current_route==7){space_elements(r,e,text,false);}else if(route.current_route!=1){const char* labels[]={"","","Universal Library","Technology Center","Universal Hub"};const char* states[]={"","","Choose a file using Android permissions","Adaptive render resolution is active","Open system controls with your permission"};auto id=route.current_route;if(id<2||id>4)return PLF_INVALID_STATE;e.push_back(el(60,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.08f*W,.12f*H,.84f*W,52,labels[id]));e.push_back(el(61,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.08f*W,.33f*H,.84f*W,55,states[id]));e.push_back(el(63,1,PXC_COMPONENT_BUTTON,PXC_VISIBLE|PXC_FOCUSABLE|PXC_ACCESSIBLE,.08f*W,.48f*H,.84f*W,.16f*H,id==2?"Choose file":id==3?(r.high_contrast?"High contrast: On":"High contrast: Off"):"Android settings"));e.push_back(el(62,1,PXC_COMPONENT_BUTTON,PXC_VISIBLE|PXC_FOCUSABLE|PXC_ACCESSIBLE,.08f*W,.70f*H,.84f*W,.16f*H,"Back to Home"));}else if(console){e.push_back(el(10,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.06f*W,.06f*H,.4f*W,52,"POSTLAIN"));e.push_back(el(11,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.06f*W,.14f*H,.75f*W,36,"HOME     LIBRARY     TECHNOLOGY"));e.push_back(el(kKeyMode,1,PXC_COMPONENT_BUTTON,kFocusable,.72f*W,.06f*H,.22f*W,.08f*H,"Switch to Personal"));e.push_back(el(kKeySettings,1,PXC_COMPONENT_BUTTON,kFocusable,.48f*W,.06f*H,.22f*W,.08f*H,"Settings"));const char*l[]={"Library","Technology Center","Universal Hub"};for(uint32_t i=0;i<3;i++)e.push_back(el(20+i,1,PXC_COMPONENT_CARD,PXC_VISIBLE|PXC_FOCUSABLE|PXC_ACCESSIBLE,.06f*W+i*.30f*W,.32f*H,.27f*W,.38f*H,l[i]));e.push_back(el(kKeyGameHub,1,PXC_COMPONENT_BUTTON,kFocusable,.06f*W,.74f*H,.40f*W,.08f*H,"Game Hub"));if(const auto* cont=r.lib.continue_entry()){text.reserve(1);e.push_back(el_s(kKeyContinue,1,PXC_COMPONENT_BUTTON,kFocusable,.48f*W,.74f*H,.46f*W,.08f*H,keep(text,ascii_label("Continue: "+cont->title,label_chars(.46f*W)))));}else e.push_back(el(30,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.06f*W,.86f*H,.85f*W,32,"Select a destination"));}else{e.push_back(el(40,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.08f*W,.06f*H,.84f*W,52,"POSTLAIN"));e.push_back(el(41,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.08f*W,.15f*H,.84f*W,34,"Personal Mode"));e.push_back(el(kKeyMode,1,PXC_COMPONENT_BUTTON,kFocusable,.08f*W,.84f*H,.84f*W,.06f*H,"Switch to Console"));const char*l[]={"Library","Game Hub","Workspace","Technology","Universal Hub","Settings"};const uint64_t keys[]={50,kKeyGameHub,kKeyWorkspace,51,52,kKeySettingsList};for(uint32_t i=0;i<6;i++)e.push_back(el(keys[i],1,PXC_COMPONENT_BUTTON,PXC_VISIBLE|PXC_FOCUSABLE|PXC_ACCESSIBLE,.08f*W,.20f*H+i*.085f*H,.84f*W,.065f*H,l[i]));if(const auto* cont=r.lib.continue_entry()){text.reserve(1);e.push_back(el_s(kKeyContinue,1,PXC_COMPONENT_BUTTON,kFocusable,.08f*W,.74f*H,.84f*W,.08f*H,keep(text,ascii_label("Continue: "+cont->title,label_chars(.84f*W)))));}}}if(!r.first){pfn_snapshot tip_route{};tip_route.struct_size=sizeof(tip_route);
         if(r.napi->snapshot(r.nav,&tip_route)==PLF_OK&&tip_route.current_route==1){
             r.shown_tip=postlain::product::next_tip(postlain::product::TipContext::Home,r.tip_seen);
@@ -329,7 +447,41 @@ std::vector<pfu_element> e;std::vector<std::string> text;text.reserve(16);e.push
     if(startup_state){for(const auto& d:startup_state->elements){if(d.kind!=postlain::product::PresentationElementKind::Image)continue;const auto* image=r.resources.resolve_image(d.resource);if(!image)continue;uint64_t texture_id=0;bool upload=false;s=r.textures.bind(d.resource,image->revision,texture_id,upload);if(s!=PLF_OK)return s;if(upload){pxc_texture tex{};tex.struct_size=sizeof(tex);tex.id=texture_id;tex.width=image->width;tex.height=image->height;tex.stride_bytes=image->width*4u;tex.rgba8=image->rgba8.data();s=r.uapi->texture(r.ui,&tex);if(s!=PLF_OK)return s;}}}
     s=r.uapi->reconcile(r.ui,e.data(),uint32_t(e.size()));
     if(s==PLF_OK&&startup_state){for(const auto& d:startup_state->elements){if(d.kind!=postlain::product::PresentationElementKind::Image)continue;const auto* image=r.resources.resolve_image(d.resource);if(!image)continue;uint64_t texture_id=0;bool upload=false;s=r.textures.bind(d.resource,image->revision,texture_id,upload);if(s!=PLF_OK)break;pfu_material m{};m.struct_size=sizeof(m);m.key=d.key;m.texture_id=texture_id;m.rgba=0xffffffffu;m.opacity=1.f;m.corner_radius=0.f;s=r.uapi->material(r.ui,&m);if(s!=PLF_OK)break;}}
-    r.scene=s==PLF_OK;if(s==PLF_OK){uint64_t n=0;pfn_snapshot route{};route.struct_size=sizeof(route);(void)r.napi->snapshot(r.nav,&route);uint64_t k=0;if(r.first&&startup_state){for(const auto& d:startup_state->elements)if(d.kind==postlain::product::PresentationElementKind::Button){k=d.key;break;}}else k=route.current_route==2?kKeyAdd:route.current_route==5?kKeySettingBase:route.current_route!=1?62:(console?20:50);if(k!=0&&r.uapi->node_for_key(r.ui,k,&n)==PLF_OK){const auto* api=pxc_get_api(PXC_ABI_MAJOR,PXC_ABI_MINOR);(void)api->focus_set(r.comp,n);const uint32_t duration=postlain::product::motion_duration_ms(postlain::product::MotionKind::Focus,r.a11y);pxc_node node{};node.struct_size=sizeof(node);if(api->node_get(r.comp,n,&node)==PLF_OK){if(duration==0){if(node.opacity!=1.f){node.opacity=1.f;(void)api->node_upsert(r.comp,&node);}}else{node.opacity=.72f;if(api->node_upsert(r.comp,&node)==PLF_OK){pxc_motion motion{};motion.struct_size=sizeof(motion);motion.node=n;motion.property=PXC_PROPERTY_OPACITY;motion.easing=PXC_EASE_CUBIC;motion.duration_ns=uint64_t(duration)*1000000ull;motion.destination=1.f;(void)api->motion_start(r.comp,&motion);}}}}}return s;}
+    if(s==PLF_OK&&startup_state){
+        const auto* api=pxc_get_api(PXC_ABI_MAJOR,PXC_ABI_MINOR);
+        if(!api)return PLF_INCOMPATIBLE_SERVICE;
+        const bool entering=startup_state->id!=r.startup_scene_state;
+        const bool exiting=r.startup_machine.transitioning_out();
+        const bool begin_exit=exiting&&!r.startup_scene_exiting;
+        const uint32_t policy_duration=postlain::product::motion_duration_ms(
+            postlain::product::MotionKind::Transition,r.a11y)==0?0:startup_state->transition_ms;
+        for(const auto& d:startup_state->elements){
+            uint64_t node_id=0;
+            if(r.uapi->node_for_key(r.ui,d.key,&node_id)!=PLF_OK)continue;
+            pxc_node node{};node.struct_size=sizeof(node);
+            s=api->node_get(r.comp,node_id,&node);if(s!=PLF_OK)break;
+            node.scale=d.scale;node.corner_radius=d.corner_radius;
+            if(entering)node.opacity=
+                startup_state->transition_in=="fade"&&policy_duration>0?0.f:d.opacity;
+            s=api->node_upsert(r.comp,&node);if(s!=PLF_OK)break;
+            if(entering&&startup_state->transition_in=="fade"&&policy_duration>0){
+                pxc_motion motion{};motion.struct_size=sizeof(motion);motion.node=node_id;
+                motion.property=PXC_PROPERTY_OPACITY;motion.easing=PXC_EASE_CUBIC;
+                motion.start_ns=r.current_frame_ns;
+                motion.duration_ns=uint64_t(policy_duration)*1000000ull;
+                motion.destination=d.opacity;
+                s=api->motion_start(r.comp,&motion);if(s!=PLF_OK)break;
+            }else if(begin_exit&&startup_state->transition_out=="fade"&&policy_duration>0){
+                pxc_motion motion{};motion.struct_size=sizeof(motion);motion.node=node_id;
+                motion.property=PXC_PROPERTY_OPACITY;motion.easing=PXC_EASE_CUBIC;
+                motion.start_ns=r.current_frame_ns;
+                motion.duration_ns=uint64_t(policy_duration)*1000000ull;
+                motion.destination=0.f;
+                s=api->motion_start(r.comp,&motion);if(s!=PLF_OK)break;
+            }
+        }
+    }
+    r.scene=s==PLF_OK;if(s==PLF_OK){if(startup_state){r.startup_scene_state=startup_state->id;r.startup_scene_exiting=r.startup_machine.transitioning_out();}uint64_t n=0;pfn_snapshot route{};route.struct_size=sizeof(route);(void)r.napi->snapshot(r.nav,&route);uint64_t k=0;if(r.first&&startup_state){for(const auto& d:startup_state->elements)if(d.kind==postlain::product::PresentationElementKind::Button){k=d.key;break;}}else k=route.current_route==2?kKeyAdd:route.current_route==5?kKeySettingBase:route.current_route!=1?62:(console?20:50);if(k!=0&&r.uapi->node_for_key(r.ui,k,&n)==PLF_OK){const auto* api=pxc_get_api(PXC_ABI_MAJOR,PXC_ABI_MINOR);(void)api->focus_set(r.comp,n);const uint32_t duration=postlain::product::motion_duration_ms(postlain::product::MotionKind::Focus,r.a11y);pxc_node node{};node.struct_size=sizeof(node);if(api->node_get(r.comp,n,&node)==PLF_OK){if(duration==0){if(node.opacity!=1.f){node.opacity=1.f;(void)api->node_upsert(r.comp,&node);}}else{node.opacity=.72f;if(api->node_upsert(r.comp,&node)==PLF_OK){pxc_motion motion{};motion.struct_size=sizeof(motion);motion.node=n;motion.property=PXC_PROPERTY_OPACITY;motion.easing=PXC_EASE_CUBIC;motion.duration_ns=uint64_t(duration)*1000000ull;motion.destination=1.f;(void)api->motion_start(r.comp,&motion);}}}}}return s;}
 plf_status kill(R*r){if(!r)return PLF_OK;
  if(r->module_runtime_ready){
   std::vector<std::string> ids;for(const auto&m:r->modules.modules())ids.push_back(m.id);
@@ -377,10 +529,22 @@ static jlong native_create_impl(
                     }else{
                         r->startup_module_valid=false;break;
                     }
-                    states.push_back({item.id,item.duration_ns,gate,item.first_run_only});
+                    const uint64_t transition_out_ns=item.transition_out=="fade"?
+                        uint64_t(item.transition_ms)*1000000ull:0;
+                    states.push_back({item.id,item.duration_ns,gate,item.first_run_only,
+                                      transition_out_ns});
                 }
                 if(r->startup_module_valid){
                     r->startup_states=std::move(manifest.states);
+                    r->startup_background=std::move(manifest.background);
+                    constexpr double pi=3.14159265358979323846;
+                    for(uint32_t x=0;x<r->w;++x){
+                        const double angle=2.0*pi*r->startup_background.wave_cycles_x*
+                                           static_cast<double>(x)/
+                                           static_cast<double>(r->w);
+                        r->wave_x_sin[x]=static_cast<float>(std::sin(angle));
+                        r->wave_x_cos[x]=static_cast<float>(std::cos(angle));
+                    }
                     r->startup_machine_ready=
                         r->startup_machine.configure(std::move(states))==PLF_OK;
                     r->startup_module_valid=r->startup_machine_ready;
@@ -498,7 +662,8 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
 }
 extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeFrame(JNIEnv*,jobject,jlong h,jlong now){
     auto* r=reinterpret_cast<R*>(h);
-    if(!r||!r->scene||!r->window||!r->gate.ready())return PLF_INVALID_STATE;
+    if(!r||now<0||!r->scene||!r->window||!r->gate.ready())return PLF_INVALID_STATE;
+    r->current_frame_ns=static_cast<uint64_t>(now);
     if(!r->startup_started){if(!r->startup_machine_ready)return PLF_INVALID_STATE;r->startup_machine.begin(uint64_t(now),r->identity.authenticated());r->startup_started=true;}
     const std::string boot_before(r->startup_machine.state());
     const bool boot_changed=r->startup_machine.update(uint64_t(now),true);
@@ -544,6 +709,8 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
     for(uint32_t y=0;y<f.height;++y)
         std::memcpy(dst+size_t(y)*pitch,
                     f.rgba8+size_t(y)*f.stride_bytes,size_t(f.width)*4u);
+    if(r->startup_started)
+        apply_startup_wave(*r,dst,f.width,f.height,pitch,static_cast<uint64_t>(now));
     const int posted=ANativeWindow_unlockAndPost(r->window);
     return posted==0?static_cast<jint>(PLF_OK):static_cast<jint>(PLF_INVALID_STATE);
 }
@@ -803,7 +970,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
     const auto auth=r->identity.authenticate();
     if(auth!=PLF_OK){r->identity_provider.set_verified(false);return auth;}
     r->identity_attempted=true;
-    r->startup_machine.identity_verified(0);
+    r->startup_machine.identity_verified(r->current_frame_ns);
     return scene(*r);
 }
 extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeModuleImage(JNIEnv* env,jobject,jlong h,jstring uri,jlong revision,jintArray argb,jint w,jint he){

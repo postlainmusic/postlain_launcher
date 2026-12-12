@@ -14,7 +14,8 @@ struct PresentationElement{
  float x=.5f,y=.5f,w=1.f,h=48.f,opacity=1.f,scale=1.f,rotation=0.f,gap=0.f,corner_radius=0.f;uint32_t columns=1;bool centered=false,wrap=false,clip=false;
 };
 struct PresentationState{std::string id,transition_in,transition_out,background_token,gate,condition;uint32_t transition_ms=360;uint64_t duration_ns=0;bool first_run_only=false;std::vector<PresentationElement> elements;};
-struct PresentationManifest{std::string id;uint32_t contract_version=0,host_abi_major=0,minimum_host_abi_minor=0;std::vector<std::string> capabilities;std::vector<PresentationState> states;};
+struct PresentationBackground{std::string motion,continuity;float motion_intensity=0,motion_speed_hz=0,wave_cycles_x=0,wave_cycles_y=0;std::vector<uint32_t> palette;};
+struct PresentationManifest{std::string id;uint32_t contract_version=0,host_abi_major=0,minimum_host_abi_minor=0,minimum_foundation_release=141;PresentationBackground background{};std::vector<std::string> capabilities;std::vector<PresentationState> states;};
 [[nodiscard]] plf_status parse_presentation_manifest(const std::string& json,PresentationManifest& out)noexcept;
 [[nodiscard]] plf_status parse_presentation_states(const std::string& json,std::vector<PresentationState>& out)noexcept;
 [[nodiscard]] const PresentationState* find_presentation_state(const std::vector<PresentationState>& states,std::string_view id)noexcept;

@@ -62,6 +62,9 @@ jobs:
           PY
       - name: Build signed entries
         shell: bash
+        env:
+          POSTLAIN_FOUNDATION_HOST_RELEASE: ${{ vars.POSTLAIN_FOUNDATION_HOST_RELEASE || '141' }}
+          POSTLAIN_STARTUP_ROLLOUT_APPROVED: ${{ vars.POSTLAIN_STARTUP_ROLLOUT_APPROVED || 'false' }}
         run: |
           set -euo pipefail
           cp "$RUNNER_TEMP/catalog.json" "$RUNNER_TEMP/catalog.work.json"
@@ -70,14 +73,26 @@ jobs:
             [[ -f "$path" ]] || continue
             id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["id"])' "$path")
             version=$(python3 -c 'import json,sys; print(int(json.load(open(sys.argv[1]))["version"]))' "$path")
+            catalog_capabilities=0
             [[ "$id" =~ ^[A-Za-z0-9_.-]+$ ]]; [[ "$version" =~ ^[1-9][0-9]*$ ]]
+            if [[ "$id" == "postlain.startup" ]]; then
+              minimum_host=$(python3 -c 'import json,sys; print(int(json.load(open(sys.argv[1])).get("minimum_foundation_release", 2147483647)))' "$path")
+              [[ "$minimum_host" =~ ^[1-9][0-9]*$ ]]
+              if [[ "$POSTLAIN_STARTUP_ROLLOUT_APPROVED" != "true" ||
+                    ! "$POSTLAIN_FOUNDATION_HOST_RELEASE" =~ ^[1-9][0-9]*$ ||
+                    "$POSTLAIN_FOUNDATION_HOST_RELEASE" -lt "$minimum_host" ]]; then
+                echo "Holding Startup v$version: rollout approval or minimum Foundation host release is not satisfied"
+                continue
+              fi
+              catalog_capabilities=4611686018427387904
+            fi
             module_dir="$(dirname "$path")"
             package="$RUNNER_TEMP/modules/$id-$version.plm"
             python3 tools/release/build_module_package.py --manifest "$path" --module-dir "$module_dir" --output "$package"
             unzip -tq "$package"
             sha=$(sha256sum "$package"|awk '{print $1}')
             key="modules/$id/$version/$sha.plm"
-            python3 tools/release/build_distribution_catalog.py --artifact "$package" --private-key "$RUNNER_TEMP/private.pem" --public-key "$RUNNER_TEMP/public.pem" --output "$RUNNER_TEMP/entry.json" --id "$id" --object-key "$key" --version "$version" --kind 0 --channel 1 --target-directory Modules --capabilities 0
+            python3 tools/release/build_distribution_catalog.py --artifact "$package" --private-key "$RUNNER_TEMP/private.pem" --public-key "$RUNNER_TEMP/public.pem" --output "$RUNNER_TEMP/entry.json" --id "$id" --object-key "$key" --version "$version" --kind 0 --channel 1 --target-directory Modules --capabilities "$catalog_capabilities"
             python3 - "$RUNNER_TEMP/catalog.work.json" "$RUNNER_TEMP/entry.json" "$id" <<'PY'
           import json,sys
           p,e,mid=sys.argv[1:]; live=json.load(open(p)); entry=json.load(open(e))[0]

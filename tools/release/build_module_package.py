@@ -8,6 +8,12 @@ def main():
  data=json.loads(manifest.read_text(encoding="utf-8"))
  if data.get("package_format",1)!=1: fail("unsupported package_format")
  if not isinstance(data.get("version"),int) or data["version"]<=0 or data.get("contract_version")!=1: fail("invalid module contract")
+ if data.get("id")=="postlain.startup":
+  host=data.get("host_abi",{})
+  minimum=data.get("minimum_foundation_release")
+  if data.get("schema")!="postlain.startup.v1" or type(data["version"]) is not int or data["version"]<18: fail("startup module requires the versioned host presentation contract")
+  if not isinstance(host,dict) or type(host.get("major")) is not int or type(host.get("minimum_minor")) is not int or host["major"]!=1 or host["minimum_minor"]!=0: fail("unsupported startup host ABI")
+  if type(minimum) is not int or minimum<142: fail("startup module is not compatible with Foundation 141")
  deps=data.get("dependencies",[])
  if not isinstance(deps,list) or len(deps)>64: fail("invalid dependencies")
  dep_ids=set()

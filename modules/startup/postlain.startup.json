@@ -1,8 +1,9 @@
 {
   "schema": "postlain.startup.v1",
   "id": "postlain.startup",
-  "version": 17,
+  "version": 18,
   "contract_version": 1,
+  "minimum_foundation_release": 142,
   "capabilities": [
     "identity.google",
     "navigation",
@@ -24,7 +25,10 @@
     "motion": "continuous_surreal_flow",
     "continuity": "persistent_across_sequence",
     "depth": "layered_ambient",
-    "motion_intensity": 0.42
+    "motion_intensity": 0.42,
+    "motion_speed_hz": 0.035,
+    "wave_cycles_x": 1.35,
+    "wave_cycles_y": 0.65
   },
   "layout": {
     "safe_horizontal_inset_dp": 40,
@@ -37,6 +41,27 @@
     "safe_vertical_inset_dp": 32
   },
   "sequence": [
+    {
+      "state": "boot_logo",
+      "duration_ms": 1000,
+      "transition_in": "fade",
+      "transition_out": "fade",
+      "elements": [
+        {
+          "key": 1,
+          "type": "text",
+          "text": "POSTLAIN",
+          "x": 0.5,
+          "y": 0.5,
+          "w": 360,
+          "h": 60,
+          "align": "center",
+          "material": "text"
+        }
+      ],
+      "gate": "timer",
+      "transition_ms": 560
+    },
     {
       "state": "warning",
       "duration_ms": 3800,
@@ -57,66 +82,24 @@
         {
           "key": 20,
           "type": "text",
-          "text": "Sản phẩm này",
+          "text": "Sản phẩm này không phải là thuốc và không có tác dụng thay thế thuốc chữa bệnh",
           "x": 0.5,
-          "y": 0.235,
-          "w": 288,
-          "h": 40,
-          "align": "center",
-          "material": "text"
-        },
-        {
-          "key": 21,
-          "type": "text",
-          "text": "không phải là thuốc",
-          "x": 0.5,
-          "y": 0.37,
+          "y": 0.42,
           "w": 456,
-          "h": 40,
+          "h": 162,
           "align": "center",
-          "material": "text"
-        },
-        {
-          "key": 22,
-          "type": "text",
-          "text": "và không có",
-          "x": 0.5,
-          "y": 0.505,
-          "w": 264,
-          "h": 40,
-          "align": "center",
-          "material": "text"
-        },
-        {
-          "key": 23,
-          "type": "text",
-          "text": "tác dụng thay thế",
-          "x": 0.5,
-          "y": 0.64,
-          "w": 408,
-          "h": 40,
-          "align": "center",
-          "material": "text"
-        },
-        {
-          "key": 24,
-          "type": "text",
-          "text": "thuốc chữa bệnh",
-          "x": 0.5,
-          "y": 0.775,
-          "w": 360,
-          "h": 40,
-          "align": "center",
-          "material": "text"
+          "material": "text",
+          "wrap": true
         }
       ],
       "gate": "timer",
-      "transition_ms": 520
+      "transition_ms": 520,
+      "condition": "first_run"
     },
     {
       "state": "identity",
       "transition_in": "fade",
-      "transition_out": "glitch",
+      "transition_out": "fade",
       "elements": [
         {
           "key": 2,
@@ -169,7 +152,8 @@
         }
       ],
       "gate": "host.identity.verified",
-      "transition_ms": 420
+      "transition_ms": 420,
+      "condition": "first_run"
     },
     {
       "state": "entry",

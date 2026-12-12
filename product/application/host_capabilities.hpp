@@ -17,6 +17,7 @@ enum HostCapability : uint64_t{
 };
 struct HostCapabilityManifest{
  static constexpr uint32_t kMajor=2,kMinor=0;
+ static constexpr uint32_t kFoundationRelease=142;
  static constexpr uint64_t kCapabilities=
   kCapIdentityGoogle|kCapOpenHttps|kCapPermissionCenter|kCapAndroidSettings|kCapVerifiedApkInstall|kCapNavigation|
   kCapSystemAppIcon|kCapImageTexture|kCapMotion|kCapThemeTokens|kCapSemanticInput|kCapAccessibility|
