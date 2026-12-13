@@ -76,6 +76,8 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private final Handler mainHandler=new Handler(Looper.getMainLooper());
     private long handle, generation, lastFrameTime;
     private boolean identityUnlocked,identityBusy;
+    private String startupProfileId="",startupProfileName="";
+    private boolean startupChimePlayed,startupHostProbeDone;
     private long pendingHostActionHandle;
     private int pendingHostAction;
     private int surfaceW, surfaceH, renderW=640, renderH=360;
@@ -84,6 +86,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private boolean nativeSessionRetryRequested;
     private boolean hasPresentedFrame, faulted;
     private int healthyFrames;
+    private String startupArtifact=StartupDelivery.LEGACY;
     private boolean startupCandidatePending;
     private boolean startupCandidateConfirmed;
     // Process/Activity-local marker. Persistent boot count is crash-loop evidence across launches,
@@ -122,6 +125,8 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private native int nativeTouch(long h,int action,float x,float y,long now);
     private native boolean nativeNeedsOnboarding(long h);
     private native int nativeIdentityVerified(long h);
+    private native int nativeIdentityProfile(long h,String name,String id);
+    private native int nativeIdentityAvatar(long h,int[] argb,int w,int hgt);
     private native int nativeIdentityLocked(long h);
     private native int nativeForeground(long h);
     private native int nativeBackground(long h);
@@ -350,6 +355,11 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
                 startForSurfaceIfReady();
                 return;
             }
+            if(LauncherdataStore.activeModuleText(this,StartupDelivery.LEGACY,64*1024)!=null){
+                foundationBootstrap=false;foundationBootstrapAttempt=0;
+                if(foundationBootstrapIcon!=null)foundationBootstrapIcon.setVisibility(View.GONE);
+                createSession();startForSurfaceIfReady();return;
+            }
             final String safeReason=reason==null?"unknown":reason;
             if(attempt>=FOUNDATION_BOOTSTRAP_MAX_ATTEMPTS){
                 foundationBootstrap=false;
@@ -368,27 +378,38 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         try{
         boolean first=!identityUnlocked;
         int[] error=new int[2];
-        startupCandidatePending=LauncherdataStore.privateCandidatePending(this,"postlain.startup");
+        String preferred=LauncherdataStore.activeModuleText(this,StartupDelivery.CURRENT,64*1024)!=null?StartupDelivery.CURRENT:StartupDelivery.LEGACY;
+        if(!startupHostProbeDone&&StartupDelivery.LEGACY.equals(preferred)&&LauncherdataStore.activeModuleText(this,StartupDelivery.LEGACY,64*1024)!=null){
+            startupHostProbeDone=true;beginFoundationBootstrap();return;
+        }
+        startupHostProbeDone=true;
+        if(!preferred.equals(startupArtifact)){startupArtifact=preferred;startupCandidateBootMarked=false;startupCandidateConfirmed=false;}
+        startupCandidatePending=LauncherdataStore.privateCandidatePending(this,startupArtifact);
         if(startupCandidatePending){
-            if(!LauncherdataStore.recoverCrashLoopCandidate(this,"postlain.startup",2)){fail("startup crash-loop rollback",1);return;}
-            startupCandidatePending=LauncherdataStore.privateCandidatePending(this,"postlain.startup");
+            if(!LauncherdataStore.recoverCrashLoopCandidate(this,startupArtifact,2)){fail("startup crash-loop rollback",1);return;}
+            startupCandidatePending=LauncherdataStore.privateCandidatePending(this,startupArtifact);
             // Count one candidate attempt per Activity/process launch, not every Surface resize
             // or immediate post-download handoff. Re-entering createSession() in the same launch
             // must not manufacture a crash-loop and quarantine a freshly installed Startup.
             if(startupCandidatePending&&!startupCandidateBootMarked){
-                if(LauncherdataStore.beginPrivateCandidateBoot(this,"postlain.startup")<1){fail("startup health marker",1);return;}
+                if(LauncherdataStore.beginPrivateCandidateBoot(this,startupArtifact)<1){fail("startup health marker",1);return;}
                 startupCandidateBootMarked=true;
             }
         }
-        LauncherdataStore.ActiveModuleText startupActive=LauncherdataStore.activeModuleText(this,"postlain.startup",64*1024);
+        LauncherdataStore.ActiveModuleText startupActive=LauncherdataStore.activeModuleText(this,startupArtifact,64*1024);
         if(startupCandidatePending&&startupActive==null){
-            if(!LauncherdataStore.recoverPrivateCandidate(this,"postlain.startup")){fail("startup rollback",1);return;}
-            LauncherdataStore.clearPrivateCandidateBoot(this,"postlain.startup");startupCandidatePending=false;
-            startupActive=LauncherdataStore.activeModuleText(this,"postlain.startup",64*1024);
+            if(!LauncherdataStore.recoverPrivateCandidate(this,startupArtifact)){fail("startup rollback",1);return;}
+            LauncherdataStore.clearPrivateCandidateBoot(this,startupArtifact);startupCandidatePending=false;
+            startupActive=LauncherdataStore.activeModuleText(this,startupArtifact,64*1024);
         }
-        if(startupActive==null&&LauncherdataStore.activePrivateModule(this,"postlain.startup")!=null){
-            if(!LauncherdataStore.rollbackPrivate(this,"postlain.startup")){fail("startup integrity quarantine",1);return;}
-            startupActive=LauncherdataStore.activeModuleText(this,"postlain.startup",64*1024);
+        if(startupActive==null&&LauncherdataStore.activePrivateModule(this,startupArtifact)!=null){
+            if(!LauncherdataStore.rollbackPrivate(this,startupArtifact)){fail("startup integrity quarantine",1);return;}
+            startupActive=LauncherdataStore.activeModuleText(this,startupArtifact,64*1024);
+        }
+        if(startupActive==null&&StartupDelivery.CURRENT.equals(startupArtifact)){
+            startupArtifact=StartupDelivery.LEGACY;startupCandidateBootMarked=false;startupCandidateConfirmed=false;
+            startupCandidatePending=LauncherdataStore.privateCandidatePending(this,startupArtifact);
+            startupActive=LauncherdataStore.activeModuleText(this,startupArtifact,64*1024);
         }
         String startupModule=startupActive==null?null:startupActive.text;
         if(startupModule==null){
@@ -412,15 +433,15 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         if(startupModule!=null){
             try{
                 org.json.JSONObject startupJson=new org.json.JSONObject(startupModule);
-                java.io.File moduleRoot=LauncherdataStore.activePrivateModule(this,"postlain.startup");
+                java.io.File moduleRoot=LauncherdataStore.activePrivateModule(this,startupArtifact);
                 if(moduleRoot!=null){
-                    ModuleAssetLoader.Image[] assets=ModuleAssetLoader.load(moduleRoot,"postlain.startup",startupJson,16L*1024L*1024L,16L*1024L*1024L);
+                    ModuleAssetLoader.Image[] assets=ModuleAssetLoader.load(moduleRoot,startupArtifact,startupJson,16L*1024L*1024L,16L*1024L*1024L);
                     for(ModuleAssetLoader.Image asset:assets){int rs=nativeModuleImage(handle,asset.uri,asset.revision,asset.argb,asset.width,asset.height);if(rs!=0){fail("module asset",rs);return;}}
                 }
             }catch(Exception assetError){
                 Log.e(TAG,"startup module assets rejected",assetError);
                 long bad=handle;handle=0;if(bad!=0)nativeDestroy(bad);
-                if(!LauncherdataStore.rollbackPrivate(this,"postlain.startup")){fail("startup asset rollback",1);return;}
+                if(!LauncherdataStore.rollbackPrivate(this,startupArtifact)){fail("startup asset rollback",1);return;}
                 startupCandidatePending=false;startupCandidateConfirmed=false;nativeSessionRetryRequested=true;return;
             }
         }
@@ -441,8 +462,9 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         nativeOverlayCapability(handle,canGamingOverlay());
         nativeNotificationCapability(handle,Build.VERSION.SDK_INT<33||canNotify());
         for(InstalledAppStore.Entry e:InstalledAppStore.load(this))nativeInstalledAdd(handle,e.pkg,e.label);
+        if(identityUnlocked){int verified=nativeIdentityVerified(handle);if(verified!=0){fail("restore native identity",verified);return;}}
         applyOrientation();
-        if(first)playChime();
+
         if(nativeLibraryRejected(handle)){
             SharedPreferences prefs=getPreferences(MODE_PRIVATE);
             if(!prefs.contains("library_backup"))prefs.edit().putString("library_backup",prefs.getString("library","")).apply();
@@ -479,6 +501,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             lastFrameTime=System.nanoTime();
             final int firstFrame=nativeFrame(handle,lastFrameTime);
             if(firstFrame!=0){fail("first visible frame",firstFrame);return;}
+            if(!startupChimePlayed){startupChimePlayed=true;playChime();}
             hasPresentedFrame=true;
             scheduleFrame();
         }catch(Throwable startupFailure){
@@ -527,7 +550,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     }
     // Bounded recovery policy lives in native RecoveryManager; Java only executes its decision.
     private void fail(String where,int status){
-        if(startupCandidatePending&&!startupCandidateConfirmed){if(LauncherdataStore.rollbackPrivate(this,"postlain.startup")){LauncherdataStore.clearPrivateCandidateBoot(this,"postlain.startup");startupCandidatePending=false;Log.e(TAG,"startup candidate rolled back after "+where);}}
+        if(startupCandidatePending&&!startupCandidateConfirmed){if(LauncherdataStore.rollbackPrivate(this,startupArtifact)){LauncherdataStore.clearPrivateCandidateBoot(this,startupArtifact);startupCandidatePending=false;Log.e(TAG,"startup candidate rolled back after "+where);}}
         faulted=true;
         hasPresentedFrame=false;
         healthyFrames=0;
@@ -806,7 +829,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         lastFrameTime=Math.max(t,lastFrameTime+1);
         int st=nativeFrame(handle,lastFrameTime);
         if(st!=0){fail("frame",st);return;}
-        if(++healthyFrames==60){nativeRecovered(2);nativeRecovered(3);if(startupCandidatePending&&!startupCandidateConfirmed){startupCandidateConfirmed=LauncherdataStore.confirmPrivateHealthy(this,"postlain.startup");if(startupCandidateConfirmed)startupCandidatePending=false;else{fail("startup health commit",1);return;}}}
+        if(++healthyFrames==60){nativeRecovered(2);nativeRecovered(3);if(startupCandidatePending&&!startupCandidateConfirmed){startupCandidateConfirmed=LauncherdataStore.confirmPrivateHealthy(this,startupArtifact);if(startupCandidateConfirmed)startupCandidatePending=false;else{fail("startup health commit",1);return;}}}
         scheduleFrame();
     }
     @Override public void surfaceCreated(SurfaceHolder h){ /* Await nonzero surfaceChanged. */ }
@@ -929,10 +952,11 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         identityClient.signIn(new PostlainNativeIdentityClient.Result(){
             @Override public void success(String postlainId){
                 if(postlainId==null||postlainId.isEmpty()){identityFailed("invalid_postlain_id");return;}
+                startupProfileId=postlainId;
                 identityClient.profile(new PostlainNativeIdentityClient.Result(){
                     @Override public void success(String username){
                         if(username==null||username.isEmpty())promptUsername();
-                        else unlockVerifiedIdentity("google");
+                        else {startupProfileName=username;finishGoogleIdentity();}
                     }
                     @Override public void error(String reason){identityFailed(reason);}
                 });
@@ -953,11 +977,26 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             .setCancelable(false)
             .setPositiveButton("Continue",(d,w)->identityClient.enrollUsername(
                 input.getText().toString().trim(),new PostlainNativeIdentityClient.Result(){
-                    @Override public void success(String accepted){unlockVerifiedIdentity("google");}
+                    @Override public void success(String accepted){startupProfileName=accepted;finishGoogleIdentity();}
                     @Override public void error(String reason){identityFailed(reason);}
                 }))
             .setNegativeButton("Cancel",(d,w)->{identityBusy=false;completePendingHostAction(HOST_ACTION_GOOGLE_SIGN_IN,false);})
             .show();
+    }
+
+    private void finishGoogleIdentity(){
+        identityClient.startupAvatar(bitmap->{
+            try{
+                if(destroyed||!identityBusy)return;
+                if(bitmap!=null&&handle!=0){
+                    int w=bitmap.getWidth(),h=bitmap.getHeight();int[] pixels=new int[w*h];
+                    bitmap.getPixels(pixels,0,w,0,0,w,h);
+                    int st=nativeIdentityAvatar(handle,pixels,w,h);
+                    if(st!=0)Log.w(TAG,"optional startup avatar unavailable");
+                }
+                unlockVerifiedIdentity("google");
+            }finally{if(bitmap!=null)bitmap.recycle();}
+        });
     }
 
     private void unlockVerifiedIdentity(String source){
@@ -965,7 +1004,8 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         identityUnlocked=true;
         
         if(handle!=0){
-            int st=nativeIdentityVerified(handle);
+            int st=nativeIdentityProfile(handle,startupProfileName,startupProfileId);
+            if(st==0)st=nativeIdentityVerified(handle);
             if(st!=0){identityUnlocked=false;fail("identity gate",st);return;}
         }
         completePendingHostAction(HOST_ACTION_GOOGLE_SIGN_IN,true);
@@ -1121,7 +1161,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     }
 
     private void lockIdentity(String reason){
-        identityBusy=false;identityUnlocked=false;
+        identityBusy=false;identityUnlocked=false;startupProfileName="";startupProfileId="";
         if(handle!=0){
             int st=nativeIdentityLocked(handle);
             if(st!=0){fail("identity lock",st);return;}
@@ -1146,7 +1186,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         Bitmap b=Bitmap.createBitmap(cw*cols,ch*rows,Bitmap.Config.ARGB_8888);
         try{
             Canvas canvas=new Canvas(b);Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG|Paint.LINEAR_TEXT_FLAG);
-            p.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));p.setTextSize(32f);p.setColor(Color.WHITE);
+            p.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));p.setTextSize(22f);p.setColor(Color.WHITE);
             for(int n=0;n<codepoints.length;++n)canvas.drawText(new String(Character.toChars(codepoints[n])),(n%cols)*cw+2f,(n/cols)*ch+32f,p);
             int[] px=new int[b.getWidth()*b.getHeight()];byte[] alpha=new byte[px.length];
             b.getPixels(px,0,b.getWidth(),0,0,b.getWidth(),b.getHeight());
@@ -1159,7 +1199,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         Bitmap b=Bitmap.createBitmap(cw*cols,ch*rows,Bitmap.Config.ARGB_8888);
         try{
             Canvas c=new Canvas(b); Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG|Paint.LINEAR_TEXT_FLAG);
-            p.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));p.setTextSize(32f);p.setColor(Color.WHITE);
+            p.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));p.setTextSize(22f);p.setColor(Color.WHITE);
             for(int code=32;code<128;++code){int i=code-32;c.drawText(String.valueOf((char)code),(i%cols)*cw+2f,(i/cols)*ch+32f,p);}
             int[] px=new int[b.getWidth()*b.getHeight()];byte[] a=new byte[px.length];
             b.getPixels(px,0,b.getWidth(),0,0,b.getWidth(),b.getHeight());

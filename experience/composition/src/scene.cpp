@@ -102,17 +102,18 @@ plf_status texture_set(Runtime& r,const pxc_texture* image){
   if(!slot)return PLF_QUEUE_FULL;
   if(r.owned-slot->bytes>r.limit || bytes>r.limit-(r.owned-slot->bytes))
     return PLF_OUT_OF_MEMORY;
-  std::unique_ptr<uint8_t[]> data(new(std::nothrow) uint8_t[static_cast<size_t>(bytes)]);
-  if(!data)return PLF_OUT_OF_MEMORY;
+  std::unique_ptr<uint8_t[]> data;
+  if(slot->bytes!=bytes||!slot->pixels){data.reset(new(std::nothrow) uint8_t[static_cast<size_t>(bytes)]);if(!data)return PLF_OUT_OF_MEMORY;}
+  auto* destination=data?data.get():slot->pixels.get();
   for(uint32_t y=0;y<image->height;++y){
-    std::memcpy(data.get()+static_cast<size_t>(y)*image->width*4,
+    std::memcpy(destination+static_cast<size_t>(y)*image->width*4,
                 image->rgba8+static_cast<size_t>(y)*image->stride_bytes,
                 static_cast<size_t>(image->width)*4);
   }
   r.owned=r.owned-slot->bytes+bytes;
   slot->id=image->id;slot->width=image->width;slot->height=image->height;
   slot->stride=image->width*4;slot->bytes=bytes;
-  slot->pixels=std::move(data);
+  if(data)slot->pixels=std::move(data);
   ++r.scene_revision;r.frame.composed=false;
   return PLF_OK;
 }

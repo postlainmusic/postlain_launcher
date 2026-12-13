@@ -309,3 +309,7 @@ A source-only audit found trust-chain gaps that were not acceptable as completio
 Distribution was hardened end-to-end at source level: signed-APK origin pinning, response-type checks, deterministic catalog SHA-256 binding, issuer-signature exposure through controlled Ecosystem Distribution ABI v2, signed capability propagation, authoritative host module registry reuse, legal module state transitions, launcherdata canonical containment, and APK package/signer/version verification before PackageInstaller. Tests were expanded for the new contracts.
 
 No fresh CI result, APK, physical-device PASS or production deployment is claimed by this entry. Any automatic push-triggered workflow produced while source was still changing is not acceptance evidence; qualification begins only after the owner-approved source audit is closed.
+
+## 2026-12-13 | Startup module host migration
+
+Implemented host minor 1 with module-defined procedural background, bounded layout, first/return identity flow, verified Google avatar (optional on network failure), synthesized sonic parameters, and separate signed delivery namespace postlain.startup.host1; legacy artifact retained unchanged. Local parser/state/wave/audio and package validation passed, dependency guard clean, 44 engineering tests PASS. Full Android CI, signed APK, module publication and device evidence still pending.

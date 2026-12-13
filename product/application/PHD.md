@@ -9,6 +9,7 @@
 - `module_manager.*`, `module_runtime.*`, `update_policy.*`, `distribution_*.*`, `catalog_*.*`: signed module/update planning, canonical catalog, staging/activation/rollback and Framework lifecycle bridge.
 - `entitlement.*`: Product wrapper over Ecosystem signed trust/lease state. Android performs server-backed identity UX and verifies the original signed lease before native Product unlock.
 - `visual_semantics.*`, `design_tokens.*`, `sonic.*`: theme-neutral semantic visual/audio contracts; final styling is Theme-owned.
+- `presentation_manifest.*`, `experience_state_machine.*`: bounded strict Startup manifest parsing and first-run/verified-session gated sequence transitions.
 - `*_test.cpp`: host qualification, including foundation/lifecycle stress, Phase 03 completion and Phase 04 entitlement contracts.
 
 Key invariants:
@@ -18,3 +19,5 @@ Key invariants:
 - Input mode is wired through Android/JNI via `nativeInputSource`; physical controller mapping remains device validation, not source completion.
 - Identity/entitlement is fail-closed. No local preference, preview state or UI action may mint authenticated state.
 - Product executable/module distribution remains authenticated and rollback-capable.
+
+Startup presentation host minor 1 adds bounded procedural background continuity and safe fractional layout. Catalog namespace postlain.startup.host1 uses delivery compatibility 2; legacy postlain.startup remains unchanged for existing Foundation APKs. No Foundation/Platform ABI bump. Native identity remains authoritative; profile values originate from the verified account, never the module.

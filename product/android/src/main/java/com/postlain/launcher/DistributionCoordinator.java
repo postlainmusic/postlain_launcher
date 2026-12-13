@@ -18,17 +18,17 @@ final class DistributionCoordinator {
  interface Result { void complete(boolean ok,String reason); }
  private final Activity activity;private final Executor worker,callbacks;private final NativeTransaction nativeTransaction;
  DistributionCoordinator(Activity a,Executor w,Executor cb,NativeTransaction n){activity=a;worker=w;callbacks=cb;nativeTransaction=n;}
- void installBootstrapStartup(long expectedVersion,Result result){
-  if(result==null||expectedVersion<=0)throw new IllegalArgumentException();
+ void installBootstrapStartup(String artifactId,long expectedVersion,Result result){
+  if(result==null||expectedVersion<=0||!StartupDelivery.isStartup(artifactId))throw new IllegalArgumentException();
   worker.execute(()->{
    try{
     if(!ReleaseCatalogTrust.provisioned()||BuildConfig.POSTLAIN_DISTRIBUTION_ORIGIN.isEmpty())throw new SecurityException("distribution trust not provisioned");
     JSONArray catalog=new JSONArray(new String(DistributionCatalogClient.fetch(BuildConfig.POSTLAIN_DISTRIBUTION_ORIGIN,262144),StandardCharsets.UTF_8));
     JSONObject entry=null;
-    for(int i=0;i<catalog.length();i++){JSONObject e=catalog.getJSONObject(i);if("postlain.startup".equals(e.optString("id"))){if(entry!=null)throw new SecurityException("duplicate artifact");entry=e;}}
+    for(int i=0;i<catalog.length();i++){JSONObject e=catalog.getJSONObject(i);if(artifactId.equals(e.optString("id"))){if(entry!=null)throw new SecurityException("duplicate artifact");entry=e;}}
     if(entry==null)throw new SecurityException("startup artifact unavailable");
-    Verified v=verifyEntry(entry,0,1);
-    if(v.version!=expectedVersion||v.kind!=0||!"Modules".equals(v.targetDirectory))throw new SecurityException("startup catalog changed");
+    Verified v=verifyEntry(entry,0,StartupDelivery.compatibility(artifactId,1));
+    if(v.minimumAbi!=StartupDelivery.compatibility(v.id,1)||v.version!=expectedVersion||v.kind!=0||!"Modules".equals(v.targetDirectory))throw new SecurityException("startup catalog changed");
     DistributionDownloader.Result downloaded=DistributionDownloader.download(activity,BuildConfig.POSTLAIN_DISTRIBUTION_ORIGIN,v.objectKey,v.id,v.size,true);
     if(!MessageDigest.isEqual(downloaded.sha256,hex(v.sha256)))throw new SecurityException("artifact SHA-256 mismatch");
     java.io.File packageStage=LauncherdataStore.privatePackageStage(activity,v.id);if(packageStage==null)throw new SecurityException("module package staging");
@@ -55,10 +55,11 @@ final class DistributionCoordinator {
     JSONObject entry=null;
     for(int i=0;i<catalog.length();i++){JSONObject e=catalog.getJSONObject(i);if(artifactId.equals(e.optString("id"))){if(entry!=null)throw new SecurityException("duplicate artifact");entry=e;}}
     if(entry==null)throw new SecurityException("artifact unavailable");
-    Verified v=verifyEntry(entry,currentVersion,platformAbi);
+    long deliveryAbi=StartupDelivery.compatibility(artifactId,platformAbi);
+    Verified v=verifyEntry(entry,currentVersion,deliveryAbi);
     if((v.kind==2)!=artifactId.equals("postlain.apk"))throw new SecurityException("artifact type mismatch");
     if(expected>0&&(v.version!=expected||v.kind==2))throw new SecurityException("catalog changed during discovery");
-    if(nativeTransaction.begin(v.id,v.objectKey,v.targetDirectory,v.version,v.size,v.digest,v.minimumAbi,v.kind,v.capabilities,v.sha256,platformAbi)!=0)
+    if(nativeTransaction.begin(v.id,v.objectKey,v.targetDirectory,v.version,v.size,v.digest,v.minimumAbi,v.kind,v.capabilities,v.sha256,deliveryAbi)!=0)
       throw new SecurityException("native distribution rejected");
     begun=true;
     boolean privateModule=v.kind==0&&v.targetDirectory.equals("Modules");
@@ -70,7 +71,7 @@ final class DistributionCoordinator {
       unpacked=ModulePackage.unpack(downloaded.file,packageStage,v.id,expandedBudget(v.size));
       org.json.JSONObject scene=ModulePackage.manifest(unpacked,256*1024);
       if(scene.getLong("version")!=v.version||scene.getInt("contract_version")!=1)throw new SecurityException("module contract");
-      if(v.id.equals("postlain.startup")){
+      if(StartupDelivery.isStartup(v.id)){
         if(!"postlain.startup.v1".equals(scene.getString("schema")))throw new SecurityException("startup contract");
         scene.getJSONObject("layout");org.json.JSONArray pages=scene.getJSONArray("sequence"),colors=scene.getJSONObject("background").getJSONArray("palette");
         if(pages.length()<1||pages.length()>32||colors.length()<2||colors.length()>16)throw new SecurityException("startup bounds");
@@ -107,7 +108,8 @@ final class DistributionCoordinator {
   if(!v.id.matches("[A-Za-z0-9_.-]{1,128}")||issuer.isEmpty()||v.version<=current||v.size<=0||v.digest<=0||
      v.sha256.length()!=64||!v.sha256.matches("[0-9a-f]{64}")||v.minimumAbi>abi||v.kind<0||v.kind>2||
      channel<1||channel>3||v.capabilities<0||brand<0)throw new SecurityException("catalog policy");
-  boolean startupOwnerArtifact="postlain.startup".equals(v.id)&&v.kind==0&&"postlain".equals(issuer)&&brand==0&&v.capabilities==0;
+  if(StartupDelivery.CURRENT.equals(v.id)&&(v.minimumAbi!=StartupDelivery.DELIVERY_ABI||v.kind!=0||!"Modules".equals(v.targetDirectory)))throw new SecurityException("startup host compatibility");
+  boolean startupOwnerArtifact=StartupDelivery.isStartup(v.id)&&v.kind==0&&"postlain".equals(issuer)&&brand==0&&v.capabilities==0;
   if(!startupOwnerArtifact&&!DistributionPolicy.allows(v.kind,issuer,v.capabilities,brand,BuildConfig.POSTLAIN_ALLOWED_MODULE_CAPABILITIES,BuildConfig.POSTLAIN_PROTECTED_BRAND_ID))
     throw new SecurityException("catalog authority policy");
   byte[] sig=Base64.decode(signature,Base64.NO_WRAP);

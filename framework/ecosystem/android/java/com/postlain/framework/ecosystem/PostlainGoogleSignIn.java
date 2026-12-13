@@ -24,7 +24,7 @@ import java.util.concurrent.Executor;
  */
 public final class PostlainGoogleSignIn {
   public interface Backend {
-    void verifyGoogleIdToken(String token, Result result);
+    void verifyGoogleIdToken(String token, String avatarUri, Result result);
   }
   public interface Result {
     void success(String serverSessionProof);
@@ -58,7 +58,7 @@ public final class PostlainGoogleSignIn {
              GoogleIdTokenCredential google=GoogleIdTokenCredential.createFrom(
                ((CustomCredential)credential).getData());
              // OIDC/JWT verification (iss/aud/exp/nonce/keys) is backend-only.
-             backend.verifyGoogleIdToken(google.getIdToken(),result);
+             backend.verifyGoogleIdToken(google.getIdToken(),google.getProfilePictureUri()==null?"":google.getProfilePictureUri().toString(),result);
            }catch(RuntimeException e){result.error(2);}
          }
          @Override public void onError(GetCredentialException e) {

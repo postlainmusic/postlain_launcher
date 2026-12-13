@@ -122,9 +122,19 @@ void draw_panel(Runtime& r,const Node& node,const pxc_style* style){
 void draw_text(Runtime& r,const Node& n){
   if(!r.font || !r.font_info.glyph_width || !r.font_info.glyph_height)return;
   const auto& font=r.font_info;
-  const Color ink=decode(n.desc.rgba);
+  const bool startup=n.desc.style_id>=2&&n.desc.style_id<=4;
+  const Color ink=decode(startup?(n.desc.style_id==3?0x101525ffu:0xf1f4ffffu):n.desc.rgba);
   float x=n.world.x,y=n.world.y;
-  const float scale=clamp(n.desc.scale,0.25f,8.f);
+  float scale=clamp(n.desc.scale,0.25f,8.f);
+  if(startup){
+    size_t count=0;
+    for(const auto* p=reinterpret_cast<const uint8_t*>(n.text);*p;++p)if((*p&0xc0u)!=0x80u)++count;
+    if(count){
+      scale=clamp(std::min(n.world.w*.94f/(float(count)*font.glyph_width),n.world.h*.92f/font.glyph_height),.25f,4.f);
+      x+=(n.world.w-float(count)*font.glyph_width*scale)*.5f;
+      y+=(n.world.h-font.glyph_height*scale)*.5f;
+    }
+  }
   const uint32_t row_width=font.stride_bytes;
   /* Decode UTF-8 codepoints rather than rendering each multibyte byte
    * as an unrelated glyph. A supplied bitmap atlas owns coverage; missing

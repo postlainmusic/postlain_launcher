@@ -23,6 +23,8 @@ public final class PostlainNativeIdentityClient {
   private final Activity host;
   private final Executor worker,callbackExecutor;
   private final PostlainSecureStore store;
+  private volatile String verifiedAvatarUri="";
+  public interface AvatarResult { void complete(android.graphics.Bitmap bitmap); }
   public PostlainNativeIdentityClient(Activity activity,Executor io,Executor callbacks){
     if(activity==null||io==null||callbacks==null)throw new IllegalArgumentException();
     host=activity;worker=io;callbackExecutor=callbacks;
@@ -87,6 +89,7 @@ public final class PostlainNativeIdentityClient {
   }
   public void signIn(Result callbacks){
     if(callbacks==null)throw new IllegalArgumentException();
+    verifiedAvatarUri="";
     worker.execute(()->{
       try{
         String device=deviceHash();
@@ -99,7 +102,7 @@ public final class PostlainNativeIdentityClient {
           throw new SecurityException("Challenge");
         callbackExecutor.execute(()->PostlainGoogleSignIn.begin(
           host,clientId,nonce,callbackExecutor,
-          (idToken,result)->worker.execute(()->{
+          (idToken,avatarUri,result)->worker.execute(()->{
             try{
               JSONObject exchange=call("login",
                 new JSONObject().put("nonce",nonce).put("platform","android")
@@ -110,6 +113,7 @@ public final class PostlainNativeIdentityClient {
                  subject.isEmpty()||subject.length()>96)throw new SecurityException("Session");
               store.write("postlain_native_bearer",token.getBytes(StandardCharsets.US_ASCII));
               store.write("postlain_native_subject",subject.getBytes(StandardCharsets.UTF_8));
+              verifiedAvatarUri=avatarUri;
               result.success(subject);
             }catch(Exception ignored){result.error(4);}
           }),
@@ -124,6 +128,37 @@ public final class PostlainNativeIdentityClient {
       }catch(Exception ignored){
         callbackExecutor.execute(()->callbacks.error("native_backend_unavailable"));
       }
+    });
+  }
+  /** Optional image from the Google credential associated with the verified session.
+   * No bearer or ID token is sent to the image host. Failures never block sign-in. */
+  public void startupAvatar(AvatarResult callback){
+    final String uri=verifiedAvatarUri;
+    worker.execute(()->{
+      android.graphics.Bitmap bitmap=null;
+      HttpsURLConnection c=null;
+      try {
+        URL url=new URL(uri);
+        String host=url.getHost().toLowerCase(Locale.ROOT);
+        if(!"https".equals(url.getProtocol())||url.getUserInfo()!=null||url.getPort()!=-1||
+           !(host.equals("googleusercontent.com")||host.endsWith(".googleusercontent.com")))throw new SecurityException("avatar host");
+        c=(HttpsURLConnection)url.openConnection();c.setInstanceFollowRedirects(false);
+        c.setConnectTimeout(2500);c.setReadTimeout(2500);c.setUseCaches(false);
+        if(c.getResponseCode()!=200||c.getContentType()==null||!c.getContentType().startsWith("image/"))throw new SecurityException("avatar response");
+        try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
+          byte[] b=new byte[8192];int n;
+          while((n=in.read(b))!=-1){if(out.size()+n>524288)throw new SecurityException("avatar size");out.write(b,0,n);}
+          byte[] data=out.toByteArray();
+          android.graphics.BitmapFactory.Options opts=new android.graphics.BitmapFactory.Options();
+          opts.inJustDecodeBounds=true;android.graphics.BitmapFactory.decodeByteArray(data,0,data.length,opts);
+          if(opts.outWidth<1||opts.outHeight<1||opts.outWidth>4096||opts.outHeight>4096)throw new SecurityException("avatar dimensions");
+          opts.inSampleSize=1;
+          while(Math.max(opts.outWidth,opts.outHeight)/opts.inSampleSize>256)opts.inSampleSize*=2;
+          opts.inJustDecodeBounds=false;bitmap=android.graphics.BitmapFactory.decodeByteArray(data,0,data.length,opts);
+        }
+      }catch(Exception ignored){}finally{if(c!=null)c.disconnect();}
+      final android.graphics.Bitmap output=bitmap;
+      callbackExecutor.execute(()->callback.complete(output));
     });
   }
   public void profile(Result callback) {
