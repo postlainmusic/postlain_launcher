@@ -7,6 +7,8 @@
 - `sdk/`: header-only C++20 move-only Session and component helpers.
 - Built by `experience/CMakeLists.txt` as independent static target `postlain_composition_runtime` with no new product shell; owner-authorized v12 diagnostic APK is built separately under `platform/tests/kl7/`.
 
+Opaque fullscreen textures with a neutral visual profile use bounded bilinear rasterization; transparent or styled textures retain the generic compositing path. Startup text uses proportional ink bounds and pill focus outlines without changing the public ABI.
+
 <!-- POSTLAIN-INVENTORY:START -->
 <!-- Generated file/directory names only; descriptions above are human-authored. -->
 - `COMPOSITION_RULES.md`

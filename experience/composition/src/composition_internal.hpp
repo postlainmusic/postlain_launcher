@@ -29,6 +29,7 @@ struct Texture {
   uint32_t width=0,height=0,stride=0;
   std::unique_ptr<uint8_t[]> pixels;
   uint64_t bytes=0;
+  bool opaque=false;
 };
 struct Motion {
   bool live=false;

@@ -142,7 +142,7 @@ jobs:
           command -v glslangValidator
           gradle -p product/android compileReleaseJavaWithJavac buildCMakeRelWithDebInfo --build-cache --no-daemon
 
-      - name: Validate Startup Module host contract
+      - name: Validate bundled Startup and legacy host contract
         if: steps.plan.outputs.android_unit == 'true' || steps.plan.outputs.native == 'true'
         shell: bash
         run: |
@@ -162,6 +162,9 @@ jobs:
               for e in state.get("elements",[]):
                   if e.get("action")=="host.open_url":
                       assert e.get("payload","").startswith("https://")
+          q=json.loads(Path("product/android/src/main/assets/postlain_startup.json").read_text(encoding="utf-8"))
+          assert q["schema"]=="postlain.startup.v1" and q["host_abi"]["minimum_minor"]==1
+          assert [s["state"] for s in q["sequence"]]==["boot","warning","identity","profile","entry"]
           PY
 
       - name: Framework Qualification Engine / per-criterion evidence report

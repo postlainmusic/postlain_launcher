@@ -69,18 +69,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          grep -Fq "main.assets.srcDirs = []" product/android/build.gradle
+          grep -Fq 'main.assets.srcDirs = ["src/main/assets"]' product/android/build.gradle
           grep -Fq "abiFilters 'arm64-v8a'" product/android/build.gradle
-          ! find product/android/src/main -path '*/assets/*' -type f | grep -q .
+          test "$(find product/android/src/main/assets -type f | sort)" = product/android/src/main/assets/postlain_startup.json
           python3 - <<'PY'
           import json
           from pathlib import Path
-          p=json.loads(Path("modules/startup/postlain.startup.json").read_text(encoding="utf-8"))
-          assert p["id"]=="postlain.startup"
+          p=json.loads(Path("product/android/src/main/assets/postlain_startup.json").read_text(encoding="utf-8"))
+          assert p["id"]=="postlain.startup.host1"
           assert p["schema"]=="postlain.startup.v1"
           assert p["contract_version"]==1
           assert p["host_abi"]["major"]==1
           assert p["activation"]=="next_launch"
+          assert p["host_abi"]["minimum_minor"]==1
+          assert [s["state"] for s in p["sequence"]]==["boot","warning","identity","profile","entry"]
           PY
 
       - name: Framework qualification
@@ -171,11 +173,13 @@ jobs:
           adb uninstall "$PKG" >/dev/null 2>&1 || true
           adb install -t /tmp/foundation.apk
           adb shell pm clear "$PKG" >/dev/null
+          adb shell svc wifi disable
+          adb shell svc data disable
           adb logcat -c
           adb shell am start -W -n "$ACT" | tee "$E/fresh-start.txt"
           handoff=0
           for i in $(seq 1 60); do
-            adb logcat -d -v brief | grep -Fq FOUNDATION_STARTUP_HANDOFF && { handoff=1; break; }
+            adb logcat -d -v brief | grep -Fq "FOUNDATION_STARTUP_HANDOFF bundled=true" && { handoff=1; break; }
             adb logcat -d -v brief | grep -Fq FOUNDATION_STARTUP_BLOCKED && break
             sleep 1
           done
@@ -187,6 +191,8 @@ jobs:
           alive || fail "process died after Startup handoff"
           collect handoff
           fatal_check fresh
+          adb shell svc wifi enable
+          adb shell svc data enable
 
           # 2. launcherdata and installed package survive normal lifecycle.
           adb shell input keyevent KEYCODE_HOME
@@ -196,7 +202,7 @@ jobs:
           alive || fail "background/foreground"
           fatal_check foreground
 
-          # 3. Force-stop/relaunch must use installed verified Startup without requiring APK repair.
+          # 3. Force-stop/relaunch must use bundled Startup without requiring APK repair.
           adb logcat -c
           adb shell am force-stop "$PKG"
           adb shell am start -W -n "$ACT" | tee "$E/relaunch.txt"

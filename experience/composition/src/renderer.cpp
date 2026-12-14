@@ -64,6 +64,42 @@ void draw_shadow(Runtime& r,const Node& node,const pxc_style* style){
                     {0,0,0,alpha},node.effective_opacity);
   }
 }
+bool neutral_visual(const Runtime& r){
+  const auto& p=r.visual;
+  return p.exposure_stops==0.f&&p.contrast==1.f&&p.saturation==1.f&&p.grain==0.f&&p.chromatic_shift==0.f;
+}
+// Opaque full-screen texture: bypass coverage, gradient, visual transform and alpha blending.
+// Integer bilinear filtering preserves the soft background without allocating per frame.
+bool draw_opaque_background(Runtime& r,const Node& n,const pxc_style* style,const Texture* tex){
+  if(style||!tex||!tex->opaque||!neutral_visual(r)||n.effective_opacity!=1.f||
+     n.desc.corner_radius!=0.f||n.world.x!=0.f||n.world.y!=0.f||
+     n.world.w!=float(r.width)||n.world.h!=float(r.height)||
+     n.clip.x>0.f||n.clip.y>0.f||n.clip.w<float(r.width)||n.clip.h<float(r.height)||r.width>8192)return false;
+  std::array<uint8_t,8192*4> scratch0{},scratch1{};
+  auto* row0=scratch0.data();auto* row1=scratch1.data();
+  uint32_t cached0=UINT32_MAX,cached1=UINT32_MAX;
+  auto expand=[&](uint32_t sy,uint8_t* dst){
+    const auto* src=tex->pixels.get()+size_t(sy)*tex->stride;
+    const uint32_t step=r.width>1?uint32_t((uint64_t(tex->width-1)<<16)/(r.width-1)):0;
+    uint32_t fx=0;
+    for(uint32_t x=0;x<r.width;++x,fx+=step){
+      const uint32_t a=fx>>16,b=std::min(a+1,tex->width-1),weight=(fx>>8)&255;
+      for(unsigned c=0;c<3;++c)dst[x*4+c]=uint8_t((unsigned(src[a*4+c])*(256-weight)+unsigned(src[b*4+c])*weight+128)>>8);
+      dst[x*4+3]=255;
+    }
+  };
+  const uint32_t step=r.height>1?uint32_t((uint64_t(tex->height-1)<<16)/(r.height-1)):0;
+  uint32_t fy=0;
+  for(uint32_t y=0;y<r.height;++y,fy+=step){
+    const uint32_t a=fy>>16,b=std::min(a+1,tex->height-1),weight=(fy>>8)&255;
+    if(cached0!=a){if(cached1==a){std::swap(row0,row1);cached0=a;cached1=UINT32_MAX;}else{expand(a,row0);cached0=a;}}
+    if(cached1!=b){expand(b,row1);cached1=b;}
+    auto* dst=r.pixels.get()+size_t(y)*r.width*4;
+    if(!weight||a==b)std::memcpy(dst,row0,size_t(r.width)*4);
+    else for(uint32_t x=0;x<r.width*4;++x)dst[x]=uint8_t((unsigned(row0[x])*(256-weight)+unsigned(row1[x])*weight+128)>>8);
+  }
+  return true;
+}
 void draw_panel(Runtime& r,const Node& node,const pxc_style* style){
   const Rect box=intersect(node.world,node.clip);
   if(box.w<=0.f||box.h<=0.f)return;
@@ -72,6 +108,7 @@ void draw_panel(Runtime& r,const Node& node,const pxc_style* style){
   const int x1=static_cast<int>(clamp(std::ceil(box.x+box.w),0.f,static_cast<float>(r.width)));
   const int y1=static_cast<int>(clamp(std::ceil(box.y+box.h),0.f,static_cast<float>(r.height)));
   const Texture* tex=texture(r,node.desc.texture_id);
+  if(draw_opaque_background(r,node,style,tex))return;
   const Color base=decode(node.desc.rgba);
   const Color first=style?decode(style->color_start):base;
   const Color last=style?decode(style->color_end):base;
@@ -119,70 +156,70 @@ void draw_panel(Runtime& r,const Node& node,const pxc_style* style){
     }
   }
 }
+struct GlyphView {const uint8_t* pixels=nullptr;uint32_t stride=0,w=0,h=0,lo=0,hi=0;};
+uint32_t next_codepoint(const uint8_t*& ch){
+  uint32_t c=*ch++;
+  if(c>=0xc2u&&c<=0xf4u){
+    const unsigned need=c<0xe0u?1u:c<0xf0u?2u:3u;
+    uint32_t cp=c&(need==1?0x1fu:need==2?0x0fu:0x07u);
+    bool valid=true;
+    for(unsigned k=0;k<need;++k){if(!*ch||(*ch&0xc0u)!=0x80u){valid=false;break;}cp=(cp<<6)|(*ch++&0x3fu);}
+    if(!valid||cp>0x10ffffu||((cp>>11)==0x1bu)||(need==2&&cp<0x800u)||(need==3&&cp<0x10000u))return '?';
+    return cp;
+  }
+  return c>=0x80u?'?':c;
+}
+GlyphView glyph_view(const Runtime& r,uint32_t c,bool proportional){
+  const auto& font=r.font_info;
+  const uint8_t* pixels=r.font.get();uint32_t stride=font.stride_bytes,w=font.glyph_width,h=font.glyph_height,columns=font.columns,index=UINT32_MAX;
+  if(c>=font.first_codepoint&&c<font.first_codepoint+font.glyph_count)index=c-font.first_codepoint;
+  else if(r.fallback_font&&r.fallback_codepoints){
+    for(uint32_t i=0;i<r.fallback_info.glyph_count;++i)if(r.fallback_codepoints[i]==c){
+      index=i;pixels=r.fallback_font.get();stride=r.fallback_info.stride_bytes;w=r.fallback_info.glyph_width;h=r.fallback_info.glyph_height;columns=r.fallback_info.columns;break;
+    }
+  }
+  if(index==UINT32_MAX){if('?' >=font.first_codepoint&&'?' <font.first_codepoint+font.glyph_count)index='?'-font.first_codepoint;else return {};}
+  pixels+=size_t(index/columns)*h*stride+(index%columns)*w;
+  GlyphView g{pixels,stride,w,h,0,w};
+  if(proportional){
+    uint32_t lo=w,hi=0;
+    for(uint32_t y=0;y<h;++y)for(uint32_t x=0;x<w;++x)if(pixels[size_t(y)*stride+x]>12){lo=std::min(lo,x);hi=std::max(hi,x+1);}
+    if(hi>lo){g.lo=lo;g.hi=hi;}else {g.lo=0;g.hi=0;}
+  }
+  return g;
+}
+float advance(GlyphView g,bool proportional){
+  if(!proportional)return float(g.w);
+  return g.hi>g.lo?float(g.hi-g.lo)+2.5f:7.f;
+}
 void draw_text(Runtime& r,const Node& n){
-  if(!r.font || !r.font_info.glyph_width || !r.font_info.glyph_height)return;
+  if(!r.font||!r.font_info.glyph_width||!r.font_info.glyph_height)return;
   const auto& font=r.font_info;
   const bool startup=n.desc.style_id>=2&&n.desc.style_id<=4;
   const Color ink=decode(startup?(n.desc.style_id==3?0x101525ffu:0xf1f4ffffu):n.desc.rgba);
-  float x=n.world.x,y=n.world.y;
-  float scale=clamp(n.desc.scale,0.25f,8.f);
+  float x=n.world.x,y=n.world.y,scale=clamp(n.desc.scale,.25f,8.f);
+  std::array<GlyphView,128> glyphs{};size_t count=0;
   if(startup){
-    size_t count=0;
-    for(const auto* p=reinterpret_cast<const uint8_t*>(n.text);*p;++p)if((*p&0xc0u)!=0x80u)++count;
-    if(count){
-      scale=clamp(std::min(n.world.w*.94f/(float(count)*font.glyph_width),n.world.h*.92f/font.glyph_height),.25f,4.f);
-      x+=(n.world.w-float(count)*font.glyph_width*scale)*.5f;
-      y+=(n.world.h-font.glyph_height*scale)*.5f;
-    }
+    float width=0.f;const auto* ch=reinterpret_cast<const uint8_t*>(n.text);
+    while(*ch&&count<glyphs.size()){const auto g=glyph_view(r,next_codepoint(ch),true);glyphs[count++]=g;width+=advance(g,true);}
+    if(width<=0)return;
+    scale=clamp(std::min(n.world.w*.92f/width,n.world.h*.95f/font.glyph_height),.15f,4.f);
+    x+=(n.world.w-width*scale)*.5f;y+=(n.world.h-font.glyph_height*scale)*.5f;
   }
-  const uint32_t row_width=font.stride_bytes;
-  /* Decode UTF-8 codepoints rather than rendering each multibyte byte
-   * as an unrelated glyph. A supplied bitmap atlas owns coverage; missing
-   * glyphs fall back to '?' when available, without making a shaping claim. */
-  const auto* ch=reinterpret_cast<const uint8_t*>(n.text);
-  while(*ch){
-    uint32_t c=*ch++;
-    if(c>=0xc2u && c<=0xf4u){
-      const unsigned need=c<0xe0u?1u:c<0xf0u?2u:3u;
-      uint32_t cp=c&(need==1?0x1fu:need==2?0x0fu:0x07u);
-      bool valid=true;
-      for(unsigned k=0;k<need;++k){
-        if(!*ch || (*ch&0xc0u)!=0x80u){valid=false;break;}
-        cp=(cp<<6)|(*ch++&0x3fu);
-      }
-      if(!valid || cp>0x10ffffu || ((cp>>11)==0x1bu) ||
-         (need==2 && cp<0x800u) || (need==3 && cp<0x10000u))
-        c='?';
-      else c=cp;
-    }else if(c>=0x80u)c='?';
-    if(c=='\n'){x=n.world.x;y+=font.glyph_height*scale;continue;}
-    const uint8_t* glyph_pixels=r.font.get();uint32_t glyph_stride=row_width;
-    uint32_t glyph_width=font.glyph_width,glyph_height=font.glyph_height,index=UINT32_MAX,columns=font.columns;
-    if(c>=font.first_codepoint&&c<font.first_codepoint+font.glyph_count)index=c-font.first_codepoint;
-    else if(r.fallback_font&&r.fallback_codepoints){for(uint32_t i=0;i<r.fallback_info.glyph_count;++i)if(r.fallback_codepoints[i]==c){index=i;glyph_pixels=r.fallback_font.get();glyph_stride=r.fallback_info.stride_bytes;glyph_width=r.fallback_info.glyph_width;glyph_height=r.fallback_info.glyph_height;columns=r.fallback_info.columns;break;}}
-    if(index==UINT32_MAX){if('?' >=font.first_codepoint&&'?' <font.first_codepoint+font.glyph_count)index='?'-font.first_codepoint;else{x+=font.glyph_width*scale;continue;}}
-    const uint32_t atlas_x=(index%columns)*glyph_width;
-    const uint32_t atlas_y=(index/columns)*glyph_height;
-    for(uint32_t gy=0;gy<glyph_height;++gy){
-      for(uint32_t gx=0;gx<glyph_width;++gx){
-        const float opacity=static_cast<float>(
-          glyph_pixels[static_cast<size_t>(atlas_y+gy)*glyph_stride+atlas_x+gx])/255.f;
-        if(opacity<=0)continue;
-        const int px=static_cast<int>(x+gx*scale);
-        const int py=static_cast<int>(y+gy*scale);
-        const int ex=static_cast<int>(x+(gx+1)*scale);
-        const int ey=static_cast<int>(y+(gy+1)*scale);
-        for(int iy=py;iy<ey;++iy)for(int ix=px;ix<ex;++ix){
-          if(ix>=0&&iy>=0&&ix<static_cast<int>(r.width)&&
-             iy<static_cast<int>(r.height)&&
-             inside(n.clip,ix+0.5f,iy+0.5f)&&
-             inside(n.world,ix+0.5f,iy+0.5f))
-            blend(r,static_cast<uint32_t>(ix),static_cast<uint32_t>(iy),
-                  ink,opacity*n.effective_opacity);
-        }
+  const auto* ch=reinterpret_cast<const uint8_t*>(n.text);size_t i=0;
+  while(startup?i<count:*ch!=0){
+    GlyphView g{};
+    if(startup)g=glyphs[i++];
+    else {const auto c=next_codepoint(ch);if(c=='\n'){x=n.world.x;y+=font.glyph_height*scale;continue;}g=glyph_view(r,c,false);}
+    if(!g.pixels){x+=font.glyph_width*scale;continue;}
+    for(uint32_t gy=0;gy<g.h;++gy)for(uint32_t gx=g.lo;gx<g.hi;++gx){
+      const float opacity=float(g.pixels[size_t(gy)*g.stride+gx])/255.f;if(opacity<=0)continue;
+      const int px=int(x+(gx-g.lo)*scale),py=int(y+gy*scale),ex=int(x+(gx-g.lo+1)*scale),ey=int(y+(gy+1)*scale);
+      for(int iy=py;iy<ey;++iy)for(int ix=px;ix<ex;++ix){
+        if(ix>=0&&iy>=0&&ix<int(r.width)&&iy<int(r.height)&&inside(n.clip,ix+.5f,iy+.5f)&&inside(n.world,ix+.5f,iy+.5f))blend(r,uint32_t(ix),uint32_t(iy),ink,opacity*n.effective_opacity);
       }
     }
-    x+=font.glyph_width*scale;
+    x+=advance(g,startup)*scale;
     if(x>=n.world.x+n.world.w)break;
   }
 }
@@ -196,7 +233,12 @@ void draw_focus(Runtime& r,const Node& n){
   const int y1=static_cast<int>(clamp(b.y+b.h,0.f,static_cast<float>(r.height)));
   const Color accent=r.prefs.high_contrast?Color{1,1,0,1}:Color{0.6f,0.8f,1,1};
   for(int y=y0;y<y1;++y)for(int x=x0;x<x1;++x){
-    if(x<x0+2||x>=x1-2||y<y0+2||y>=y1-2)
+    if(n.desc.style_id==3||n.desc.style_id==4){
+      const float radius=b.h*.5f;
+      const Rect inner{b.x+2,b.y+2,std::max(0.f,b.w-4),std::max(0.f,b.h-4)};
+      const float coverage=std::max(0.f,round_coverage(x+.5f,y+.5f,b,radius)-round_coverage(x+.5f,y+.5f,inner,std::max(0.f,radius-2)));
+      if(coverage>0)blend(r,uint32_t(x),uint32_t(y),accent,coverage*.7f);
+    }else if(x<x0+2||x>=x1-2||y<y0+2||y>=y1-2)
       blend(r,static_cast<uint32_t>(x),static_cast<uint32_t>(y),accent,0.85f);
   }
 }

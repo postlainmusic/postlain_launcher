@@ -111,6 +111,7 @@ plf_status texture_set(Runtime& r,const pxc_texture* image){
                 static_cast<size_t>(image->width)*4);
   }
   r.owned=r.owned-slot->bytes+bytes;
+  slot->opaque=true;for(uint64_t i=3;i<bytes;i+=4)if(destination[i]!=255){slot->opaque=false;break;}
   slot->id=image->id;slot->width=image->width;slot->height=image->height;
   slot->stride=image->width*4;slot->bytes=bytes;
   if(data)slot->pixels=std::move(data);

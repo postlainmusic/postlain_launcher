@@ -70,6 +70,32 @@ int main(void){
   CHECK(api->qualification(ctx,&q)==PLF_OK);
   CHECK(q.cpu_raster_frames>=1 && q.reused_frames>=1);
   CHECK(q.gpu_scene_frames==0 && q.current_render_backend==PXC_RENDER_CPU);
+  /* Opaque full-screen background supports smooth interpolation, and a
+   * subsequent transparent upload must disable the opaque fast path. */
+  pxc_visual_profile visual={0};visual.struct_size=sizeof(visual);
+  visual.contrast=1;visual.saturation=1;visual.background_rgba=0x000000ffu;
+  CHECK(api->visual_profile_set(ctx,&visual)==PLF_OK);
+  uint8_t rgba[16]={0,0,0,255, 255,0,0,255, 0,0,255,255, 255,0,255,255};
+  pxc_texture tex={0};tex.struct_size=sizeof(tex);tex.id=1234;
+  tex.width=2;tex.height=2;tex.stride_bytes=8;tex.rgba8=rgba;
+  CHECK(api->texture_set(ctx,&tex)==PLF_OK);
+  pxc_node background={0};background.struct_size=sizeof(background);
+  background.kind=PXC_NODE_PANEL;background.flags=PXC_VISIBLE;
+  background.width=64;background.height=64;background.opacity=1;background.scale=1;
+  background.texture_id=tex.id;background.rgba=0xffffffffu;
+  CHECK(api->node_upsert(ctx,&background)==PLF_OK);
+  CHECK(api->render(ctx,&frame)==PLF_OK);
+  pixel=frame.rgba8+(50*64+31)*4;
+  CHECK(pixel[0]>100 && pixel[0]<150 && pixel[2]>185 && pixel[3]==255);
+  for(unsigned i=3;i<16;i+=4)rgba[i]=0;
+  background.rgba=0x000000ffu;
+  CHECK(api->node_upsert(ctx,&background)==PLF_OK);
+  CHECK(api->texture_set(ctx,&tex)==PLF_OK);
+  CHECK(api->render(ctx,&frame)==PLF_OK);
+  pixel=frame.rgba8+(50*64+31)*4;
+  CHECK(pixel[0]==0 && pixel[2]==0 && pixel[3]==255);
+  CHECK(api->node_remove(ctx,background.id)==PLF_OK);
+  CHECK(api->texture_remove(ctx,tex.id)==PLF_OK);
   /* Updating buttons must not erase their text and UTF-8 bytes must not
    * be misinterpreted as independent glyphs in the CPU atlas path. */
   pxc_node button={0};button.struct_size=sizeof(button);

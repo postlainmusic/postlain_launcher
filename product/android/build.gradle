@@ -19,7 +19,7 @@ android {
  buildFeatures { buildConfig true }
  sourceSets {
   main.java.srcDirs += ['../../framework/ecosystem/android/java','../../framework/integration/android/java']
-  main.assets.srcDirs = []
+  main.assets.srcDirs = ["src/main/assets"]
  }
  ndkVersion '27.2.12479018'
  externalNativeBuild { cmake { path 'CMakeLists.txt'; version '3.22.1' } }

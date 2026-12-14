@@ -21,3 +21,5 @@ Key invariants:
 - Product executable/module distribution remains authenticated and rollback-capable.
 
 Startup presentation host minor 1 adds bounded procedural background continuity and safe fractional layout. Catalog namespace postlain.startup.host1 uses delivery compatibility 2; legacy postlain.startup remains unchanged for existing Foundation APKs. No Foundation/Platform ABI bump. Native identity remains authoritative; profile values originate from the verified account, never the module.
+
+Startup v19 is bundled in Android APK rather than independently installed. The previous v17/v18 catalog artifacts are retained for existing APK compatibility; current host ignores them. The manifest parser and state/identity contracts stay unchanged.

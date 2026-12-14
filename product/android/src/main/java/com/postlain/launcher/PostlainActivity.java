@@ -77,21 +77,16 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private long handle, generation, lastFrameTime;
     private boolean identityUnlocked,identityBusy;
     private String startupProfileId="",startupProfileName="";
-    private boolean startupChimePlayed,startupHostProbeDone;
+    private boolean startupChimePlayed;
     private long pendingHostActionHandle;
     private int pendingHostAction;
     private int surfaceW, surfaceH, renderW=640, renderH=360;
     private boolean nativeLoaded, resumed, attached, framePending, destroyed, surfaceReady;
     private boolean nativeSessionCreating;
-    private boolean nativeSessionRetryRequested;
     private boolean hasPresentedFrame, faulted;
     private int healthyFrames;
-    private String startupArtifact=StartupDelivery.LEGACY;
-    private boolean startupCandidatePending;
-    private boolean startupCandidateConfirmed;
     // Process/Activity-local marker. Persistent boot count is crash-loop evidence across launches,
     // never a substitute for knowing whether this Activity already marked its one attempt.
-    private boolean startupCandidateBootMarked;
     private ExecutorService identityIo;
     private PostlainNativeIdentityClient identityClient;
     private PostlainPermissionCenter permissionCenter;
@@ -100,11 +95,6 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private DistributionCoordinator distribution;
     private ProductUpdateManager productUpdates;
     private ModuleAutoUpdateManager moduleUpdates;
-    private ImageView foundationBootstrapIcon;
-    private boolean foundationBootstrap;
-    private int foundationBootstrapAttempt;
-    private static final int FOUNDATION_BOOTSTRAP_MAX_ATTEMPTS=5;
-    private static final long[] FOUNDATION_BOOTSTRAP_RETRY_MS={1000L,2500L,5000L,10000L};
 
     private native long nativeCreate(int w,int h,boolean first,boolean contrast,String library,String startupModule,int[] error);
     private native int nativeLibraryAdd(long h,String uri,String title,String mime);
@@ -172,12 +162,6 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         surface.setFocusable(true);
         surface.setFocusableInTouchMode(true);
         root.addView(surface,new FrameLayout.LayoutParams(-1,-1));
-        foundationBootstrapIcon=new ImageView(this);
-        foundationBootstrapIcon.setImageResource(R.drawable.postlain_appicon);
-        foundationBootstrapIcon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        foundationBootstrapIcon.setBackgroundColor(Color.BLACK);
-        foundationBootstrapIcon.setVisibility(View.GONE);
-        root.addView(foundationBootstrapIcon,new FrameLayout.LayoutParams(-1,-1));
         setContentView(root);
         // WindowInsetsController is backed by DecorView. Calling it before setContentView()
         // can crash during Activity creation on Android 11+ (observed on API 34).
@@ -204,7 +188,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         // Downloadable modules/data update independently of the APK. A module is
         // activated only after signed-catalog, SHA-256, ABI/policy and native checks pass.
         mainHandler.postDelayed(()->{
-            if(moduleUpdates!=null&&!destroyed&&handle!=0&&!foundationBootstrap)moduleUpdates.check(nativePlatformAbi(handle));
+            if(moduleUpdates!=null&&!destroyed&&handle!=0)moduleUpdates.check(nativePlatformAbi(handle));
         },3200);
 
         // Permissions are capability-driven. Startup never requests optional module access.
@@ -326,96 +310,22 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     }
 
 
-    private void beginFoundationBootstrap(){
-        if(destroyed||foundationBootstrap)return;
-        foundationBootstrap=true;
-        foundationBootstrapAttempt=0;
-        if(foundationBootstrapIcon!=null)foundationBootstrapIcon.setVisibility(View.VISIBLE);
-        if(!LauncherdataStore.ensureLayout())Log.w(TAG,"launcherdata layout unavailable during foundation bootstrap");
-        runFoundationBootstrapAttempt();
-    }
-
-    private void runFoundationBootstrapAttempt(){
-        if(destroyed||!foundationBootstrap)return;
-        if(moduleUpdates==null){
-            foundationBootstrap=false;
-            Log.e(TAG,"FOUNDATION_STARTUP_BLOCKED updater unavailable");
-            return;
+    // Startup is a signed APK asset: no network, catalog or downloaded code at boot.
+    private String bundledStartup() throws java.io.IOException {
+        try(java.io.InputStream in=getAssets().open("postlain_startup.json");
+            java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){
+            byte[] buf=new byte[4096];int n;
+            while((n=in.read(buf))!=-1){if(out.size()+n>65536)throw new java.io.IOException("Startup asset oversized");out.write(buf,0,n);}
+            return new String(out.toByteArray(),java.nio.charset.StandardCharsets.UTF_8);
         }
-        final int attempt=++foundationBootstrapAttempt;
-        Log.i(TAG,"FOUNDATION_STARTUP_FETCH attempt="+attempt);
-        moduleUpdates.installBootstrapStartup((ok,reason)->{
-            if(destroyed||!foundationBootstrap)return;
-            if(ok){
-                foundationBootstrap=false;
-                foundationBootstrapAttempt=0;
-                if(foundationBootstrapIcon!=null)foundationBootstrapIcon.setVisibility(View.GONE);
-                Log.i(TAG,"FOUNDATION_STARTUP_HANDOFF");
-                createSession();
-                startForSurfaceIfReady();
-                return;
-            }
-            if(LauncherdataStore.activeModuleText(this,StartupDelivery.LEGACY,64*1024)!=null){
-                foundationBootstrap=false;foundationBootstrapAttempt=0;
-                if(foundationBootstrapIcon!=null)foundationBootstrapIcon.setVisibility(View.GONE);
-                createSession();startForSurfaceIfReady();return;
-            }
-            final String safeReason=reason==null?"unknown":reason;
-            if(attempt>=FOUNDATION_BOOTSTRAP_MAX_ATTEMPTS){
-                foundationBootstrap=false;
-                Log.e(TAG,"FOUNDATION_STARTUP_BLOCKED attempts="+attempt+" reason="+safeReason);
-                return;
-            }
-            long delay=FOUNDATION_BOOTSTRAP_RETRY_MS[Math.min(attempt-1,FOUNDATION_BOOTSTRAP_RETRY_MS.length-1)];
-            Log.w(TAG,"FOUNDATION_STARTUP_RETRY attempt="+attempt+" delay_ms="+delay+" reason="+safeReason);
-            mainHandler.postDelayed(this::runFoundationBootstrapAttempt,delay);
-        });
     }
-
     private void createSession(){
         if(!nativeLoaded||handle!=0||destroyed||nativeSessionCreating)return;
         nativeSessionCreating=true;
         try{
         boolean first=!identityUnlocked;
         int[] error=new int[2];
-        String preferred=LauncherdataStore.activeModuleText(this,StartupDelivery.CURRENT,64*1024)!=null?StartupDelivery.CURRENT:StartupDelivery.LEGACY;
-        if(!startupHostProbeDone&&StartupDelivery.LEGACY.equals(preferred)&&LauncherdataStore.activeModuleText(this,StartupDelivery.LEGACY,64*1024)!=null){
-            startupHostProbeDone=true;beginFoundationBootstrap();return;
-        }
-        startupHostProbeDone=true;
-        if(!preferred.equals(startupArtifact)){startupArtifact=preferred;startupCandidateBootMarked=false;startupCandidateConfirmed=false;}
-        startupCandidatePending=LauncherdataStore.privateCandidatePending(this,startupArtifact);
-        if(startupCandidatePending){
-            if(!LauncherdataStore.recoverCrashLoopCandidate(this,startupArtifact,2)){fail("startup crash-loop rollback",1);return;}
-            startupCandidatePending=LauncherdataStore.privateCandidatePending(this,startupArtifact);
-            // Count one candidate attempt per Activity/process launch, not every Surface resize
-            // or immediate post-download handoff. Re-entering createSession() in the same launch
-            // must not manufacture a crash-loop and quarantine a freshly installed Startup.
-            if(startupCandidatePending&&!startupCandidateBootMarked){
-                if(LauncherdataStore.beginPrivateCandidateBoot(this,startupArtifact)<1){fail("startup health marker",1);return;}
-                startupCandidateBootMarked=true;
-            }
-        }
-        LauncherdataStore.ActiveModuleText startupActive=LauncherdataStore.activeModuleText(this,startupArtifact,64*1024);
-        if(startupCandidatePending&&startupActive==null){
-            if(!LauncherdataStore.recoverPrivateCandidate(this,startupArtifact)){fail("startup rollback",1);return;}
-            LauncherdataStore.clearPrivateCandidateBoot(this,startupArtifact);startupCandidatePending=false;
-            startupActive=LauncherdataStore.activeModuleText(this,startupArtifact,64*1024);
-        }
-        if(startupActive==null&&LauncherdataStore.activePrivateModule(this,startupArtifact)!=null){
-            if(!LauncherdataStore.rollbackPrivate(this,startupArtifact)){fail("startup integrity quarantine",1);return;}
-            startupActive=LauncherdataStore.activeModuleText(this,startupArtifact,64*1024);
-        }
-        if(startupActive==null&&StartupDelivery.CURRENT.equals(startupArtifact)){
-            startupArtifact=StartupDelivery.LEGACY;startupCandidateBootMarked=false;startupCandidateConfirmed=false;
-            startupCandidatePending=LauncherdataStore.privateCandidatePending(this,startupArtifact);
-            startupActive=LauncherdataStore.activeModuleText(this,startupArtifact,64*1024);
-        }
-        String startupModule=startupActive==null?null:startupActive.text;
-        if(startupModule==null){
-            beginFoundationBootstrap();
-            return;
-        }
+        String startupModule=bundledStartup();
         handle=nativeCreate(renderW,renderH,first,getPreferences(MODE_PRIVATE).getBoolean("high_contrast",false),
                 getPreferences(MODE_PRIVATE).getString("library",null),startupModule,error);
         if(handle==0){fail("bootstrap stage "+error[0],error[1]);return;}
@@ -429,21 +339,6 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
                     if(iconStatus!=0){fail("startup icon",iconStatus);return;}
                 }
             }finally{startupIcon.recycle();}
-        }
-        if(startupModule!=null){
-            try{
-                org.json.JSONObject startupJson=new org.json.JSONObject(startupModule);
-                java.io.File moduleRoot=LauncherdataStore.activePrivateModule(this,startupArtifact);
-                if(moduleRoot!=null){
-                    ModuleAssetLoader.Image[] assets=ModuleAssetLoader.load(moduleRoot,startupArtifact,startupJson,16L*1024L*1024L,16L*1024L*1024L);
-                    for(ModuleAssetLoader.Image asset:assets){int rs=nativeModuleImage(handle,asset.uri,asset.revision,asset.argb,asset.width,asset.height);if(rs!=0){fail("module asset",rs);return;}}
-                }
-            }catch(Exception assetError){
-                Log.e(TAG,"startup module assets rejected",assetError);
-                long bad=handle;handle=0;if(bad!=0)nativeDestroy(bad);
-                if(!LauncherdataStore.rollbackPrivate(this,startupArtifact)){fail("startup asset rollback",1);return;}
-                startupCandidatePending=false;startupCandidateConfirmed=false;nativeSessionRetryRequested=true;return;
-            }
         }
         int fs=nativeFont(handle,createFont());
         if(fs!=0){fail("font",fs);return;}
@@ -477,10 +372,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             faulted=true;hasPresentedFrame=false;healthyFrames=0;stopFrames();
         }finally{
             nativeSessionCreating=false;
-            if(nativeSessionRetryRequested&&!destroyed){
-                nativeSessionRetryRequested=false;
-                mainHandler.post(this::startForSurfaceIfReady);
-            }
+
         }
     }
     private void startForSurfaceIfReady(){
@@ -503,6 +395,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             if(firstFrame!=0){fail("first visible frame",firstFrame);return;}
             if(!startupChimePlayed){startupChimePlayed=true;playChime();}
             hasPresentedFrame=true;
+            Log.i(TAG,"FOUNDATION_STARTUP_HANDOFF bundled=true");
             scheduleFrame();
         }catch(Throwable startupFailure){
             // Java/JNI exceptions must never tear down the launcher process during bootstrap.
@@ -524,9 +417,10 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             if(st!=0){fail("destroy for resize",st);return;}
             handle=0;
         }
-        // Render at the Surface native pixel dimensions.
-        renderW=Math.max(1,w);
-        renderH=Math.max(1,h);
+        // Bound raster work while keeping aspect/input mapping intact. SurfaceFlinger scales the buffer.
+        final double scale=Math.min(1.0,1280.0/Math.max(w,h));
+        renderW=Math.max(1,(int)Math.round(w*scale));
+        renderH=Math.max(1,(int)Math.round(h*scale));
         hasPresentedFrame=false;
         faulted=false;
         startForSurfaceIfReady();
@@ -550,7 +444,6 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     }
     // Bounded recovery policy lives in native RecoveryManager; Java only executes its decision.
     private void fail(String where,int status){
-        if(startupCandidatePending&&!startupCandidateConfirmed){if(LauncherdataStore.rollbackPrivate(this,startupArtifact)){LauncherdataStore.clearPrivateCandidateBoot(this,startupArtifact);startupCandidatePending=false;Log.e(TAG,"startup candidate rolled back after "+where);}}
         faulted=true;
         hasPresentedFrame=false;
         healthyFrames=0;
@@ -829,7 +722,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         lastFrameTime=Math.max(t,lastFrameTime+1);
         int st=nativeFrame(handle,lastFrameTime);
         if(st!=0){fail("frame",st);return;}
-        if(++healthyFrames==60){nativeRecovered(2);nativeRecovered(3);if(startupCandidatePending&&!startupCandidateConfirmed){startupCandidateConfirmed=LauncherdataStore.confirmPrivateHealthy(this,startupArtifact);if(startupCandidateConfirmed)startupCandidatePending=false;else{fail("startup health commit",1);return;}}}
+        if(++healthyFrames==60){nativeRecovered(2);nativeRecovered(3);}
         scheduleFrame();
     }
     @Override public void surfaceCreated(SurfaceHolder h){ /* Await nonzero surfaceChanged. */ }

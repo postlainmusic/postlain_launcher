@@ -29,42 +29,6 @@ final class ModuleAutoUpdateManager {
         activity=a;worker=w;distribution=d;
     }
 
-    /** First-install path: Foundation has no native Product session yet. */
-    void installBootstrapStartup(DistributionCoordinator.Result result){
-        if(result==null)return;
-        if(!running.compareAndSet(false,true)){result.complete(false,"module updater busy");return;}
-        worker.execute(()->{
-            try{
-                if(!ReleaseCatalogTrust.provisioned()||BuildConfig.POSTLAIN_DISTRIBUTION_ORIGIN.isEmpty())
-                    throw new SecurityException("distribution trust not provisioned");
-                JSONArray catalog=new JSONArray(new String(
-                    DistributionCatalogClient.fetch(BuildConfig.POSTLAIN_DISTRIBUTION_ORIGIN,262144),
-                    StandardCharsets.UTF_8));
-                long legacy=-1,current=-1;
-                for(int i=0;i<catalog.length();i++){
-                    JSONObject e=catalog.getJSONObject(i);
-                    String id=e.optString("id","");
-                    if(StartupDelivery.LEGACY.equals(id)){if(legacy>0)throw new SecurityException("duplicate startup artifact");legacy=e.optLong("version",-1);}
-                    if(StartupDelivery.CURRENT.equals(id)){if(current>0)throw new SecurityException("duplicate startup artifact");current=e.optLong("version",-1);}
-                }
-                if(current<=0&&legacy<=0)throw new SecurityException("startup artifact unavailable");
-                final long legacyVersion=legacy,currentVersion=current;
-                activity.runOnUiThread(()->{
-                    DistributionCoordinator.Result done=(ok,reason)->{running.set(false);result.complete(ok,reason);};
-                    if(currentVersion>0)distribution.installBootstrapStartup(StartupDelivery.CURRENT,currentVersion,(ok,reason)->{
-                        if(!ok&&legacyVersion>0&&LauncherdataStore.activeModuleText(activity,StartupDelivery.LEGACY,64*1024)==null)distribution.installBootstrapStartup(StartupDelivery.LEGACY,legacyVersion,done);
-                        else done.complete(ok,reason);
-                    });
-                    else if(LauncherdataStore.activeModuleText(activity,StartupDelivery.LEGACY,64*1024)!=null)done.complete(true,"legacy retained");
-                    else distribution.installBootstrapStartup(StartupDelivery.LEGACY,legacyVersion,done);
-                });
-            }catch(Exception ex){
-                running.set(false);
-                activity.runOnUiThread(()->result.complete(false,safe(ex)));
-            }
-        });
-    }
-
     synchronized void check(long platformAbi){
         if(platformAbi<=0||distribution==null)return;
         if(!running.compareAndSet(false,true))return;
@@ -86,12 +50,12 @@ final class ModuleAutoUpdateManager {
                 String id=e.optString("id","");
                 int kind=e.optInt("kind",-1);
                 long version=e.optLong("version",-1);
-                if(kind==2)continue; // APK is owned exclusively by ProductUpdateManager.
+                if(kind==2||StartupDelivery.isStartup(id))continue; // APK is owned exclusively by ProductUpdateManager.
                 if(kind<0||kind>1||!id.matches("[A-Za-z0-9_.-]{1,128}")||version<=0)
                     throw new SecurityException("invalid module catalog candidate");
                 if(!ids.add(id))throw new SecurityException("duplicate module artifact");
                 long installed=versions.getLong(id,0);
-                if(version>installed||(version==installed&&id.equals("postlain.startup")&&LauncherdataStore.verified(activity,id,65536,false)==null))queue.add(new Candidate(id,version));
+                if(version>installed)queue.add(new Candidate(id,version));
             }
             activity.runOnUiThread(()->installNext(queue,0,platformAbi));
         }catch(Exception ex){

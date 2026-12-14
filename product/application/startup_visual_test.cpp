@@ -6,7 +6,7 @@
 #define C(x) do{if(!(x)){std::cerr<<"FAIL line "<<__LINE__<<"\n";return 1;}}while(0)
 using namespace postlain::product;
 int main(){
-  for(auto file:{"modules/startup/postlain.startup.json","modules/startup/postlain.startup.host1.json"}){
+  for(auto file:{"modules/startup/postlain.startup.json","modules/startup/postlain.startup.host1.json","product/android/src/main/assets/postlain_startup.json"}){
     std::ifstream f(file);std::string s((std::istreambuf_iterator<char>(f)),{});PresentationManifest m;
     C(parse_presentation_manifest(s,m)==PLF_OK);
     C(!m.states.empty());
@@ -24,9 +24,10 @@ int main(){
     std::vector<ExperienceState> states;
     for(auto& st:m.states)states.push_back({st.id,st.duration_ns,st.gate=="timer"?StateGate::None:st.gate=="host.identity.verified"?StateGate::IdentityVerified:StateGate::EnterAndReady,st.first_run_only});
     ExperienceStateMachine fsm;C(fsm.configure(states)==PLF_OK);
-    fsm.begin(1,false);C(fsm.state()=="boot");C(fsm.update(1800000001,true)&&fsm.state()=="warning");
-    C(fsm.update(5800000001,true)&&fsm.state()=="identity");fsm.identity_verified(5800000001);C(fsm.state()=="profile");C(!fsm.update(5800000002,true));fsm.request_enter();C(fsm.update(5800000003,true)&&fsm.state()=="entry");fsm.request_enter();C(fsm.update(5800000004,true)&&fsm.complete());
-    fsm.begin(1,true);C(fsm.state()=="boot");C(fsm.update(1800000001,true)&&fsm.state()=="entry");fsm.request_enter();C(fsm.update(1800000002,true)&&fsm.complete());
+    const auto boot=1+m.states[0].duration_ns;const auto warning=boot+m.states[1].duration_ns;
+    fsm.begin(1,false);C(fsm.state()=="boot");C(fsm.update(boot,true)&&fsm.state()=="warning");
+    C(fsm.update(warning,true)&&fsm.state()=="identity");fsm.identity_verified(warning);C(fsm.state()=="profile");C(!fsm.update(warning+1,true));fsm.request_enter();C(fsm.update(warning+2,true)&&fsm.state()=="entry");fsm.request_enter();C(fsm.update(warning+3,true)&&fsm.complete());
+    fsm.begin(1,true);C(fsm.state()=="boot");C(fsm.update(boot,true)&&fsm.state()=="entry");fsm.request_enter();C(fsm.update(boot+1,true)&&fsm.complete());
   }
   std::cout<<"legacy + minor-1 manifest, wave continuity, bounds and first/return flows PASS\n";
 }

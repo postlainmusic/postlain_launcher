@@ -1,0 +1,273 @@
+{
+  "schema": "postlain.startup.v1",
+  "id": "postlain.startup.host1",
+  "version": 19,
+  "contract_version": 1,
+  "capabilities": [
+    "identity.google",
+    "navigation",
+    "resource.system_app_icon",
+    "ui.image_texture",
+    "motion",
+    "semantic_input",
+    "accessibility"
+  ],
+  "activation": "next_launch",
+  "background": {
+    "palette": [
+      "#03040A",
+      "#14255C",
+      "#251B58",
+      "#4867EA",
+      "#8058DC"
+    ],
+    "motion": "continuous_surreal_flow",
+    "continuity": "persistent_across_sequence",
+    "depth": "layered_ambient",
+    "motion_intensity": 0.56,
+    "speed": 0.32
+  },
+  "layout": {
+    "safe_horizontal_inset_dp": 40,
+    "content_max_width_dp": 920,
+    "text_wrap": true,
+    "clip_to_safe_area": true,
+    "debug_labels": false,
+    "text_overflow": "expand",
+    "vertical_scroll": false,
+    "safe_vertical_inset_dp": 32
+  },
+  "sequence": [
+    {
+      "state": "boot",
+      "gate": "timer",
+      "transition_in": "fade",
+      "transition_out": "fade",
+      "transition_ms": 380,
+      "elements": [
+        {
+          "key": 10,
+          "type": "text",
+          "text": "POSTLAIN",
+          "x": 0.5,
+          "y": 0.36,
+          "w": 0.56,
+          "h": 0.19,
+          "align": "center",
+          "material": "text"
+        }
+      ],
+      "duration_ms": 1600
+    },
+    {
+      "state": "warning",
+      "gate": "timer",
+      "transition_in": "fade",
+      "transition_out": "fade",
+      "transition_ms": 380,
+      "elements": [
+        {
+          "key": 20,
+          "type": "text",
+          "text": "CẢNH BÁO",
+          "x": 0.5,
+          "y": 0.24,
+          "w": 0.65,
+          "h": 0.115,
+          "align": "center",
+          "material": "text"
+        },
+        {
+          "key": 21,
+          "type": "text",
+          "text": "Một số hiệu ứng ánh sáng có thể gây khó chịu.",
+          "x": 0.5,
+          "y": 0.43,
+          "w": 0.75,
+          "h": 0.085,
+          "align": "center",
+          "material": "text"
+        },
+        {
+          "key": 22,
+          "type": "text",
+          "text": "Hãy nghỉ ngơi nếu cảm thấy không khỏe.",
+          "x": 0.5,
+          "y": 0.54,
+          "w": 0.75,
+          "h": 0.085,
+          "align": "center",
+          "material": "text"
+        }
+      ],
+      "condition": "first_run",
+      "duration_ms": 4000
+    },
+    {
+      "state": "identity",
+      "gate": "host.identity.verified",
+      "transition_in": "fade",
+      "transition_out": "fade",
+      "transition_ms": 380,
+      "elements": [
+        {
+          "key": 30,
+          "type": "text",
+          "text": "Chào mừng đến với POSTLAIN",
+          "x": 0.5,
+          "y": 0.22,
+          "w": 0.78,
+          "h": 0.14,
+          "align": "center",
+          "material": "text"
+        },
+        {
+          "key": 31,
+          "type": "text",
+          "text": "Đăng nhập để tiếp tục",
+          "x": 0.5,
+          "y": 0.39,
+          "w": 0.65,
+          "h": 0.085,
+          "align": "center",
+          "material": "text"
+        },
+        {
+          "key": 32,
+          "type": "button",
+          "text": "Tiếp tục với Google",
+          "x": 0.5,
+          "y": 0.56,
+          "w": 0.38,
+          "h": 0.115,
+          "align": "center",
+          "material": "primary",
+          "action": "host.identity.google_sign_in"
+        }
+      ],
+      "condition": "first_run"
+    },
+    {
+      "state": "profile",
+      "gate": "host.navigation.enter_and_ready",
+      "transition_in": "fade",
+      "transition_out": "fade",
+      "transition_ms": 380,
+      "elements": [
+        {
+          "key": 44,
+          "type": "image",
+          "resource": "system://profile-avatar",
+          "accessibility_label": "Ảnh đại diện tài khoản Google",
+          "x": 0.5,
+          "y": 0.06,
+          "w": 0.19,
+          "h": 0.24,
+          "align": "center",
+          "material": "image"
+        },
+        {
+          "key": 40,
+          "type": "text",
+          "text": "POSTLAIN ID",
+          "x": 0.5,
+          "y": 0.34,
+          "w": 0.65,
+          "h": 0.08,
+          "align": "center",
+          "material": "text"
+        },
+        {
+          "key": 41,
+          "type": "text",
+          "text": "{profile.username}",
+          "x": 0.5,
+          "y": 0.45,
+          "w": 0.76,
+          "h": 0.12,
+          "align": "center",
+          "material": "text"
+        },
+        {
+          "key": 42,
+          "type": "text",
+          "text": "{profile.id}",
+          "x": 0.5,
+          "y": 0.59,
+          "w": 0.85,
+          "h": 0.09,
+          "align": "center",
+          "material": "text"
+        },
+        {
+          "key": 43,
+          "type": "button",
+          "text": "Tiếp tục",
+          "x": 0.5,
+          "y": 0.75,
+          "w": 0.48,
+          "h": 0.1,
+          "align": "center",
+          "material": "quiet",
+          "action": "host.navigation.enter"
+        }
+      ],
+      "condition": "first_run"
+    },
+    {
+      "state": "entry",
+      "gate": "host.navigation.enter_and_ready",
+      "transition_in": "fade",
+      "transition_out": "fade",
+      "transition_ms": 380,
+      "elements": [
+        {
+          "key": 50,
+          "type": "image",
+          "resource": "system://app-icon",
+          "accessibility_label": "POSTLAIN",
+          "x": 0.5,
+          "y": 0.2,
+          "w": 0.32,
+          "h": 0.32,
+          "align": "center",
+          "material": "image"
+        },
+        {
+          "key": 51,
+          "type": "button",
+          "text": "",
+          "x": 0.5,
+          "y": 0.69,
+          "w": 0.48,
+          "h": 0.1,
+          "align": "center",
+          "material": "quiet",
+          "action": "host.navigation.enter",
+          "text_touch": "Chạm để vào Console",
+          "text_controller": "Nhấn nút xác nhận để vào Console"
+        }
+      ]
+    }
+  ],
+  "host_abi": {
+    "major": 1,
+    "minimum_minor": 1
+  },
+  "actions": {
+    "google_sign_in": "host.identity.google_sign_in",
+    "enter": "host.navigation.enter",
+    "home": "host.navigation.home"
+  },
+  "resources": {
+    "app_icon": "system://app-icon"
+  },
+  "sonic": {
+    "enabled": true,
+    "duration": 1.6,
+    "first_hz": 392,
+    "second_hz": 587.33,
+    "second_start": 0.32,
+    "volume": 0.28
+  }
+}

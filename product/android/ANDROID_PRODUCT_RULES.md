@@ -13,3 +13,5 @@
 - User-selected external documents continue to use SAF grants where that is the correct scoped mechanism. Broad storage access must never be used to scan protected/user data automatically or touch POSTLAIN Games without an explicit approved feature.
 - Visual contrast is resolved through Settings Framework and persisted as a local preference only; no identity or entitlement value may use this preference mechanism.
 - Physical-device behavior is reported separately from CI/build qualification.
+
+- Startup is required APK-owned presentation data, never an independently downloaded module. Both historical Startup catalog IDs are ignored by current clients. Other modules remain independently delivered. Fresh offline launch reaches the identity gate without a module download; Google verification still needs network.

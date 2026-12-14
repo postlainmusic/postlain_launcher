@@ -313,3 +313,7 @@ No fresh CI result, APK, physical-device PASS or production deployment is claime
 ## 2026-12-13 | Startup module host migration
 
 Implemented host minor 1 with module-defined procedural background, bounded layout, first/return identity flow, verified Google avatar (optional on network failure), synthesized sonic parameters, and separate signed delivery namespace postlain.startup.host1; legacy artifact retained unchanged. Local parser/state/wave/audio and package validation passed, dependency guard clean, 44 engineering tests PASS. Full Android CI, signed APK, module publication and device evidence still pending.
+
+## 2026-12-14 | Integrated Startup and bounded CPU presentation
+
+Owner approved moving Startup back into APK. Current host ignores historical Startup artifacts but maintains other independent module delivery. Startup v19 includes persistent dark layered wave art, proportional atlas text, bounded raster resolution, opaque fullscreen fast path and redundant post suppression. Fresh offline emulator handoff is now required; Google verification retains its server-side requirement. Local manifest/wave/flow tests and renderer syntax check passed. Android CI and KL7 runtime performance pending. No Foundation/Platform ABI changes.
