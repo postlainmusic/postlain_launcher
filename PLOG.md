@@ -325,3 +325,8 @@ Startup v20 fixes the warning and verification copy, icon scaling and authentica
 ## 2026-12-16 | Home controls, Surface restore and scene qualification
 
 Replaced unlabelled Console panels with focusable buttons. Shared the actual scene code with a new host test that renders five Startup states and all eight destinations in both orientations. Added bounded timed fades, policy links, in-Activity route restoration and pending username protection. Host Release CTest 128/128 passed. The earlier 6ac86dc selective workflow 49786628911 passed, CD 49787036036 skipped intentionally. This integration requires its own Android checks.
+
+## 2026-12-16 | Input dispatch and layout regression coverage
+- Reproduced overlapping Game Hub and Library headings on 1280x568 and compact layouts. Reserve separate header space and constrain heights for short surfaces.
+- Exercise shared composition dispatch for Home, Google and policy requests, and paginated game selection. Host checks do not sign in or open external applications.
+- Previous revision 9346e77 passed 128 release and 128 sanitized host cases on GitHub. Requalify this change independently before publication.

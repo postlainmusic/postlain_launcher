@@ -24,3 +24,4 @@ Current behavior:
 
 - `src/main/cpp/product_scene.hpp` shares actual Product scene construction, controller commands and presentation with `product_scene_test.cpp`. The test runs the five bundled states and all eight destinations in both modes using host composition. It does not verify Android surfaces, real login, font fidelity or physical input.
 - Recreating a sized surface restores an authenticated, already-open destination within the same Activity. The route is never an identity credential and is cleared on logout. Reduced motion stops continuous redraw on untimed startup states.
+- Host scene tests use the JNI composition action dispatcher with simulated pointer events across five sizes in both orientations. Geometry checks cover sibling overlap and clipping. Rendering on physical devices remains a separate check.

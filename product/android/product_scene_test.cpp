@@ -9,12 +9,35 @@
             return 1;                                                                              \
         }                                                                                          \
     } while (false)
-int main() {
+static int check_bounds(R& r) {
+    std::vector<pfu_element> elements;
+    std::vector<std::string> labels;
+    labels.reserve(192);
+    OK(build_elements(r, elements, labels));
+    for (const auto& a : elements) {
+        if (a.key == 1) continue; // full-screen background
+        if (a.x < 0 || a.y < 0 || a.x + a.width > r.w + .1f || a.y + a.height > r.h + .1f ||
+            a.width <= 0 || a.height <= 0) return 55;
+        for (const auto& b : elements) {
+            if (a.key >= b.key) continue;
+            float dx = std::min(a.x + a.width, b.x + b.width) - std::max(a.x, b.x);
+            float dy = std::min(a.y + a.height, b.y + b.height) - std::max(a.y, b.y);
+            if (dx > 1 && dy > 1) {
+                std::cerr << "Overlapping keys " << a.key << " and " << b.key << " on "
+                          << r.w << "x" << r.h << std::endl;
+                return 56;
+            }
+        }
+    }
+    return 0;
+}
+
+static int exercise(unsigned width, unsigned height) {
     using namespace postlain::product;
     for (bool console : {true, false}) {
         R r;
-        r.w = console ? 1280 : 568;
-        r.h = console ? 568 : 1280;
+        r.w = console ? width : height;
+        r.h = console ? height : width;
         r.mode = console ? ModePreference::Console : ModePreference::Personal;
         r.adapter.struct_size = sizeof(r.adapter);
         OK(plp_android_state_initialize(&r.as));
@@ -54,6 +77,27 @@ int main() {
                          "text/plain"));
         }
         uint64_t now = 1;
+        auto tap = [&](uint64_t key) -> int {
+            const auto* api = pxc_get_api(PXC_ABI_MAJOR, PXC_ABI_MINOR);
+            uint64_t id = 0;
+            OK(r.uapi->node_for_key(r.ui, key, &id));
+            pxc_node n{};
+            n.struct_size = sizeof(n);
+            OK(api->node_get(r.comp, id, &n));
+            for (auto action : {PXC_INPUT_DOWN, PXC_INPUT_UP}) {
+                pxc_input in{};
+                in.struct_size = sizeof(in);
+                in.kind = PLE_EVENT_POINTER;
+                in.action = action;
+                in.x = n.x + n.width * .5f;
+                in.y = n.y + n.height * .5f;
+                now += 17000000;
+                in.timestamp_ns = now;
+                OK(api->input(r.comp, &in));
+                OK(drain_activation(&r));
+            }
+            return 0;
+        };
         r.first = true;
         r.startup_module_valid = true;
         std::vector<ExperienceState> states;
@@ -69,6 +113,7 @@ int main() {
             if (r.startup_machine.state() != state.id)
                 return 4;
             OK(scene(r));
+            OK(check_bounds(r));
             pxc_frame startup{};
             OK(r.host.experience().render(now, startup));
             if (!startup.rgba8 || startup.width != r.w || startup.height != r.h)
@@ -84,6 +129,16 @@ int main() {
                         props.x + props.width > r.w || props.y + props.height > r.h)
                         return 6;
                 }
+            if (state.id == "identity") {
+                for (const auto& d : state.elements) {
+                    if (d.kind != PresentationElementKind::Button) continue;
+                    OK(tap(startup_key(r, state, d.key)));
+                    if (r.pending_host_action != host_action_from_name(d.action) ||
+                        r.pending_host_payload != d.payload) return 51;
+                    r.pending_host_action = static_cast<HostAction>(0);
+                    r.pending_host_payload.clear();
+                }
+            }
             if (state.duration_ns) {
                 if (!r.fading_count || !r.fade_window_ns)
                     return 11;
@@ -109,6 +164,20 @@ int main() {
         if (!r.startup_machine.complete())
             return 8;
         r.first = false;
+        for (auto [key, target] : std::vector<std::pair<unsigned, unsigned>>{
+                 {20, 2}, {21, 3}, {22, 4}, {31, 6}, {34, 7}, {73, 5}, {7103, 1}, {70, 1}}) {
+            OK(r.napi->enter_root(r.nav, 1));
+            OK(scene(r));
+            auto mode = r.mode;
+            OK(tap(key));
+            pfn_snapshot route{};
+            route.struct_size = sizeof(route);
+            OK(r.napi->snapshot(r.nav, &route));
+            if (route.current_route != target || (key == 70 && r.mode == mode) ||
+                (key == 7103 && r.command != 4)) return 42;
+            r.mode = mode;
+            r.command = 0;
+        }
 
         for (unsigned route : {1, 2, 3, 4, 5, 6, 7, 8, 1, 6, 7, 2, 1}) {
             std::cout << (console ? "Console " : "Personal ") << route << std::endl;
@@ -116,6 +185,7 @@ int main() {
             if (route != 1)
                 OK(r.napi->push(r.nav, route));
             OK(scene(r));
+            OK(check_bounds(r));
             pxc_frame f{};
             OK(r.host.experience().render(now += 17000000, f));
             if (route == 1)
@@ -128,6 +198,24 @@ int main() {
                     if (node.kind != PXC_NODE_BUTTON || !(node.flags & PXC_FOCUSABLE))
                         return 3;
                 }
+            if (route == 6) {
+                OK(tap(kAddApp));
+                if (r.command != 13) return 52;
+                r.command = 0;
+                for (size_t page = 0; page < 3; ++page) {
+                    if (page) OK(tap(kNext));
+                    for (size_t i = 0; i < 5; ++i) {
+                        OK(tap(kKeyGameBase + i));
+                        if (r.command != 7 ||
+                            r.launch_package != r.installed.entries()[page * 5 + i].package_name)
+                            return 53;
+                        r.command = 0;
+                    }
+                }
+                OK(tap(kPrev));
+                OK(tap(kPrev));
+                if (r.game_page != 0) return 54;
+            }
             if (route == 5) {
                 OK(apply_settings_item(r, 3));
                 if (!r.a11y.reduced_motion)
@@ -151,4 +239,14 @@ int main() {
         OK(r.napi->destroy_checked(&r.nav));
         OK(r.host.shutdown(50));
     }
+    return 0;
+}
+
+int main() {
+    OK(exercise(1280, 568));
+    OK(exercise(1280, 720));
+    OK(exercise(1024, 768));
+    OK(exercise(640, 360));
+    OK(exercise(960, 432));
+    return 0;
 }
