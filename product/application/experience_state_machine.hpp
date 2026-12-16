@@ -15,6 +15,12 @@ public:
  void identity_verified(uint64_t now)noexcept;void request_enter()noexcept;
  [[nodiscard]] bool update(uint64_t now,bool ready)noexcept;
  [[nodiscard]] std::string_view state()const noexcept;
+ [[nodiscard]] uint64_t remaining_ns(uint64_t now)const noexcept{
+     if(!started_||complete_||index_>=states_.size()||states_[index_].gate!=StateGate::None)return 0;
+     const auto duration=states_[index_].duration_ns;
+     const auto elapsed=now>=entered_ns_?now-entered_ns_:0;
+     return elapsed>=duration?0:duration-elapsed;
+ }
  [[nodiscard]] bool complete()const noexcept{return complete_;}
  [[nodiscard]] bool accepts_enter()const noexcept;
 };

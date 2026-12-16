@@ -16,3 +16,5 @@ Current architecture after Product Phases 01-04:
 - Android permission policy exposes a broad user-grantable capability envelope for deep configuration while sensitive feature use remains purpose/consent bound.
 - Downloadable executable/update artifacts fail closed unless POSTLAIN-authentic and verified by the distribution trust path.
 - CI qualification does not imply physical-device, production backend deployment or live commerce acceptance.
+
+The product_scene CTest exercises Android scene assembly and paging against native Framework UI, Navigation, Settings and Composition on the host.

@@ -321,3 +321,7 @@ Owner approved moving Startup back into APK. Current host ignores historical Sta
 ## 2026-12-16 | Android interaction and navigation integration
 
 Startup v20 fixes the warning and verification copy, icon scaling and authenticated entry input. Added explicit installed app selection, game/workspace/library paging, search routing, Android Back, saved last app and static scene callback suspension. Host Release CTest 127/127 and governance 44/44 passed locally. Android toolchain, runtime and physical performance are separately tracked. Added a qualification-only commit marker to prevent automatic production publishing during this integration.
+
+## 2026-12-16 | Home controls, Surface restore and scene qualification
+
+Replaced unlabelled Console panels with focusable buttons. Shared the actual scene code with a new host test that renders five Startup states and all eight destinations in both orientations. Added bounded timed fades, policy links, in-Activity route restoration and pending username protection. Host Release CTest 128/128 passed. The earlier 6ac86dc selective workflow 49786628911 passed, CD 49787036036 skipped intentionally. This integration requires its own Android checks.

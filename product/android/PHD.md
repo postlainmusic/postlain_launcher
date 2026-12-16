@@ -10,7 +10,7 @@
 - `ANDROID_PRODUCT_RULES.md`: current Surface, identity, permission and safety invariants.
 
 Current behavior:
-- Startup v20 is signed inside the APK at `src/main/assets/postlain_startup.json`; no catalog or remote Startup dependency. Independent optional modules remain unchanged. Rendering uses a bounded 1280-pixel long edge, and unchanged frames are not posted again.
+- Startup v21 is signed inside the APK at `src/main/assets/postlain_startup.json`; no catalog or remote Startup dependency. Independent optional modules remain unchanged. Rendering uses a bounded 1280-pixel long edge, and unchanged frames are not posted again.
 - Production admission is POSTLAIN ID gated. Credential Manager token is server verified; native unlock occurs only downstream of signed entitlement verification. Offline restore verifies the stored signed JWS again.
 - Universal Library combines explicit SAF content with approved/consented source types; no automatic protected-data scan is authorized.
 - Personal/Console settings, accessibility, Universal Search, Game Hub/Quick Play, specialized-space infrastructure, notifications, module/update controls and identity lifecycle are connected to the Android host.
@@ -21,3 +21,6 @@ Current behavior:
 - Product stops requesting display callbacks after the initial recovery window and focus animation settle. Input, identity, app selection and surface/foreground changes wake presentation.
 - Both modes expose Search. Library, Workspace and Game Hub have page controls. Installed apps are selected through an explicit launcher-intent query. A successful Android launch handoff stores the latest selected package locally.
 - Android Back traverses native history before leaving the Activity. Search resolves all eight registered destinations, including Notifications (8).
+
+- `src/main/cpp/product_scene.hpp` shares actual Product scene construction, controller commands and presentation with `product_scene_test.cpp`. The test runs the five bundled states and all eight destinations in both modes using host composition. It does not verify Android surfaces, real login, font fidelity or physical input.
+- Recreating a sized surface restores an authenticated, already-open destination within the same Activity. The route is never an identity credential and is cleared on logout. Reduced motion stops continuous redraw on untimed startup states.

@@ -9,6 +9,19 @@ using namespace postlain::product;
 #define CHECK(x) do { if (!(x)) { std::fprintf(stderr,"FAIL %s line %d\n",#x,__LINE__); return 1; } } while(false)
 
 int main() {
+    for(auto mode:{Mode::Console,Mode::Personal}){
+        const auto tiles=home_tiles(mode);
+        unsigned seen=0;
+        for(const auto& t:tiles){
+            CHECK(t.x>=0&&t.y>=0&&t.w>0&&t.h>0&&t.x+t.w<=1&&t.y+t.h<=1);
+            seen|=1u<<static_cast<unsigned>(t.action);
+            for(const auto& b:tiles)if(&b!=&t){
+                CHECK(t.x+t.w<=b.x||b.x+b.w<=t.x||t.y+t.h<=b.y||b.y+b.h<=t.y);
+            }
+        }
+        CHECK(seen==255u);
+        if(mode==Mode::Console)CHECK(tiles.back().x>.6f&&tiles.back().y>.7f);
+    }
     ContentLibrary lib;
     CHECK(lib.add("content://a/1", "Alpha Quest", "video/mp4") == PLF_OK);
     CHECK(lib.add("content://a/1", "Dup", "video/mp4") == PLF_ALREADY_EXISTS);

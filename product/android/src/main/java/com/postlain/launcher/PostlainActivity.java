@@ -113,6 +113,10 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private native int nativeFrame(long h,long now);
     private native int nativeKey(long h,int code,int action,long now);
     private native int nativeTouch(long h,int action,float x,float y,long now);
+    private int resizeRoute;
+    private native int nativeCurrentRoute(long h);
+    private native int nativeRestoreRoute(long h,int route);
+    private native boolean nativeTimelineActive(long h);
     private native boolean nativeNavigateBack(long h);
     private native int nativeAppOpened(long h,String pkg);
     private long animateUntil;
@@ -364,7 +368,12 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         for(InstalledAppStore.Entry e:InstalledAppStore.load(this))nativeInstalledAdd(handle,e.pkg,e.label);
         String lastApp=getPreferences(MODE_PRIVATE).getString("last_app",null);
         if(lastApp!=null)nativeAppOpened(handle,lastApp);
-        if(identityUnlocked){int verified=nativeIdentityVerified(handle);if(verified!=0){fail("restore native identity",verified);return;}}
+        if(identityUnlocked){
+            int verified=nativeIdentityVerified(handle);
+            if(verified==0&&resizeRoute!=0)verified=nativeRestoreRoute(handle,resizeRoute);
+            if(verified!=0){fail("restore native identity",verified);return;}
+        }
+        resizeRoute=0;
         applyOrientation();
 
         if(nativeLibraryRejected(handle)){
@@ -414,6 +423,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
 
     private void restartForDimensions(int w,int h){
         stopFrames();
+        resizeRoute=handle!=0&&identityUnlocked&&!faulted?nativeCurrentRoute(handle):0;
         if(handle!=0){
             int st=nativeSurfaceLost(handle);
             if(st!=0){fail("surface detach for resize",st);return;}
@@ -490,7 +500,12 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         String library=nativeTakeLibrary(handle);
         if(library!=null)getPreferences(MODE_PRIVATE).edit().putString("library",library).apply();
         int hostAction=nativeTakeHostAction(handle);
-        if(hostAction!=0){String payload=nativeTakeHostActionPayload(handle);dispatchHostAction(hostAction,payload);return;}
+        if(hostAction!=0){
+            String payload=nativeTakeHostActionPayload(handle);
+            if(!dispatchHostAction(hostAction,payload)&&hostAction==HOST_ACTION_OPEN_URL)
+                Toast.makeText(this,"Không thể mở liên kết",Toast.LENGTH_SHORT).show();
+            return;
+        }
         int command=nativeTakeCommand(handle);
         if(command==8){dispatchHostAction(HOST_ACTION_GOOGLE_SIGN_IN,null);return;}
         if(command==9){refreshIdentityLease();return;}
@@ -765,7 +780,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         if(st!=0){fail("frame",st);return;}
         if(++healthyFrames==60){nativeRecovered(2);nativeRecovered(3);}
         // Startup owns a continuous timeline. A settled Product scene sleeps until invalidated.
-        if(nativeNeedsOnboarding(handle)||healthyFrames<60||lastFrameTime<animateUntil)scheduleFrame();
+        if(nativeTimelineActive(handle)||healthyFrames<60||lastFrameTime<animateUntil)scheduleFrame();
     }
     @Override public void surfaceCreated(SurfaceHolder h){ /* Await nonzero surfaceChanged. */ }
     @Override public void surfaceChanged(SurfaceHolder h,int f,int w,int he){
@@ -872,20 +887,6 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         // may restore the identity gate; entitlement is evaluated separately by
         // the feature/distribution path that actually requires it.
         unlockVerifiedIdentity("local-postlain-id");
-    }
-
-    void authenticateModuleAction(Runnable success){
-        if(identityUnlocked){success.run();return;}
-        if(identityBusy||identityClient==null)return;
-        identityBusy=true;
-        identityClient.signIn(new PostlainNativeIdentityClient.Result(){
-            @Override public void success(String postlainId){
-                if(postlainId==null||postlainId.isEmpty()){identityFailed("invalid_postlain_id");return;}
-                unlockVerifiedIdentity("module-auth");
-                if(success!=null)success.run();
-            }
-            @Override public void error(String reason){identityFailed(reason);}
-        });
     }
 
     private void startIdentitySignIn(){
@@ -1104,7 +1105,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     }
 
     private void lockIdentity(String reason){
-        identityBusy=false;identityUnlocked=false;startupProfileName="";startupProfileId="";
+        resizeRoute=0;identityBusy=false;identityUnlocked=false;startupProfileName="";startupProfileId="";
         if(handle!=0){
             int st=nativeIdentityLocked(handle);
             if(st!=0){fail("identity lock",st);return;}

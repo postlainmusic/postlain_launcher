@@ -14,6 +14,8 @@ int main(){
       C(m.states.size()==5);
       C(m.states[1].elements.at(1).text=="Sản phẩm này không phải là thuốc");
       C(m.states[2].elements.at(2).action=="host.identity.google_sign_in");
+      C(m.states[2].elements.at(3).payload=="https://postlain.com/terms");
+      C(m.states[2].elements.at(4).payload=="https://postlain.com/privacy");
       C(m.states[4].elements.at(0).resource=="system://app-icon");
     }
     if(!m.wave.enabled)continue;

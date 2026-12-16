@@ -25,3 +25,5 @@ Startup presentation host minor 1 adds bounded procedural background continuity 
 Universal Search owns the ordered destination names and route mapping shared by Android navigation.
 
 Startup v20 is bundled in Android APK rather than independently installed. The previous v17/v18 catalog artifacts are retained for existing APK compatibility; current host ignores them. The manifest parser and state/identity contracts stay unchanged.
+
+The Home layout defines eight non-overlapping actions for each mode. Shell tests verify coverage and bounds.

@@ -1,7 +1,7 @@
 {
   "schema": "postlain.startup.v1",
   "id": "postlain.startup.host1",
-  "version": 20,
+  "version": 21,
   "contract_version": 1,
   "capabilities": [
     "identity.google",
@@ -146,6 +146,32 @@
           "align": "center",
           "material": "primary",
           "action": "host.identity.google_sign_in"
+        },
+        {
+          "key": 33,
+          "type": "button",
+          "text": "Điều khoản dịch vụ",
+          "action": "host.open_url",
+          "payload": "https://postlain.com/terms",
+          "x": 0.27,
+          "y": 0.78,
+          "w": 0.41,
+          "h": 0.09,
+          "align": "center",
+          "material": "quiet"
+        },
+        {
+          "key": 34,
+          "type": "button",
+          "text": "Quyền riêng tư",
+          "action": "host.open_url",
+          "payload": "https://postlain.com/privacy",
+          "x": 0.73,
+          "y": 0.78,
+          "w": 0.41,
+          "h": 0.09,
+          "align": "center",
+          "material": "quiet"
         }
       ],
       "condition": "first_run"

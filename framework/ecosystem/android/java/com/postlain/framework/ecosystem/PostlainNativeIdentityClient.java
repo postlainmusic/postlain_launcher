@@ -111,6 +111,8 @@ public final class PostlainNativeIdentityClient {
               String subject=exchange.getString("subject");
               if(!token.matches("[A-Za-z0-9_-]{32,128}")||
                  subject.isEmpty()||subject.length()>96)throw new SecurityException("Session");
+              // An interrupted username step must not unlock a subsequent cold start.
+              store.write("postlain_profile_pending",subject.getBytes(StandardCharsets.UTF_8));
               store.write("postlain_native_bearer",token.getBytes(StandardCharsets.US_ASCII));
               store.write("postlain_native_subject",subject.getBytes(StandardCharsets.UTF_8));
               verifiedAvatarUri=avatarUri;
@@ -167,7 +169,10 @@ public final class PostlainNativeIdentityClient {
       try {
         JSONObject response=call("profile",null,currentBearer());
         String username=response.isNull("username")?"":response.optString("username","");
-        if(username.length()>24)throw new SecurityException("Profile");
+        if(!username.isEmpty()){
+          if(!username.matches("[A-Za-z0-9_]{3,24}"))throw new SecurityException("Profile");
+          finishProfile();
+        }
         callbackExecutor.execute(()->callback.success(username));
       } catch(Exception ignored) {
         callbackExecutor.execute(()->callback.error("profile_failed"));
@@ -186,6 +191,7 @@ public final class PostlainNativeIdentityClient {
         String accepted=response.getString("username");
         if(!normalized.equals(accepted)||!response.optBoolean("immutable",false))
           throw new SecurityException("Username");
+        finishProfile();
         callbackExecutor.execute(()->callback.success(accepted));
       } catch(Exception ignored) {
         callbackExecutor.execute(()->callback.error("username_unavailable"));
@@ -307,12 +313,22 @@ public final class PostlainNativeIdentityClient {
   public void clearLocalIdentity() {
     store.delete("postlain_native_bearer");
     store.delete("postlain_native_subject");
+    store.delete("postlain_profile_pending");
     store.delete("postlain_native_lease");
     store.delete("postlain_native_lease_kid");
   }
+  private void finishProfile() throws Exception {
+    byte[] pending=store.read("postlain_profile_pending");
+    if(pending==null)return;
+    byte[] subject=store.read("postlain_native_subject");
+    if(subject==null||!java.security.MessageDigest.isEqual(pending,subject)
+        ||!store.delete("postlain_profile_pending"))throw new SecurityException("Profile mismatch");
+  }
+
   public boolean hasLocalIdentity() {
     try {
-      return store.read("postlain_native_subject")!=null;
+      byte[] subject=store.read("postlain_native_subject");
+      return subject!=null&&subject.length>0&&store.read("postlain_profile_pending")==null;
     } catch(Exception ignored) { return false; }
   }
 

@@ -5,3 +5,5 @@
 - `qualification.yml`: qualification dùng chung, chỉ `workflow_dispatch` (inputs `scope`: changed/governance/host/android/all, `base`). Tái sử dụng `ci_plan.py` và ccache; Android job chỉ biên dịch Java/JNI arm64, không upload APK; quyền `contents: read`.
 
 - `release_cd.yml` skips automatic production publishing for commits marked `[qualify-only]`. The normal push qualification workflows remain active. Other commits retain existing release behavior.
+
+- A native push marked `[native-sanitize]` runs the host suite under ASan, LeakSanitizer and UBSan in a separate Debug directory in the existing job. Ordinary builds do not incur this step.
