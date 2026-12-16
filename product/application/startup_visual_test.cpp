@@ -10,6 +10,12 @@ int main(){
     std::ifstream f(file);std::string s((std::istreambuf_iterator<char>(f)),{});PresentationManifest m;
     C(parse_presentation_manifest(s,m)==PLF_OK);
     C(!m.states.empty());
+    if(std::string_view(file).starts_with("product/")){
+      C(m.states.size()==5);
+      C(m.states[1].elements.at(1).text=="Sản phẩm này không phải là thuốc");
+      C(m.states[2].elements.at(2).action=="host.identity.google_sign_in");
+      C(m.states[4].elements.at(0).resource=="system://app-icon");
+    }
     if(!m.wave.enabled)continue;
     std::vector<int16_t> pcm(startup_chime_frames(48000,m.sonic));
     C(pcm.size()>0&&render_startup_chime(pcm.data(),pcm.size(),48000,m.sonic)==pcm.size());
@@ -18,7 +24,7 @@ int main(){
     std::array<uint8_t,kWaveBytes> a{},b{},c{};
     render_wave(m.wave,0,a.data());render_wave(m.wave,1,b.data());render_wave(m.wave,0,c.data());
     C(a==c);C(a!=b);for(size_t k=3;k<a.size();k+=4)C(a[k]==255);
-    for(auto dim:{std::pair{640.f,360.f},std::pair{2436.f,1080.f}}){
+    for(auto dim:{std::pair{360.f,640.f},std::pair{568.f,1280.f},std::pair{640.f,360.f},std::pair{2436.f,1080.f}}){
       for(auto& st:m.states)for(auto& el:st.elements){auto k=startup_bounds(dim.first,dim.second,el.x,el.y,el.w,el.h,el.centered);C(k.x>=0&&k.y>=0&&k.x+k.w<=dim.first&&k.y+k.h<=dim.second);}
     }
     std::vector<ExperienceState> states;

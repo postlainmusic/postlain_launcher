@@ -10,10 +10,14 @@
 - `ANDROID_PRODUCT_RULES.md`: current Surface, identity, permission and safety invariants.
 
 Current behavior:
-- Startup v19 is signed inside the APK at `src/main/assets/postlain_startup.json`; no catalog or remote Startup dependency. Independent optional modules remain unchanged. Rendering uses a bounded 1280-pixel long edge, and unchanged frames are not posted again.
+- Startup v20 is signed inside the APK at `src/main/assets/postlain_startup.json`; no catalog or remote Startup dependency. Independent optional modules remain unchanged. Rendering uses a bounded 1280-pixel long edge, and unchanged frames are not posted again.
 - Production admission is POSTLAIN ID gated. Credential Manager token is server verified; native unlock occurs only downstream of signed entitlement verification. Offline restore verifies the stored signed JWS again.
 - Universal Library combines explicit SAF content with approved/consented source types; no automatic protected-data scan is authorized.
 - Personal/Console settings, accessibility, Universal Search, Game Hub/Quick Play, specialized-space infrastructure, notifications, module/update controls and identity lifecycle are connected to the Android host.
 - Device transfer uses target-bound versioned QR payloads plus a one-time backend token; completion re-locks the new device until Google reauthentication establishes its session.
 - Permission Center requests the broad user-grantable Android capability envelope approved for deep configuration. Denials remain incomplete and retry is user initiated; system-only capabilities are reported unavailable.
 - CI Java/JNI/arm64 compile/link evidence is distinct from physical TECNO KL7 validation and production backend deployment evidence.
+
+- Product stops requesting display callbacks after the initial recovery window and focus animation settle. Input, identity, app selection and surface/foreground changes wake presentation.
+- Both modes expose Search. Library, Workspace and Game Hub have page controls. Installed apps are selected through an explicit launcher-intent query. A successful Android launch handoff stores the latest selected package locally.
+- Android Back traverses native history before leaving the Activity. Search resolves all eight registered destinations, including Notifications (8).

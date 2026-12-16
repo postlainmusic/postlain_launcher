@@ -317,3 +317,7 @@ Implemented host minor 1 with module-defined procedural background, bounded layo
 ## 2026-12-14 | Integrated Startup and bounded CPU presentation
 
 Owner approved moving Startup back into APK. Current host ignores historical Startup artifacts but maintains other independent module delivery. Startup v19 includes persistent dark layered wave art, proportional atlas text, bounded raster resolution, opaque fullscreen fast path and redundant post suppression. Fresh offline emulator handoff is now required; Google verification retains its server-side requirement. Local manifest/wave/flow tests and renderer syntax check passed. Android CI and KL7 runtime performance pending. No Foundation/Platform ABI changes.
+
+## 2026-12-16 | Android interaction and navigation integration
+
+Startup v20 fixes the warning and verification copy, icon scaling and authenticated entry input. Added explicit installed app selection, game/workspace/library paging, search routing, Android Back, saved last app and static scene callback suspension. Host Release CTest 127/127 and governance 44/44 passed locally. Android toolchain, runtime and physical performance are separately tracked. Added a qualification-only commit marker to prevent automatic production publishing during this integration.

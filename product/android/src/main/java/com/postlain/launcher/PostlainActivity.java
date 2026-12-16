@@ -113,6 +113,9 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private native int nativeFrame(long h,long now);
     private native int nativeKey(long h,int code,int action,long now);
     private native int nativeTouch(long h,int action,float x,float y,long now);
+    private native boolean nativeNavigateBack(long h);
+    private native int nativeAppOpened(long h,String pkg);
+    private long animateUntil;
     private native boolean nativeNeedsOnboarding(long h);
     private native int nativeIdentityVerified(long h);
     private native int nativeIdentityProfile(long h,String name,String id);
@@ -165,12 +168,12 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         setContentView(root);
         // WindowInsetsController is backed by DecorView. Calling it before setContentView()
         // can crash during Activity creation on Android 11+ (observed on API 34).
-        applyFullscreen();
+        if(bootMode==1)applyFullscreen();
         identityIo=Executors.newSingleThreadExecutor();
-        identityClient=new PostlainNativeIdentityClient(this,identityIo,getMainExecutor());
+        identityClient=new PostlainNativeIdentityClient(this,identityIo,androidx.core.content.ContextCompat.getMainExecutor(this));
         permissionCenter=new PostlainPermissionCenter(this);
         qrScanner=new PostlainQrScanner(this);
-        distribution=new DistributionCoordinator(this,identityIo,getMainExecutor(),new DistributionCoordinator.NativeTransaction(){
+        distribution=new DistributionCoordinator(this,identityIo,androidx.core.content.ContextCompat.getMainExecutor(this),new DistributionCoordinator.NativeTransaction(){
             @Override public int begin(String id,String objectKey,String targetDirectory,long version,long size,long digest,long minimumAbi,int kind,long capabilities,String sha256,long platformAbi){
                 return handle==0?1:nativeDistributionBegin(handle,id,objectKey,targetDirectory,version,size,digest,minimumAbi,kind,capabilities,sha256,platformAbi);
             }
@@ -179,7 +182,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             }
             @Override public void abort(){if(handle!=0)nativeDistributionAbort(handle);}
         });
-        productUpdates=new ProductUpdateManager(this,identityIo,getMainExecutor(),distribution);
+        productUpdates=new ProductUpdateManager(this,identityIo,androidx.core.content.ContextCompat.getMainExecutor(this),distribution);
         moduleUpdates=new ModuleAutoUpdateManager(this,identityIo,distribution);
         restoreIdentityLease();
         // Production builds opportunistically check the signed catalog after startup.
@@ -329,7 +332,9 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         handle=nativeCreate(renderW,renderH,first,getPreferences(MODE_PRIVATE).getBoolean("high_contrast",false),
                 getPreferences(MODE_PRIVATE).getString("library",null),startupModule,error);
         if(handle==0){fail("bootstrap stage "+error[0],error[1]);return;}
-        Bitmap startupIcon=BitmapFactory.decodeResource(getResources(),R.drawable.postlain_appicon);
+        BitmapFactory.Options options=new BitmapFactory.Options();
+        options.inScaled=false;
+        Bitmap startupIcon=BitmapFactory.decodeResource(getResources(),R.drawable.postlain_appicon,options);
         if(startupIcon!=null){
             try{
                 int iw=startupIcon.getWidth(),ih=startupIcon.getHeight();
@@ -357,6 +362,8 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         nativeOverlayCapability(handle,canGamingOverlay());
         nativeNotificationCapability(handle,Build.VERSION.SDK_INT<33||canNotify());
         for(InstalledAppStore.Entry e:InstalledAppStore.load(this))nativeInstalledAdd(handle,e.pkg,e.label);
+        String lastApp=getPreferences(MODE_PRIVATE).getString("last_app",null);
+        if(lastApp!=null)nativeAppOpened(handle,lastApp);
         if(identityUnlocked){int verified=nativeIdentityVerified(handle);if(verified!=0){fail("restore native identity",verified);return;}}
         applyOrientation();
 
@@ -396,7 +403,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             if(!startupChimePlayed){startupChimePlayed=true;playChime();}
             hasPresentedFrame=true;
             Log.i(TAG,"FOUNDATION_STARTUP_HANDOFF bundled=true");
-            scheduleFrame();
+            wakeFrames();
         }catch(Throwable startupFailure){
             // Java/JNI exceptions must never tear down the launcher process during bootstrap.
             // Native fatal signals are handled separately by Android tombstones and the CD launch gate.
@@ -426,6 +433,10 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         startForSurfaceIfReady();
     }
 
+    private void wakeFrames(){
+        animateUntil=System.nanoTime()+400_000_000L;
+        scheduleFrame();
+    }
     private void scheduleFrame(){
         if(resumed&&attached&&handle!=0&&!framePending&&!destroyed&&!faulted){
             framePending=true; Choreographer.getInstance().postFrameCallback(this);
@@ -460,6 +471,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     }
     private void handleProductAction(){
         if(handle==0)return;
+        wakeFrames();
         int mode=nativeMode(handle);
         if(getPreferences(MODE_PRIVATE).getInt("mode",1)!=mode){
             getPreferences(MODE_PRIVATE).edit().putInt("mode",mode).apply();
@@ -485,7 +497,15 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         if(command==10){beginIdentityTransfer();return;}
         if(command==11){receiveIdentityTransfer();return;}
         if(command==12){signOutIdentity();return;}
-        if(command==7){String pkg=nativeTakeLaunchPackage(handle);if(pkg!=null&&!launchInstalledPackage(pkg))Toast.makeText(this,"Game is not launchable",Toast.LENGTH_SHORT).show();return;}
+        if(command==14){requestGamingOverlay();return;}
+        if(command==13){discoverLaunchableApps();return;}
+        if(command==7){
+            String pkg=nativeTakeLaunchPackage(handle);
+            if(pkg!=null&&launchInstalledPackage(pkg)){
+                if(nativeAppOpened(handle,pkg)==0)getPreferences(MODE_PRIVATE).edit().putString("last_app",pkg).apply();
+            }else Toast.makeText(this,"Game is not launchable",Toast.LENGTH_SHORT).show();
+            return;
+        }
         try{
             if(command==3){
                 String target=nativeTakeOpenUri(handle);
@@ -522,6 +542,9 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     }
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
         super.onRequestPermissionsResult(request,permissions,results);
+        if(request==NOTIFICATION_PERMISSION_REQUEST&&handle!=0){
+            nativeNotificationCapability(handle,canNotify());wakeFrames();
+        }
         if(request==PostlainPermissionCenter.RUNTIME_REQUEST)advancePermissionHostAction();
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
@@ -566,7 +589,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
                 // Decor may exist before attachment. Retry after it is attached instead of
                 // asking PhoneWindow for an InsetsController with no DecorView backing it.
                 decor.post(()->{
-                    if(destroyed)return;
+                    if(destroyed||getPreferences(MODE_PRIVATE).getInt("mode",1)!=1)return;
                     final WindowInsetsController attachedController=decor.getWindowInsetsController();
                     if(attachedController!=null){
                         attachedController.hide(WindowInsets.Type.statusBars()|WindowInsets.Type.navigationBars());
@@ -586,7 +609,13 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         if(handle==0)return;
         final boolean console=nativeMode(handle)==1;
         setRequestedOrientation(console?ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE:ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        if(!console)getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN);
         if(console)applyFullscreen();
+        else if(Build.VERSION.SDK_INT>=30){
+            getWindow().setDecorFitsSystemWindows(true);
+            WindowInsetsController bars=getWindow().getDecorView().getWindowInsetsController();
+            if(bars!=null)bars.show(WindowInsets.Type.systemBars());
+        }else getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
     }
     private boolean canNotify(){
         return Build.VERSION.SDK_INT<33||checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED;
@@ -677,9 +706,21 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         java.util.ArrayList<ResolveInfo> safe=new java.util.ArrayList<>();
         java.util.ArrayList<String> labels=new java.util.ArrayList<>();
         for(ResolveInfo ri:apps){if(ri.activityInfo==null||ri.activityInfo.packageName.equals(getPackageName()))continue;safe.add(ri);CharSequence l=ri.loadLabel(getPackageManager());labels.add(l==null?ri.activityInfo.packageName:l.toString());}
+        if(safe.isEmpty()){Toast.makeText(this,"No other apps available",Toast.LENGTH_SHORT).show();return;}
         new AlertDialog.Builder(this).setTitle("Add installed app").setItems(labels.toArray(new String[0]),(d,which)->{
             ResolveInfo ri=safe.get(which);String pkg=ri.activityInfo.packageName;
-            if(InstalledAppStore.add(this,pkg,labels.get(which))){nativeInstalledAdd(handle,pkg,labels.get(which));Toast.makeText(this,"Added "+labels.get(which),Toast.LENGTH_SHORT).show();}
+            if(handle==0||destroyed||!identityUnlocked)return;
+            String title=labels.get(which);
+            if(title.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>120)title=pkg;
+            if(InstalledAppStore.add(this,pkg,title)){
+                if(nativeInstalledAdd(handle,pkg,title)!=0){
+                    InstalledAppStore.remove(this,pkg);
+                    Toast.makeText(this,"App could not be registered",Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                wakeFrames();
+                Toast.makeText(this,"Added "+title,Toast.LENGTH_SHORT).show();
+            }
             else Toast.makeText(this,"Could not add app",Toast.LENGTH_SHORT).show();
         }).setNegativeButton("Cancel",null).show();
     }
@@ -723,7 +764,8 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         int st=nativeFrame(handle,lastFrameTime);
         if(st!=0){fail("frame",st);return;}
         if(++healthyFrames==60){nativeRecovered(2);nativeRecovered(3);}
-        scheduleFrame();
+        // Startup owns a continuous timeline. A settled Product scene sleeps until invalidated.
+        if(nativeNeedsOnboarding(handle)||healthyFrames<60||lastFrameTime<animateUntil)scheduleFrame();
     }
     @Override public void surfaceCreated(SurfaceHolder h){ /* Await nonzero surfaceChanged. */ }
     @Override public void surfaceChanged(SurfaceHolder h,int f,int w,int he){
@@ -757,7 +799,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         }
         startForSurfaceIfReady();
         if(identityUnlocked)refreshIdentityLeaseOnResume();
-        scheduleFrame();
+        wakeFrames();
     }
     @Override protected void onPause(){
         resumed=false; stopFrames();
@@ -766,6 +808,13 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             if(st!=0)fail("background",st);
         }
         super.onPause();
+    }
+    @Override public void onBackPressed(){
+        if(resumed&&attached&&!faulted&&handle!=0&&nativeNavigateBack(handle)){
+            handleProductAction();
+            return;
+        }
+        super.onBackPressed();
     }
     @Override public boolean dispatchKeyEvent(KeyEvent e){
         if(!resumed||faulted||!attached||handle==0)return super.dispatchKeyEvent(e);
@@ -902,6 +951,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             if(st!=0){identityUnlocked=false;fail("identity gate",st);return;}
         }
         completePendingHostAction(HOST_ACTION_GOOGLE_SIGN_IN,true);
+        wakeFrames();
         Log.i(TAG,"POSTLAIN ID unlocked by "+source);
     }
 
@@ -1059,6 +1109,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             int st=nativeIdentityLocked(handle);
             if(st!=0){fail("identity lock",st);return;}
         }
+        wakeFrames();
         Log.i(TAG,"POSTLAIN ID locked: "+reason);
     }
 

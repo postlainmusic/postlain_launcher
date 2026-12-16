@@ -20,6 +20,12 @@
  <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
  <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
  <uses-feature android:name="android.hardware.camera.any" android:required="false"/>
+ <queries>
+  <intent>
+   <action android:name="android.intent.action.MAIN"/>
+   <category android:name="android.intent.category.LAUNCHER"/>
+  </intent>
+ </queries>
  <application android:label="POSTLAIN" android:icon="@drawable/postlain_appicon" android:theme="@style/PostlainTheme" android:allowBackup="false" android:supportsRtl="true">
   <activity android:name=".PostlainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
    <intent-filter>
