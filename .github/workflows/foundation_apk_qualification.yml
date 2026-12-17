@@ -171,6 +171,12 @@ jobs:
           for i in $(seq 1 90); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
           [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || fail "emulator boot"
 
+          # Let the emulator finish provisioning Pixel Launcher before measuring Product.
+          adb shell settings put secure immersive_mode_confirmations confirmed
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME
+          sleep 18
           # 1. Clean install, no stale app state.
           adb uninstall "$PKG" >/dev/null 2>&1 || true
           adb install -t /tmp/foundation.apk
@@ -196,6 +202,20 @@ jobs:
           # Tap the actual Google button with networking disabled. Require the
           # challenge failure, a second accepted tap and the same process.
           sleep 7
+          # The emulator system launcher can show its own ANR during first boot.
+          # Never dismiss a POSTLAIN failure. Save the focused window before input.
+          for poll in $(seq 1 15); do
+            adb shell dumpsys window windows > "$E/focus-before-google.txt"
+            focused="$(grep -m1 'mCurrentFocus=' "$E/focus-before-google.txt" || true)"
+            case "$focused" in
+              *"Application Not Responding: com.google.android.apps.nexuslauncher"*)
+                adb shell am force-stop com.google.android.apps.nexuslauncher ;;
+              *"Application Not Responding: com.postlain.launcher"*) fail "Product ANR before Google" ;;
+              *"com.postlain.launcher/"*) break ;;
+            esac
+            sleep 2
+          done
+          fatal_check before-google
           adb exec-out screencap -p > "$E/google-ready.png"
           read -r tap_x tap_y < <(python3 - "$E/google-ready.png" <<'PY'
           import struct,sys
@@ -291,7 +311,6 @@ jobs:
           adb shell pm clear "$PKG"
           adb shell svc wifi disable
           adb shell svc data disable
-          adb shell settings put secure immersive_mode_confirmations confirmed
           adb logcat -c
           adb install -t /tmp/journey.apk
           timeout 150 adb shell am instrument -w com.postlain.qualification/.LauncherJourney | tee "$E/journey.txt"
