@@ -330,3 +330,6 @@ Replaced unlabelled Console panels with focusable buttons. Shared the actual sce
 - Reproduced overlapping Game Hub and Library headings on 1280x568 and compact layouts. Reserve separate header space and constrain heights for short surfaces.
 - Exercise shared composition dispatch for Home, Google and policy requests, and paginated game selection. Host checks do not sign in or open external applications.
 - Previous revision 9346e77 passed 128 release and 128 sanitized host cases on GitHub. Requalify this change independently before publication.
+
+## 2026-12-17 | Android launcher and signed artifact
+Added Android HOME entry and Home routing, Apps search, Game Hub pin management and document tree import. Both orientations include the Apps action. Release floor 144. Use [apk-only] to retain a signed installable artifact without publishing to the live catalog. Local host tests passed 128/128 and engineering checks 44/44. Android role selection, personal account sign-in and physical performance need separate confirmation.

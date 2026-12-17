@@ -27,10 +27,15 @@
   </intent>
  </queries>
  <application android:label="POSTLAIN" android:icon="@drawable/postlain_appicon" android:theme="@style/PostlainTheme" android:allowBackup="false" android:supportsRtl="true">
-  <activity android:name=".PostlainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
+  <activity android:name=".PostlainActivity" android:exported="true" android:launchMode="singleTask" android:configChanges="orientation|screenSize|keyboardHidden">
    <intent-filter>
     <action android:name="android.intent.action.MAIN"/>
     <category android:name="android.intent.category.LAUNCHER"/>
+   </intent-filter>
+   <intent-filter>
+    <action android:name="android.intent.action.MAIN"/>
+    <category android:name="android.intent.category.HOME"/>
+    <category android:name="android.intent.category.DEFAULT"/>
    </intent-filter>
   </activity>
 

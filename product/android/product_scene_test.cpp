@@ -165,7 +165,7 @@ static int exercise(unsigned width, unsigned height) {
             return 8;
         r.first = false;
         for (auto [key, target] : std::vector<std::pair<unsigned, unsigned>>{
-                 {20, 2}, {21, 3}, {22, 4}, {31, 6}, {34, 7}, {73, 5}, {7103, 1}, {70, 1}}) {
+                 {20, 2}, {21, 3}, {22, 4}, {31, 6}, {34, 7}, {73, 5}, {7103, 1}, {7105, 1}, {70, 1}}) {
             OK(r.napi->enter_root(r.nav, 1));
             OK(scene(r));
             auto mode = r.mode;
@@ -174,7 +174,7 @@ static int exercise(unsigned width, unsigned height) {
             route.struct_size = sizeof(route);
             OK(r.napi->snapshot(r.nav, &route));
             if (route.current_route != target || (key == 70 && r.mode == mode) ||
-                (key == 7103 && r.command != 4)) return 42;
+                (key == 7105 && r.command != 15) || (key == 7103 && r.command != 4)) return 42;
             r.mode = mode;
             r.command = 0;
         }
@@ -189,7 +189,7 @@ static int exercise(unsigned width, unsigned height) {
             pxc_frame f{};
             OK(r.host.experience().render(now += 17000000, f));
             if (route == 1)
-                for (unsigned key : {20, 21, 22, 31, 34, 70, 73, 7103}) {
+                for (unsigned key : {20, 21, 22, 31, 34, 70, 73, 7103, 7105}) {
                     uint64_t id = 0;
                     OK(r.uapi->node_for_key(r.ui, key, &id));
                     pxc_node node{};

@@ -7,3 +7,4 @@
 - `release_cd.yml` skips automatic production publishing for commits marked `[qualify-only]`. The normal push qualification workflows remain active. Other commits retain existing release behavior.
 
 - A native push marked `[native-sanitize]` runs the host suite under ASan, LeakSanitizer and UBSan in a separate Debug directory in the existing job. Ordinary builds do not incur this step.
+- [apk-only] on a qualified main commit requests a signed APK artifact and suppresses production publication, retention and endpoint updates. [qualify-only] still skips CD entirely.

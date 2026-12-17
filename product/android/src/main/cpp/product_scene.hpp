@@ -354,7 +354,7 @@ void startup_elements(R& r, std::vector<pfu_element>& e, std::vector<std::string
     }
 }
 constexpr uint64_t kRecentApp = 7104, kPrev = 7100, kNext = 7101, kAddApp = 7102,
-                   kHomeSearch = 7103;
+                   kHomeSearch = 7103, kApps = 7105;
 constexpr uint64_t kKeyNoticeBase = 7000, kKeyHubBase = 6000, kKeyOverlay = 36,
                    kKeyNotifications = 35, kKeyGameHub = 31, kKeyWorkspace = 34,
                    kKeySpaceBase = 5000, kKeyQuickPlay = 32, kKeyGameBase = 4000, kKeyUndo = 89,
@@ -405,7 +405,7 @@ void library_elements(R& r, std::vector<pfu_element>& e, std::vector<std::string
     e.push_back(el_s(61, 1, PXC_COMPONENT_LABEL, PXC_VISIBLE, l.margin, .103f * H, usable, .065f * H,
                      keep(text, ascii_label(status, label_chars(usable)))));
     const float bw = usable / 3.f - 6.f, by = .18f * H, bh = std::max(34.f, .07f * H);
-    e.push_back(el(kKeyAdd, 1, PXC_COMPONENT_BUTTON, kFocusable, l.margin, by, bw, bh, "Add file"));
+    e.push_back(el(kKeyAdd, 1, PXC_COMPONENT_BUTTON, kFocusable, l.margin, by, bw, bh, "Add"));
     e.push_back(el(kKeyMore, 1, PXC_COMPONENT_BUTTON, kFocusable, l.margin + usable / 3.f, by, bw,
                    bh, r.search_query.empty() ? "Search" : "Clear search"));
     e.push_back(el(62, 1, PXC_COMPONENT_BUTTON, kFocusable, l.margin + 2 * usable / 3.f, by, bw, bh,
@@ -528,7 +528,7 @@ void game_elements(R& r, std::vector<pfu_element>& e, std::vector<std::string>& 
                          keep(text, ascii_label(title, label_chars(.88f * W)))));
     }
     e.push_back(el(kAddApp, 1, PXC_COMPONENT_BUTTON, kFocusable, .62f * W, .10f * H, .32f * W,
-                   .09f * H, "Add app"));
+                   .09f * H, "Manage apps"));
     e.push_back(el(kKeyOverlay, 1, PXC_COMPONENT_BUTTON, kFocusable, .06f * W, .78f * H, .42f * W,
                    .08f * H, "Gaming Overlay"));
     e.push_back(el(62, 1, PXC_COMPONENT_BUTTON, kFocusable, .52f * W, .78f * H, .42f * W, .08f * H,
@@ -776,10 +776,10 @@ void home_elements(R& r, std::vector<pfu_element>& e, std::vector<std::string>& 
     using namespace postlain::product;
     const float W = float(r.w), H = float(r.h);
     const uint64_t keys[] = {20, kKeyGameHub,  22,          kKeyWorkspace,
-                             21, kKeySettings, kHomeSearch, kKeyMode};
+                             21, kKeySettings, kHomeSearch, kKeyMode, kApps};
     const char* names[] = {
         "Library",    "Game Hub", "Universal Hub", "Workspace",
-        "Technology", "Settings", "Search",        console ? "Personal" : "Console"};
+        "Technology", "Settings", "Search",        console ? "Personal" : "Console", "Apps"};
     e.push_back(el(10, 1, PXC_COMPONENT_LABEL, PXC_VISIBLE, console ? .06f * W : .07f * W, .07f * H,
                    console ? .32f * W : .86f * W, console ? .12f * H : .085f * H, "POSTLAIN"));
     for (const auto& tile : home_tiles(console ? Mode::Console : Mode::Personal)) {
@@ -1188,6 +1188,7 @@ plf_status drain_activation(R* r){
                 if(app){r->launch_package=app->package_name;r->command=7;}
                 return PLF_OK;
             }
+            if(is_node(*r,kApps,event.node)){r->command=15;return PLF_OK;}
             if(is_node(*r,kAddApp,event.node)){r->command=13;return PLF_OK;}
             if(is_node(*r,kHomeSearch,event.node)){r->command=4;return PLF_OK;}
             if(is_node(*r,kPrev,event.node))return controller_intent(*r,postlain::product::ControllerAction::ShoulderLeft);

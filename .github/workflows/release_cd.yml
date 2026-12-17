@@ -102,7 +102,7 @@ jobs:
           echo "name=1.0.$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Reject production downgrade or duplicate version
-        if: steps.apk_gate.outputs.release == 'true' && (github.event_name == 'workflow_run' || inputs.publish == true)
+        if: steps.apk_gate.outputs.release == 'true' && ((github.event_name == 'workflow_run' && !contains(github.event.workflow_run.head_commit.message, '[apk-only]')) || inputs.publish == true)
         shell: bash
         env:
           ORIGIN: ${{ vars.POSTLAIN_DISTRIBUTION_ORIGIN }}
@@ -123,7 +123,7 @@ jobs:
           fi
 
       - name: Check publishing credentials
-        if: steps.apk_gate.outputs.release == 'true' && (github.event_name == 'workflow_run' || inputs.publish == true)
+        if: steps.apk_gate.outputs.release == 'true' && ((github.event_name == 'workflow_run' && !contains(github.event.workflow_run.head_commit.message, '[apk-only]')) || inputs.publish == true)
         env:
           TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -305,7 +305,7 @@ jobs:
           retention-days: 30
 
       - name: Publish immutable artifact, history, then catalog pointer
-        if: steps.apk_gate.outputs.release == 'true' && (github.event_name == 'workflow_run' || inputs.publish == true)
+        if: steps.apk_gate.outputs.release == 'true' && ((github.event_name == 'workflow_run' && !contains(github.event.workflow_run.head_commit.message, '[apk-only]')) || inputs.publish == true)
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -329,7 +329,7 @@ jobs:
           echo "Published artifact first, immutable catalog history second, live catalog pointer last." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Enforce R2 APK retention policy
-        if: steps.apk_gate.outputs.release == 'true' && (github.event_name == 'workflow_run' || inputs.publish == true)
+        if: steps.apk_gate.outputs.release == 'true' && ((github.event_name == 'workflow_run' && !contains(github.event.workflow_run.head_commit.message, '[apk-only]')) || inputs.publish == true)
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -355,7 +355,7 @@ jobs:
           done < "$RUNNER_TEMP/r2-delete.txt"
 
       - name: Verify published production endpoints
-        if: steps.apk_gate.outputs.release == 'true' && (github.event_name == 'workflow_run' || inputs.publish == true)
+        if: steps.apk_gate.outputs.release == 'true' && ((github.event_name == 'workflow_run' && !contains(github.event.workflow_run.head_commit.message, '[apk-only]')) || inputs.publish == true)
         shell: bash
         env:
           ORIGIN: ${{ vars.POSTLAIN_DISTRIBUTION_ORIGIN }}

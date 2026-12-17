@@ -6,9 +6,9 @@
 namespace postlain::product {
 enum class Mode : uint8_t { Personal, Console };
 
-enum class HomeAction : uint8_t { Library, Gaming, Hub, Workspace, Technology, Settings, Search, SwitchMode };
+enum class HomeAction : uint8_t { Library, Gaming, Hub, Workspace, Technology, Settings, Search, SwitchMode, Apps };
 struct HomeTile { HomeAction action; float x,y,w,h; };
-using HomeTiles=std::array<HomeTile,8>;
+using HomeTiles=std::array<HomeTile,9>;
 [[nodiscard]] HomeTiles home_tiles(Mode mode) noexcept;
 
 struct Layout {

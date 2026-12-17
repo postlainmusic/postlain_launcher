@@ -459,7 +459,12 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_postlain_launcher_PostlainActivit
     auto* r=reinterpret_cast<R*>(h);return r&&r->high_contrast?JNI_TRUE:JNI_FALSE;
 }
 
-extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeLibraryAdd(JNIEnv* env,jobject,jlong h,jstring uri,jstring title,jstring mime){
+extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeRefreshLibrary(JNIEnv*,jobject,jlong h){
+    auto* r=reinterpret_cast<R*>(h);
+    if(!r||r->first||!r->identity.authenticated())return PLF_INVALID_STATE;
+    return scene(*r);
+}
+extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeLibraryAdd(JNIEnv* env,jobject,jlong h,jstring uri,jstring title,jstring mime,jboolean redraw){
     auto* r=reinterpret_cast<R*>(h);
     if(!r||!uri||!title)return PLF_INVALID_ARGUMENT;
     const char* u=env->GetStringUTFChars(uri,nullptr);
@@ -468,7 +473,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
     plf_status st=PLF_OUT_OF_MEMORY;
     if(u&&t){
         st=r->lib.add(u,t,m?m:"");
-        if(st==PLF_OK){r->lib_dirty=true;if(!r->first)st=scene(*r);}
+        if(st==PLF_OK){r->lib_dirty=true;if(redraw==JNI_TRUE&&!r->first)st=scene(*r);}
     }
     if(u)env->ReleaseStringUTFChars(uri,u);
     if(t)env->ReleaseStringUTFChars(title,t);
@@ -603,6 +608,24 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
      return scene(*r);
  }
  return s;
+}
+extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeHome(JNIEnv*,jobject,jlong h){
+    auto* r=reinterpret_cast<R*>(h);
+    if(!r||r->first||!r->nav||!r->identity.authenticated())return PLF_INVALID_STATE;
+    const auto status=r->napi->enter_root(r->nav,1);
+    if(status!=PLF_OK)return status;
+    r->search_query.clear();
+    return scene(*r);
+}
+extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeUnpin(JNIEnv* env,jobject,jlong h,jstring pkg){
+    auto* r=reinterpret_cast<R*>(h);
+    if(!r||!pkg||r->first)return PLF_INVALID_ARGUMENT;
+    const char* name=env->GetStringUTFChars(pkg,nullptr);
+    if(!name)return PLF_OUT_OF_MEMORY;
+    const auto status=r->installed.remove(name);
+    env->ReleaseStringUTFChars(pkg,name);
+    if(status!=PLF_OK&&status!=PLF_NOT_FOUND)return status;
+    return scene(*r);
 }
 extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeAppOpened(JNIEnv* env,jobject,jlong h,jstring pkg){
     auto*r=reinterpret_cast<R*>(h);

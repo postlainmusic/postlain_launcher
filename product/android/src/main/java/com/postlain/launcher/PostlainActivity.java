@@ -97,7 +97,8 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private ModuleAutoUpdateManager moduleUpdates;
 
     private native long nativeCreate(int w,int h,boolean first,boolean contrast,String library,String startupModule,int[] error);
-    private native int nativeLibraryAdd(long h,String uri,String title,String mime);
+    private native int nativeLibraryAdd(long h,String uri,String title,String mime,boolean redraw);
+    private native int nativeRefreshLibrary(long h);
     private native String nativeTakeLibrary(long h);
     private native String nativeTakeOpenUri(long h);
     private native int nativeTakeCommand(long h);
@@ -513,7 +514,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         if(command==11){receiveIdentityTransfer();return;}
         if(command==12){signOutIdentity();return;}
         if(command==14){requestGamingOverlay();return;}
-        if(command==13){discoverLaunchableApps();return;}
+        if(command==13||command==15){showApps(command==13);return;}
         if(command==7){
             String pkg=nativeTakeLaunchPackage(handle);
             if(pkg!=null&&launchInstalledPackage(pkg)){
@@ -548,10 +549,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
                 return;
             }
             if(command==1){
-                Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                pick.setType("*/*");pick.addCategory(Intent.CATEGORY_OPENABLE);
-                pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-                startActivityForResult(pick,41);
+                chooseContent();
             }else if(command==2)dispatchHostAction(HOST_ACTION_SETTINGS,null);
         }catch(RuntimeException ex){Toast.makeText(this,"No compatible Android service",Toast.LENGTH_SHORT).show();}
     }
@@ -573,7 +571,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             catch(RuntimeException ex){Toast.makeText(this,"launcherdata access failed",Toast.LENGTH_SHORT).show();}
             return;
         }
-        if(request!=41||result!=RESULT_OK||data==null)return;
+        if((request!=41&&request!=42)||result!=RESULT_OK||data==null||!identityUnlocked)return;
         Uri uri=data.getData();
         if(uri==null||!"content".equals(uri.getScheme()))return;
         if(handle==0)return;
@@ -583,7 +581,10 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             Toast.makeText(this,"This source cannot keep read access",Toast.LENGTH_SHORT).show();
             return;
         }
-        int st=nativeLibraryAdd(handle,uri.toString(),displayName(uri),getContentResolver().getType(uri));
+        if(request==42){addFolder(uri);return;}
+        int st;
+        try{st=nativeLibraryAdd(handle,uri.toString(),displayName(uri),getContentResolver().getType(uri),true);}
+        catch(RuntimeException e){Toast.makeText(this,"File unavailable",Toast.LENGTH_SHORT).show();return;}
         if(st==4)Toast.makeText(this,"Already in your Library",Toast.LENGTH_SHORT).show();
         else if(st!=0)Toast.makeText(this,"Could not add to Library ("+st+")",Toast.LENGTH_SHORT).show();
         handleProductAction();
@@ -714,30 +715,198 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         if(s==null||s.isEmpty())return null;
         try{return Uri.parse(s);}catch(Exception e){return null;}
     }
-    private void discoverLaunchableApps(){
-        Intent launcher=new Intent(Intent.ACTION_MAIN);launcher.addCategory(Intent.CATEGORY_LAUNCHER);
-        java.util.List<ResolveInfo> apps=getPackageManager().queryIntentActivities(launcher,0);
-        if(apps==null||apps.isEmpty()){Toast.makeText(this,"No launchable apps are visible",Toast.LENGTH_SHORT).show();return;}
-        java.util.ArrayList<ResolveInfo> safe=new java.util.ArrayList<>();
-        java.util.ArrayList<String> labels=new java.util.ArrayList<>();
-        for(ResolveInfo ri:apps){if(ri.activityInfo==null||ri.activityInfo.packageName.equals(getPackageName()))continue;safe.add(ri);CharSequence l=ri.loadLabel(getPackageManager());labels.add(l==null?ri.activityInfo.packageName:l.toString());}
-        if(safe.isEmpty()){Toast.makeText(this,"No other apps available",Toast.LENGTH_SHORT).show();return;}
-        new AlertDialog.Builder(this).setTitle("Add installed app").setItems(labels.toArray(new String[0]),(d,which)->{
-            ResolveInfo ri=safe.get(which);String pkg=ri.activityInfo.packageName;
-            if(handle==0||destroyed||!identityUnlocked)return;
-            String title=labels.get(which);
-            if(title.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>120)title=pkg;
-            if(InstalledAppStore.add(this,pkg,title)){
-                if(nativeInstalledAdd(handle,pkg,title)!=0){
-                    InstalledAppStore.remove(this,pkg);
-                    Toast.makeText(this,"App could not be registered",Toast.LENGTH_SHORT).show();
-                    return;
+    private final ExecutorService pickerIo=Executors.newSingleThreadExecutor();
+    private AlertDialog drawer;
+    private int pickerGeneration,folderGeneration;
+    private native int nativeHome(long h);
+    private native int nativeUnpin(long h,String pkg);
+
+    @Override protected void onNewIntent(Intent intent){
+        super.onNewIntent(intent);
+        if(!Intent.ACTION_MAIN.equals(intent.getAction())||!intent.hasCategory(Intent.CATEGORY_HOME))return;
+        ++pickerGeneration;
+        if(drawer!=null)drawer.dismiss();
+        if(identityUnlocked&&handle!=0&&!faulted&&nativeCurrentRoute(handle)!=0){
+            if(nativeHome(handle)==0)wakeFrames();
+        }
+    }
+
+    private void chooseContent(){
+        new AlertDialog.Builder(this).setTitle("Add to Library")
+            .setItems(new String[]{"File","Files in a folder"},(d,which)->{
+                Intent pick=new Intent(which==0?Intent.ACTION_OPEN_DOCUMENT:Intent.ACTION_OPEN_DOCUMENT_TREE);
+                if(which==0){pick.setType("*/*");pick.addCategory(Intent.CATEGORY_OPENABLE);}
+                pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                try{startActivityForResult(pick,which==0?41:42);}
+                catch(RuntimeException e){Toast.makeText(this,"File picker unavailable",Toast.LENGTH_SHORT).show();}
+            }).show();
+    }
+
+    private void addFolder(Uri tree){
+        if(!android.provider.DocumentsContract.isTreeUri(tree))return;
+        final int request=++folderGeneration;
+        pickerIo.execute(()->{
+            java.util.ArrayList<String[]> files=new java.util.ArrayList<>();
+            boolean more=false;
+            try{
+                Uri children=android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree,
+                    android.provider.DocumentsContract.getTreeDocumentId(tree));
+                String[] columns={android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE};
+                try(Cursor c=getContentResolver().query(children,columns,null,null,null)){
+                    if(c==null)throw new IllegalStateException();
+                    while(c.moveToNext()){
+                        if(Thread.currentThread().isInterrupted())return;
+                        if(c.isNull(0)||c.isNull(1)||android.provider.DocumentsContract.Document.MIME_TYPE_DIR.equals(c.getString(2)))continue;
+                        if(files.size()==256){more=true;break;}
+                        Uri file=android.provider.DocumentsContract.buildDocumentUriUsingTree(tree,c.getString(0));
+                        files.add(new String[]{file.toString(),c.getString(1),c.getString(2)});
+                    }
                 }
-                wakeFrames();
-                Toast.makeText(this,"Added "+title,Toast.LENGTH_SHORT).show();
+            }catch(RuntimeException error){
+                mainHandler.post(()->{if(!destroyed)Toast.makeText(this,"Folder unavailable",Toast.LENGTH_SHORT).show();});
+                return;
             }
-            else Toast.makeText(this,"Could not add app",Toast.LENGTH_SHORT).show();
-        }).setNegativeButton("Cancel",null).show();
+            final boolean limited=more;
+            mainHandler.post(()->{
+                if(destroyed||request!=folderGeneration||handle==0||!identityUnlocked)return;
+                int added=0;
+                for(String[] item:files)
+                    if(nativeLibraryAdd(handle,item[0],item[1],item[2],false)==0)added++;
+                if(added>0){
+                    int status=nativeRefreshLibrary(handle);
+                    handleProductAction();
+                    if(status!=0)fail("refresh library",status);
+                }
+                String message=added+" added · "+(files.size()-added)+" skipped"+(limited?" · first 256 files only":"");
+                Toast.makeText(this,message,Toast.LENGTH_LONG).show();
+            });
+        });
+    }
+
+    private void showApps(boolean manage){
+        if(!identityUnlocked||handle==0||destroyed)return;
+        final int request=++pickerGeneration;
+        pickerIo.execute(()->{
+            try{
+                PackageManager pm=getPackageManager();
+                Intent launcher=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+                java.util.Map<String,InstalledAppStore.Entry> byPackage=new java.util.LinkedHashMap<>();
+                java.util.HashSet<String> pinned=new java.util.HashSet<>();
+                for(InstalledAppStore.Entry item:InstalledAppStore.load(this)){
+                    pinned.add(item.pkg);
+                    if(manage)byPackage.put(item.pkg,item);
+                }
+                for(ResolveInfo ri:pm.queryIntentActivities(launcher,0)){
+                    if(ri.activityInfo==null||!ri.activityInfo.exported)continue;
+                    String pkg=ri.activityInfo.packageName;
+                    if(getPackageName().equals(pkg))continue;
+                    CharSequence label=ri.loadLabel(pm);
+                    String name=label==null?pkg:label.toString().replace('\n',' ').trim();
+                    if(name.isEmpty()||name.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>120)name=pkg;
+                    byPackage.put(pkg,new InstalledAppStore.Entry(pkg,name));
+                }
+                java.util.ArrayList<InstalledAppStore.Entry> all=new java.util.ArrayList<>(byPackage.values());
+                java.text.Collator order=java.text.Collator.getInstance();
+                all.sort((a,b)->{
+                    int rank=Boolean.compare(pinned.contains(b.pkg),pinned.contains(a.pkg));
+                    return rank!=0?rank:order.compare(a.label,b.label);
+                });
+                mainHandler.post(()->{
+                    if(request!=pickerGeneration||destroyed||!identityUnlocked||handle==0||!resumed)return;
+                    showAppList(all,pinned,manage);
+                });
+            }catch(RuntimeException ex){
+                mainHandler.post(()->{if(!destroyed)Toast.makeText(this,"Apps unavailable",Toast.LENGTH_SHORT).show();});
+            }
+        });
+    }
+
+    private void showAppList(java.util.List<InstalledAppStore.Entry> all,java.util.Set<String> pinned,boolean manage){
+        android.widget.LinearLayout panel=new android.widget.LinearLayout(this);
+        panel.setOrientation(android.widget.LinearLayout.VERTICAL);
+        int dp=(int)getResources().getDisplayMetrics().density;
+        panel.setPadding(16*dp,4*dp,16*dp,0);
+        EditText filter=new EditText(this);
+        filter.setHint("Search apps");
+        filter.setSingleLine(true);
+        panel.addView(filter);
+        android.widget.ListView list=new android.widget.ListView(this);
+        panel.addView(list,new android.widget.LinearLayout.LayoutParams(-1,getResources().getDisplayMetrics().heightPixels/2));
+        java.util.ArrayList<InstalledAppStore.Entry> rows=new java.util.ArrayList<>();
+        android.widget.ArrayAdapter<InstalledAppStore.Entry> adapter=
+            new android.widget.ArrayAdapter<InstalledAppStore.Entry>(this,android.R.layout.simple_list_item_1,rows){
+                @Override public android.view.View getView(int pos,android.view.View view,android.view.ViewGroup parent){
+                    android.widget.TextView label=(android.widget.TextView)super.getView(pos,view,parent);
+                    InstalledAppStore.Entry item=getItem(pos);
+                    label.setText((pinned.contains(item.pkg)?"★  ":"")+item.label);
+                    label.setSingleLine(true);
+                    label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                    label.setCompoundDrawablePadding(12*dp);
+                    try{
+                        android.graphics.drawable.Drawable icon=getPackageManager().getApplicationIcon(item.pkg);
+                        icon.setBounds(0,0,32*dp,32*dp);
+                        label.setCompoundDrawablesRelative(icon,null,null,null);
+                    }catch(PackageManager.NameNotFoundException|RuntimeException ex){
+                        label.setCompoundDrawablesRelative(null,null,null,null);
+                    }
+                    return label;
+                }
+            };
+        rows.addAll(all);
+        list.setAdapter(adapter);
+        filter.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int a,int b,int c){}
+            public void onTextChanged(CharSequence s,int a,int b,int c){}
+            public void afterTextChanged(android.text.Editable s){
+                String q=s.toString().trim().toLowerCase(java.util.Locale.ROOT);
+                rows.clear();
+                for(InstalledAppStore.Entry item:all)
+                    if(item.label.toLowerCase(java.util.Locale.ROOT).contains(q)||item.pkg.contains(q))rows.add(item);
+                adapter.notifyDataSetChanged();
+            }
+        });
+        AlertDialog.Builder builder=new AlertDialog.Builder(this).setView(panel)
+            .setTitle(manage?"Game Hub · Tap to pin or unpin":"Apps")
+            .setNegativeButton("Close",null);
+        if(!manage)builder.setNeutralButton("Default launcher",(d,w)->{
+            try{startActivity(new Intent(Settings.ACTION_HOME_SETTINGS));}
+            catch(RuntimeException ex){Toast.makeText(this,"Home settings unavailable",Toast.LENGTH_SHORT).show();}
+        });
+        AlertDialog dialog=builder.create();
+        drawer=dialog;
+        dialog.setOnDismissListener(d->{if(drawer==dialog)drawer=null;});
+        list.setOnItemClickListener((parent,view,pos,id)->{
+            if(handle==0||!identityUnlocked||destroyed||pos>=rows.size())return;
+            InstalledAppStore.Entry item=rows.get(pos);
+            String pkg=item.pkg;
+            if(!manage){
+                if(launchInstalledPackage(pkg)){
+                    if(pinned.contains(pkg)&&nativeAppOpened(handle,pkg)==0)
+                        getPreferences(MODE_PRIVATE).edit().putString("last_app",pkg).apply();
+                    dialog.dismiss();
+                }else Toast.makeText(this,"App is unavailable",Toast.LENGTH_SHORT).show();
+                return;
+            }
+            boolean remove=pinned.contains(pkg);
+            boolean saved=remove?InstalledAppStore.remove(this,pkg):InstalledAppStore.add(this,pkg,item.label);
+            if(!saved){Toast.makeText(this,"Could not save selection",Toast.LENGTH_SHORT).show();return;}
+            int status=remove?nativeUnpin(handle,pkg):nativeInstalledAdd(handle,pkg,item.label);
+            if(status!=0){
+                if(remove)InstalledAppStore.add(this,pkg,item.label);else InstalledAppStore.remove(this,pkg);
+                Toast.makeText(this,"Could not update Game Hub",Toast.LENGTH_SHORT).show();return;
+            }
+            if(remove){
+                pinned.remove(pkg);
+                if(pkg.equals(getPreferences(MODE_PRIVATE).getString("last_app",null)))
+                    getPreferences(MODE_PRIVATE).edit().remove("last_app").apply();
+            }else pinned.add(pkg);
+            adapter.notifyDataSetChanged();
+            wakeFrames();
+        });
+        dialog.show();
+        list.requestFocus();
     }
     private boolean launchInstalledPackage(String pkg){
         if(pkg==null||pkg.isEmpty())return false;
@@ -851,7 +1020,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         return true;
     }
     @Override protected void onDestroy(){
-        destroyed=true; stopFrames(); stopChime();
+        destroyed=true; pickerIo.shutdownNow(); if(drawer!=null)drawer.dismiss(); stopFrames(); stopChime();
         if(attached&&handle!=0){ voidDetach(); }
         if(handle!=0){
             int st=nativeDestroy(handle);
@@ -1105,6 +1274,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     }
 
     private void lockIdentity(String reason){
+        ++folderGeneration; ++pickerGeneration; if(drawer!=null)drawer.dismiss();
         resizeRoute=0;identityBusy=false;identityUnlocked=false;startupProfileName="";startupProfileId="";
         if(handle!=0){
             int st=nativeIdentityLocked(handle);
