@@ -71,8 +71,9 @@ final class Studio {
             if(request==PICK+2){
                 String type=host.getContentResolver().getType(uri);
                 Intent send=new Intent(Intent.ACTION_SEND).setType(type==null?"application/octet-stream":type)
-                    .putExtra(Intent.EXTRA_STREAM,uri).setClipData(ClipData.newRawUri("File",uri))
+                    .putExtra(Intent.EXTRA_STREAM,uri)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                send.setClipData(ClipData.newRawUri("File",uri));
                 host.startActivity(Intent.createChooser(send,"Share a copy"));return;
             }
             if(request==PICK){
