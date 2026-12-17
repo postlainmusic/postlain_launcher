@@ -9,3 +9,4 @@
 - A native push marked `[native-sanitize]` runs the host suite under ASan, LeakSanitizer and UBSan in a separate Debug directory in the existing job. Ordinary builds do not incur this step.
 - [apk-only] on a qualified main commit requests a signed APK artifact and suppresses production publication, retention and endpoint updates. [qualify-only] still skips CD entirely.
 - The Foundation probe exercises two offline Google taps and verifies challenge failure and process continuity.
+- UI regression uses tests/android_launcher with the emulator signing key only, including rotation, document metadata and launch intents.

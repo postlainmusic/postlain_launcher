@@ -633,6 +633,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
     const char* name=env->GetStringUTFChars(pkg,nullptr);
     if(!name)return PLF_OUT_OF_MEMORY;
     const auto status=r->installed.mark_opened(name);
+    if(status==PLF_OK)r->recent_file=false;
     env->ReleaseStringUTFChars(pkg,name);
     return status==PLF_OK&&r->ui&&!r->first?scene(*r):status;
 }
@@ -643,3 +644,52 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
 extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeNotificationCapability(JNIEnv*,jobject,jlong h,jboolean available){auto*r=reinterpret_cast<R*>(h);if(!r)return PLF_INVALID_ARGUMENT;const bool changed=r->notification_capability!=(available==JNI_TRUE);
  r->notification_capability=available==JNI_TRUE;
  return changed&&r->ui&&!r->first?scene(*r):PLF_OK;}
+
+extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeShelfIcon(
+    JNIEnv* env,jobject,jlong h,jint slot,jstring pkg,jintArray argb) {
+    auto* r=reinterpret_cast<R*>(h);
+    constexpr int side=96;
+    if(!r||!pkg||!argb||slot<0||slot>=4||size_t(slot)>=r->installed.entries().size()||
+       env->GetArrayLength(argb)!=side*side)return PLF_INVALID_ARGUMENT;
+    const char* name=env->GetStringUTFChars(pkg,nullptr);
+    if(!name)return PLF_OUT_OF_MEMORY;
+    const auto& current=r->installed.entries()[size_t(slot)].package_name;
+    const bool same=current==name;
+    env->ReleaseStringUTFChars(pkg,name);
+    if(!same)return PLF_NOT_FOUND;
+    try {
+        std::vector<jint> src(side*side);
+        std::vector<uint8_t> rgba(side*side*4);
+        env->GetIntArrayRegion(argb,0,side*side,src.data());
+        if(env->ExceptionCheck())return PLF_INTERNAL_ERROR;
+        for(size_t i=0;i<src.size();++i){
+            const auto p=uint32_t(src[i]);
+            rgba[i*4]=uint8_t(p>>16); rgba[i*4+1]=uint8_t(p>>8);
+            rgba[i*4+2]=uint8_t(p); rgba[i*4+3]=uint8_t(p>>24);
+        }
+        pxc_texture tex{};
+        tex.struct_size=sizeof(tex); tex.id=0x504c49434f4e00ull+uint64_t(slot);
+        tex.width=side; tex.height=side; tex.stride_bytes=side*4; tex.rgba8=rgba.data();
+        auto status=r->uapi->texture(r->ui,&tex);
+        if(status==PLF_OK)r->shelf_icons[size_t(slot)]=current;
+        return status;
+    }catch(const std::bad_alloc&){return PLF_OUT_OF_MEMORY;}
+}
+extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeContentOpened(
+    JNIEnv* env,jobject,jlong h,jstring uri){
+    auto* r=reinterpret_cast<R*>(h);
+    if(!r||!uri||r->first)return PLF_INVALID_ARGUMENT;
+    const char* raw=env->GetStringUTFChars(uri,nullptr);
+    if(!raw)return PLF_OUT_OF_MEMORY;
+    const auto status=r->lib.mark_opened(raw);
+    env->ReleaseStringUTFChars(uri,raw);
+    if(status!=PLF_OK)return status;
+    r->lib_dirty=true;
+    r->recent_file=true;
+    return scene(*r);
+}
+extern "C" JNIEXPORT void JNICALL Java_com_postlain_launcher_PostlainActivity_nativeRecentFile(
+    JNIEnv*,jobject,jlong h,jboolean file){
+    auto* r=reinterpret_cast<R*>(h);
+    if(r)r->recent_file=file==JNI_TRUE;
+}

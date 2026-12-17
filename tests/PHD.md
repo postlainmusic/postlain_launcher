@@ -4,5 +4,6 @@
 
 <!-- POSTLAIN-INVENTORY:START -->
 <!-- Generated file/directory names only; descriptions above are human-authored. -->
+- `android_launcher/`
 - `engineering_quality/`
 <!-- POSTLAIN-INVENTORY:END -->

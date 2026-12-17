@@ -1,0 +1,2 @@
+# Android launcher journey
+Offline instrumentation for a disposable API 34 emulator. Compiled outside of the Android product and signed only by the temporary test key. Checks a synthetic post-auth callback, document metadata, navigation, app chooser and orientation. No Google credential or entitlement is created.

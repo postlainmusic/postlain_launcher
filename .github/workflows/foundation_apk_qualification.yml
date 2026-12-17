@@ -19,6 +19,7 @@ on:
       - 'tools/automation/**'
       - 'tools/release/**'
       - 'tests/engineering_quality/**'
+      - 'tests/android_launcher/**'
       - '.github/workflows/foundation_apk_qualification.yml'
 
 permissions:
@@ -137,6 +138,7 @@ jobs:
           "$BT/aapt" dump badging /tmp/foundation.apk > /tmp/apk-badging.txt
           grep -Fq "package: name='com.postlain.launcher'" /tmp/apk-badging.txt
           sha256sum /tmp/foundation.apk
+          bash tests/android_launcher/build.sh "$SDK"
 
       - name: Prepare comprehensive runtime probe
         run: |
@@ -284,6 +286,23 @@ jobs:
           adb shell dumpsys package "$PKG" > "$E/package.txt"
           adb shell dumpsys meminfo "$PKG" > "$E/meminfo.txt" || true
           adb shell dumpsys activity activities > "$E/activities.txt" || true
+          # A separate disposable test package drives the post-authentication UI.
+          adb shell am force-stop "$PKG"
+          adb shell pm clear "$PKG"
+          adb shell svc wifi disable
+          adb shell svc data disable
+          adb shell settings put secure immersive_mode_confirmations confirmed
+          adb logcat -c
+          adb install -t /tmp/journey.apk
+          timeout 150 adb shell am instrument -w com.postlain.qualification/.LauncherJourney | tee "$E/journey.txt"
+          adb logcat -d -v brief > "$E/journey-log.txt"
+          for view in console personal library; do
+            adb pull "/sdcard/Android/data/$PKG/files/$view.png" "$E/$view.png" || true
+          done
+          grep -Fq 'journey=PASS' "$E/journey.txt" || { grep -A 25 'POSTLAIN-Journey' "$E/journey-log.txt" || true; fail "Launcher journey"; }
+          fatal_check journey
+          adb uninstall com.postlain.qualification
+          adb shell pm clear "$PKG"
           echo PASS | tee "$E/result.txt"
           PROBE
           chmod +x /tmp/foundation-probe.sh

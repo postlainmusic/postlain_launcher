@@ -56,7 +56,7 @@ final class ProductUpdateManager {
   long version=e.getLong("version"),size=e.getLong("byte_size"),digest=e.getLong("digest"),minimumAbi=e.getLong("minimum_abi");
   long channel=e.getLong("channel"),capabilities=e.getLong("capabilities"),brand=e.getLong("protected_brand_id");
   int kind=e.getInt("kind");String sha=e.getString("sha256").toLowerCase(Locale.ROOT),signature=e.getString("signature");
-  if(!PRODUCT_ID.equals(id)||!"postlain".equals(issuer)||version<=current||size<=0||digest<=0||minimumAbi>abi||kind!=2||
+  if(!PRODUCT_ID.equals(id)||!"postlain".equals(issuer)||version<=0||size<=0||digest<=0||minimumAbi>abi||kind!=2||
      channel<1||channel>3||capabilities!=0||brand!=0||sha.length()!=64||!sha.matches("[0-9a-f]{64}"))
     throw new SecurityException("release policy");
   StringBuilder o=new StringBuilder(640);o.append("POSTLAIN-CATALOG-ENTRY-V1\n");

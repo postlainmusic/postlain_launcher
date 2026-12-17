@@ -336,3 +336,6 @@ Added Android HOME entry and Home routing, Apps search, Game Hub pin management 
 
 ## 2026-12-17 | Android sign-in tap recovery
 144 called Vibrator before dispatching the pending Google request without a VIBRATE grant. Replace direct vibration with optional view feedback and contain Credential Manager startup errors on the UI executor. Exercise offline tap and retry in the emulator, with a PID continuity check. This probe does not exchange a real Google credential.
+
+## 2026-12-17 | Integrated Android launcher journey
+Home includes four pinned application slots and inbox. Library filtering, ordering and successful intent handoff share one native model. Profile cache is bound to the server subject. Device conflicts can enter transfer before sign-in. Catalog and module work no longer queues ahead of authentication. Added an isolated emulator-only instrumentation suite for post-authentication UI with no credentials or production test switch. Host tests 128/128. Google credential exchange on a physical device remains separate.

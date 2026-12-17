@@ -165,7 +165,7 @@ static int exercise(unsigned width, unsigned height) {
             return 8;
         r.first = false;
         for (auto [key, target] : std::vector<std::pair<unsigned, unsigned>>{
-                 {20, 2}, {21, 3}, {22, 4}, {31, 6}, {34, 7}, {73, 5}, {7103, 1}, {7105, 1}, {70, 1}}) {
+                 {35, 8}, {20, 2}, {21, 3}, {22, 4}, {31, 6}, {34, 7}, {73, 5}, {7103, 1}, {7105, 1}, {70, 1}}) {
             OK(r.napi->enter_root(r.nav, 1));
             OK(scene(r));
             auto mode = r.mode;
@@ -178,6 +178,41 @@ static int exercise(unsigned width, unsigned height) {
             r.mode = mode;
             r.command = 0;
         }
+
+        // Uploaded icons, label actions and the app each point to the same package.
+        OK(r.napi->enter_root(r.nav, 1));
+        std::array<uint8_t,16> icon{};
+        icon.fill(255);
+        for(size_t slot=0;slot<4;++slot){
+            pxc_texture t{};t.struct_size=sizeof(t);t.id=0x504c49434f4e00ull+slot;
+            t.width=2;t.height=2;t.stride_bytes=8;t.rgba8=icon.data();
+            OK(r.uapi->texture(r.ui,&t));
+            r.shelf_icons[slot]=r.installed.entries()[slot].package_name;
+        }
+        OK(scene(r));
+        OK(check_bounds(r));
+        for(size_t slot=0;slot<4;++slot){
+            for(auto key:{kShelf+slot,kShelfIcon+slot}){
+                OK(tap(key));
+                if(r.command!=7||r.launch_package!=r.shelf_icons[slot])return 57;
+                r.command=0;
+            }
+        }
+        OK(r.napi->push(r.nav,2));
+        OK(scene(r));
+        OK(tap(kSort));
+        if(r.library_sort!=1)return 58;
+        OK(tap(kKeyOpen));
+        if(r.command!=3||r.open_uri!="content://doc/0"||r.lib.continue_entry())return 59;
+        r.command=0;
+        OK(tap(kFilter));
+        if(!library_order(r).empty())return 60;
+        for(int i=0;i<5;++i)OK(tap(kFilter));
+        if(library_order(r).size()!=15)return 61;
+        OK(tap(kFilter));
+        OK(tap(kSort));
+        OK(tap(kSort));
+        if(r.library_kind!=-1||r.library_sort!=0)return 62;
 
         for (unsigned route : {1, 2, 3, 4, 5, 6, 7, 8, 1, 6, 7, 2, 1}) {
             std::cout << (console ? "Console " : "Personal ") << route << std::endl;
@@ -217,6 +252,9 @@ static int exercise(unsigned width, unsigned height) {
                 if (r.game_page != 0) return 54;
             }
             if (route == 5) {
+                OK(tap(kAccount)); if(r.command!=16)return 63;
+                OK(tap(kUpdate)); if(r.command!=17)return 64;
+                r.command=0;
                 OK(apply_settings_item(r, 3));
                 if (!r.a11y.reduced_motion)
                     return 10;

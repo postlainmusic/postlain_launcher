@@ -46,6 +46,7 @@ public final class PostlainNativeIdentityClient {
     store.write("postlain_device_hash",identity.getBytes(StandardCharsets.US_ASCII));
     return identity;
   }
+  private static final class DeviceTransferRequired extends Exception {}
   private static JSONObject call(String route,JSONObject data,String bearer) throws Exception {
     if(!route.matches("[a-z/]+"))throw new SecurityException("Bad path");
     URL url=new URL(ROOT+route);
@@ -72,6 +73,7 @@ public final class PostlainNativeIdentityClient {
         Arrays.fill(encoded,(byte)0);
       }else connection.setRequestMethod("GET");
       int status=connection.getResponseCode();
+      if(status==409&&"login".equals(route))throw new DeviceTransferRequired();
       if(status<200||status>=300)throw new SecurityException("POSTLAIN HTTP "+status);
       if(connection.getContentType()==null||
          !connection.getContentType().toLowerCase(Locale.ROOT).startsWith("application/json"))
@@ -117,7 +119,8 @@ public final class PostlainNativeIdentityClient {
               store.write("postlain_native_subject",subject.getBytes(StandardCharsets.UTF_8));
               verifiedAvatarUri=avatarUri;
               result.success(subject);
-            }catch(Exception ignored){result.error(4);}
+            }catch(DeviceTransferRequired conflict){result.error(8);}
+            catch(Exception ignored){result.error(4);}
           }),
           new PostlainGoogleSignIn.Result(){
             public void success(String subject){
@@ -168,10 +171,11 @@ public final class PostlainNativeIdentityClient {
     worker.execute(()->{
       try {
         JSONObject response=call("profile",null,currentBearer());
+        if(!response.getString("subject").equals(new String(store.read("postlain_native_subject"),StandardCharsets.UTF_8)))throw new SecurityException("Profile subject");
         String username=response.isNull("username")?"":response.optString("username","");
         if(!username.isEmpty()){
           if(!username.matches("[A-Za-z0-9_]{3,24}"))throw new SecurityException("Profile");
-          finishProfile();
+          finishProfile(username);
         }
         callbackExecutor.execute(()->callback.success(username));
       } catch(Exception ignored) {
@@ -191,7 +195,7 @@ public final class PostlainNativeIdentityClient {
         String accepted=response.getString("username");
         if(!normalized.equals(accepted)||!response.optBoolean("immutable",false))
           throw new SecurityException("Username");
-        finishProfile();
+        finishProfile(accepted);
         callbackExecutor.execute(()->callback.success(accepted));
       } catch(Exception ignored) {
         callbackExecutor.execute(()->callback.error("username_unavailable"));
@@ -313,11 +317,25 @@ public final class PostlainNativeIdentityClient {
   public void clearLocalIdentity() {
     store.delete("postlain_native_bearer");
     store.delete("postlain_native_subject");
+    store.delete("postlain_display_profile");
     store.delete("postlain_profile_pending");
     store.delete("postlain_native_lease");
     store.delete("postlain_native_lease_kid");
   }
-  private void finishProfile() throws Exception {
+  public String[] localProfile() {
+    try {
+      if(!hasLocalIdentity())return null;
+      String id=new String(store.read("postlain_native_subject"),StandardCharsets.UTF_8);
+      byte[] saved=store.read("postlain_display_profile");
+      JSONObject cached=saved==null?new JSONObject():new JSONObject(new String(saved,StandardCharsets.UTF_8));
+      return new String[]{id,id.equals(cached.optString("id"))?cached.optString("name",""):""};
+    }catch(Exception ignored){return null;}
+  }
+  private void finishProfile(String username) throws Exception {
+    byte[] current=store.read("postlain_native_subject");
+    if(current==null)throw new SecurityException("Missing subject");
+    store.write("postlain_display_profile",new JSONObject().put("id",new String(current,StandardCharsets.UTF_8))
+        .put("name",username).toString().getBytes(StandardCharsets.UTF_8));
     byte[] pending=store.read("postlain_profile_pending");
     if(pending==null)return;
     byte[] subject=store.read("postlain_native_subject");

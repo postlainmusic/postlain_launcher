@@ -66,6 +66,10 @@ struct R {
     bool high_contrast = false;
     postlain::product::ContentLibrary lib{};
     size_t page = 0, game_page = 0, workspace_page = 0;
+    int library_kind = -1;
+    int library_sort = 0;
+    bool recent_file = false;
+    std::array<std::string,4> shelf_icons{};
     bool entry_down = false;
     std::string open_uri{};
     bool lib_dirty = false;
@@ -377,12 +381,28 @@ void pager(std::vector<pfu_element>& e, const postlain::product::Page& pg, float
         e.push_back(el(kNext, 1, PXC_COMPONENT_BUTTON, kFocusable, .52f * W, .89f * H, .40f * W,
                        .085f * H, "Next"));
 }
+constexpr uint64_t kShelf = 7300, kShelfIcon = 7310, kSort = 7320, kFilter = 7321,
+                   kAccount = 7322, kUpdate = 7323, kPin = 7324;
+std::vector<size_t> library_order(const R& r) {
+    auto ids = r.library_kind < 0 ? r.lib.search("") :
+        r.lib.filter(static_cast<postlain::product::ContentKind>(r.library_kind));
+    const auto& files = r.lib.entries();
+    if (r.library_sort == 1)
+        std::stable_sort(ids.begin(), ids.end(), [&](size_t a, size_t b) {
+            return files[a].title < files[b].title;
+        });
+    if (r.library_sort == 2)
+        std::stable_sort(ids.begin(), ids.end(), [&](size_t a, size_t b) {
+            return files[a].opened_seq > files[b].opened_seq;
+        });
+    return ids;
+}
 void library_elements(R& r, std::vector<pfu_element>& e, std::vector<std::string>& text) {
     using namespace postlain::product;
     const Layout l = current_layout(r);
     const float W = float(r.w), H = float(r.h);
     const auto& all = r.lib.entries();
-    const auto order = r.lib.search(r.search_query);
+    const auto order = library_order(r);
     const auto unified = r.search.query(
         r.search_query, r.lib, r.mode == ModePreference::Console ? Mode::Console : Mode::Personal);
     const bool searching = !r.search_query.empty();
@@ -400,15 +420,22 @@ void library_elements(R& r, std::vector<pfu_element>& e, std::vector<std::string
                    ? "No results for " + r.search_query
                    : std::to_string(unified.size()) + " result(s) for " + r.search_query)
             : (all.empty() ? "No content yet. Add a file; nothing is scanned automatically."
-                           : std::to_string(all.size()) + " item(s), page " +
+                           : std::to_string(order.size()) + " / " + std::to_string(all.size()) + " items, page " +
                                  std::to_string(pg.page + 1) + "/" + std::to_string(pg.pages));
     e.push_back(el_s(61, 1, PXC_COMPONENT_LABEL, PXC_VISIBLE, l.margin, .103f * H, usable, .065f * H,
                      keep(text, ascii_label(status, label_chars(usable)))));
-    const float bw = usable / 3.f - 6.f, by = .18f * H, bh = std::max(34.f, .07f * H);
+    const float step = usable / (searching ? 3.f : 5.f);
+    const float bw = step - 4.f, by = .18f * H, bh = .085f * H;
+    if (!searching) {
+        constexpr const char* kinds[] = {"All", "Other", "Video", "Music", "Images", "Games", "Docs"};
+        constexpr const char* sorts[] = {"Newest", "A-Z", "Recent"};
+        e.push_back(el(kFilter, 1, PXC_COMPONENT_BUTTON, kFocusable, l.margin + 2*step, by, bw, bh, kinds[r.library_kind+1]));
+        e.push_back(el(kSort, 1, PXC_COMPONENT_BUTTON, kFocusable, l.margin + 3*step, by, bw, bh, sorts[r.library_sort]));
+    }
     e.push_back(el(kKeyAdd, 1, PXC_COMPONENT_BUTTON, kFocusable, l.margin, by, bw, bh, "Add"));
-    e.push_back(el(kKeyMore, 1, PXC_COMPONENT_BUTTON, kFocusable, l.margin + usable / 3.f, by, bw,
+    e.push_back(el(kKeyMore, 1, PXC_COMPONENT_BUTTON, kFocusable, l.margin + step, by, bw,
                    bh, r.search_query.empty() ? "Search" : "Clear search"));
-    e.push_back(el(62, 1, PXC_COMPONENT_BUTTON, kFocusable, l.margin + 2 * usable / 3.f, by, bw, bh,
+    e.push_back(el(62, 1, PXC_COMPONENT_BUTTON, kFocusable, l.margin + usable - step, by, bw, bh,
                    "Back"));
     const float cell = usable / float(l.columns);
     for (size_t i = 0; i < pg.count; ++i) {
@@ -430,7 +457,7 @@ void library_elements(R& r, std::vector<pfu_element>& e, std::vector<std::string
                              l.row_height - 6,
                              keep(text, ascii_label(entry.title, label_chars(ow)))));
             e.push_back(el(kKeyRemove + i, 1, PXC_COMPONENT_BUTTON, kFocusable, x + cell * .78f, y,
-                           rw, l.row_height - 6, "Del"));
+                           rw, l.row_height - 6, "Remove"));
         }
     }
 }
@@ -608,7 +635,11 @@ void settings_elements(R& r, std::vector<pfu_element>& e, std::vector<std::strin
     if (settings_entries(console ? Mode::Console : Mode::Personal, entries) != 4u)
         return;
     e.push_back(
-        el(90, 1, PXC_COMPONENT_LABEL, PXC_VISIBLE, l.margin, .05f * H, usable, 40, "Settings"));
+        el(90, 1, PXC_COMPONENT_LABEL, PXC_VISIBLE, l.margin, .05f * H, usable*.34f, .10f*H, "Settings"));
+    e.push_back(el(kAccount,1,PXC_COMPONENT_BUTTON,kFocusable,l.margin+usable*.37f,.05f*H,
+                   usable*.30f,.10f*H,"POSTLAIN ID"));
+    e.push_back(el(kUpdate,1,PXC_COMPONENT_BUTTON,kFocusable,l.margin+usable*.70f,.05f*H,
+                   usable*.30f,.10f*H,"Updates"));
     for (uint32_t i = 0; i < 4; ++i) {
         const char* names[] = {"Mode", "UI scale", "High contrast", "Reduced motion"};
         const float y = .20f * H + i * .14f * H;
@@ -729,7 +760,7 @@ plf_status controller_intent(R& r, postlain::product::ControllerAction action) {
         const Layout l = current_layout(r);
         const auto count =
             r.search_query.empty()
-                ? r.lib.search(r.search_query).size()
+                ? library_order(r).size()
                 : r.search
                       .query(r.search_query, r.lib,
                              r.mode == ModePreference::Console ? Mode::Console : Mode::Personal)
@@ -780,8 +811,38 @@ void home_elements(R& r, std::vector<pfu_element>& e, std::vector<std::string>& 
     const char* names[] = {
         "Library",    "Game Hub", "Universal Hub", "Workspace",
         "Technology", "Settings", "Search",        console ? "Personal" : "Console", "Apps"};
-    e.push_back(el(10, 1, PXC_COMPONENT_LABEL, PXC_VISIBLE, console ? .06f * W : .07f * W, .07f * H,
-                   console ? .32f * W : .86f * W, console ? .12f * H : .085f * H, "POSTLAIN"));
+    const float left=console?.06f*W:.07f*W;
+    const float usable=W-2*left;
+    e.push_back(el(10,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,left,.042f*H,
+                   console?.24f*W:.48f*W,console?.098f*H:.057f*H,"POSTLAIN"));
+    e.push_back(el(kKeyNotifications,1,PXC_COMPONENT_BUTTON,kFocusable,
+                   console?.32f*W:.60f*W,.047f*H,console?.15f*W:.33f*W,
+                   console?.083f*H:.05f*H,"Inbox"));
+    const auto& pins=r.installed.entries();
+    const float y=console?.169f*H:.117f*H;
+    const float h=console?.132f*H:.091f*H;
+    if(pins.empty()){
+        e.push_back(el_s(7325,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,left,y,
+            usable*.59f,h,keep(text,ascii_label(r.profile_name.empty()?
+                (console?"Console":"Personal"):"@"+r.profile_name,24))));
+        e.push_back(el(kPin,1,PXC_COMPONENT_BUTTON,kFocusable,left+usable*.62f,y,
+            usable*.38f,h,"Pin apps"));
+    }else{
+        const float step=usable/4.f;
+        for(size_t i=0;i<std::min<size_t>(4,pins.size());++i){
+            float x=left+step*i, w=step-.012f*W;
+            const bool hasIcon=r.shelf_icons[i]==pins[i].package_name;
+            if(hasIcon){
+                const float side=std::min(h*(console?.88f:.61f),w*(console?.34f:.88f));
+                e.push_back(el(kShelfIcon+i,1,PXC_COMPONENT_BUTTON,kFocusable,
+                    console?x:x+(w-side)*.5f,console?y+(h-side)*.5f:y,side,side,""));
+                if(console){x+=side+.006f*W;w-=side+.006f*W;}
+            }
+            const float top=hasIcon&&!console?.63f*h:0.f;
+            e.push_back(el_s(kShelf+i,1,PXC_COMPONENT_BUTTON,kFocusable,x,y+top,w,h-top,
+                keep(text,ascii_label(pins[i].label,console?17:11))));
+        }
+    }
     for (const auto& tile : home_tiles(console ? Mode::Console : Mode::Personal)) {
         const auto index = static_cast<size_t>(tile.action);
         auto item = el(keys[index], 1, PXC_COMPONENT_BUTTON, kFocusable, tile.x * W, tile.y * H,
@@ -789,8 +850,8 @@ void home_elements(R& r, std::vector<pfu_element>& e, std::vector<std::string>& 
         item.style_id = tile.action == HomeAction::Gaming ? 3 : 4;
         e.push_back(item);
     }
-    const auto* app = r.installed.continue_game();
     const auto* content = r.lib.continue_entry();
+    const auto* app = r.recent_file && content ? nullptr : r.installed.continue_game();
     if (app || content) {
         const auto& title = app ? app->label : content->title;
         e.push_back(el_s(app ? kRecentApp : kKeyContinue, 1, PXC_COMPONENT_BUTTON, kFocusable,
@@ -908,8 +969,8 @@ plf_status scene(R& r) {
     pxc_style startupQuiet{};
     startupQuiet.struct_size = sizeof(startupQuiet);
     startupQuiet.token_id = 4;
-    startupQuiet.color_start = 0xFFFFFF22u;
-    startupQuiet.color_end = 0xFFFFFF08u;
+    startupQuiet.color_start = r.first ? 0xFFFFFF22u : (r.high_contrast ? 0x03050DFFu : 0x182342DAu);
+    startupQuiet.color_end = r.first ? 0xFFFFFF08u : (r.high_contrast ? 0x03050DFFu : 0x12142BB8u);
     startupQuiet.gradient_angle = .2f;
     startupQuiet.highlight = .10f;
     startupQuiet.shadow = .10f;
@@ -972,6 +1033,20 @@ plf_status scene(R& r) {
         m.rgba = 0xffffffffu;
         m.opacity = 1.f;
         s = r.uapi->material(r.ui, &m);
+    }
+    if (s == PLF_OK && !r.first) {
+        for(const auto& item:e) {
+            if(item.key<kShelfIcon||item.key>=kShelfIcon+4)continue;
+            pfu_material icon{};
+            icon.struct_size=sizeof(icon);
+            icon.key=item.key;
+            icon.texture_id=0x504c49434f4e00ull+item.key-kShelfIcon;
+            icon.rgba=0xffffffffu;
+            icon.opacity=1.f;
+            icon.corner_radius=item.height*.22f;
+            s=r.uapi->material(r.ui,&icon);
+            if(s!=PLF_OK)return s;
+        }
     }
     if (s == PLF_OK && startup_state) {
         for (const auto& d : startup_state->elements) {
@@ -1119,7 +1194,7 @@ namespace {
 bool is_node(R& r,uint64_t key,uint64_t node){uint64_t n=0;return r.uapi->node_for_key(r.ui,key,&n)==PLF_OK&&n==node;}
 bool open_entry(R& r,const postlain::product::LibraryEntry& entry){
     r.open_uri=entry.uri;r.command=3;
-    if(r.lib.mark_opened(entry.uri)==PLF_OK)r.lib_dirty=true;
+    // Record Continue only after Android accepts the content intent.
     return true;
 }
 // Returns PLF_NOT_FOUND when the node does not belong to the Library/Continue controls.
@@ -1134,7 +1209,7 @@ plf_status handle_library_action(R& r,uint64_t node){
     }
     if(route.current_route!=2)return PLF_NOT_FOUND;
     const Layout l=current_layout(r);
-    const auto order=r.lib.search(r.search_query);
+    const auto order=library_order(r);
     const Page pg=paginate(order.size(),l.per_page(),r.page);
     for(size_t i=0;i<pg.count;++i){
         const bool open=is_node(r,kKeyOpen+i,node);
@@ -1183,6 +1258,23 @@ plf_status drain_activation(R* r){
         if(!r->first&&event.kind==PXC_ACTION_ACTIVATE){
             r->haptic_pending=true;
             if(r->shown_tip!=postlain::product::Tip::None)r->tip_seen=postlain::product::mark_seen(r->tip_seen,r->shown_tip);
+            if(is_node(*r,kFilter,event.node)){
+                r->library_kind=r->library_kind==5?-1:r->library_kind+1;
+                r->page=0;return scene(*r);
+            }
+            if(is_node(*r,kSort,event.node)){
+                r->library_sort=(r->library_sort+1)%3;
+                r->page=0;return scene(*r);
+            }
+            if(is_node(*r,kAccount,event.node)){r->command=16;return PLF_OK;}
+            if(is_node(*r,kUpdate,event.node)){r->command=17;return PLF_OK;}
+            if(is_node(*r,kPin,event.node)){r->command=13;return PLF_OK;}
+            for(size_t i=0;i<std::min<size_t>(4,r->installed.entries().size());++i){
+                if(is_node(*r,kShelf+i,event.node)||is_node(*r,kShelfIcon+i,event.node)){
+                    r->launch_package=r->installed.entries()[i].package_name;
+                    r->command=7;return PLF_OK;
+                }
+            }
             if(is_node(*r,kRecentApp,event.node)){
                 const auto* app=r->installed.continue_game();
                 if(app){r->launch_package=app->package_name;r->command=7;}

@@ -87,6 +87,41 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     // Process/Activity-local marker. Persistent boot count is crash-loop evidence across launches,
     // never a substitute for knowing whether this Activity already marked its one attempt.
     private ExecutorService identityIo;
+    private final ExecutorService updateIo=Executors.newSingleThreadExecutor();
+    private int shelfRevision;
+    private native int nativeShelfIcon(long h,int slot,String pkg,int[] pixels);
+    private native int nativeContentOpened(long h,String uri);
+    private native void nativeRecentFile(long h,boolean file);
+
+    private void refreshShelf(){
+        final int revision=++shelfRevision;
+        final long session=handle;
+        pickerIo.execute(()->{
+            java.util.List<InstalledAppStore.Entry> pins=InstalledAppStore.load(this);
+            int count=Math.min(4,pins.size());
+            int[][] pixels=new int[count][];
+            for(int i=0;i<count;i++){
+                Bitmap icon=null;
+                try{
+                    android.graphics.drawable.Drawable art=getPackageManager().getApplicationIcon(pins.get(i).pkg).mutate();
+                    icon=Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888);
+                    art.setBounds(0,0,96,96);
+                    art.draw(new Canvas(icon));
+                    pixels[i]=new int[96*96];
+                    icon.getPixels(pixels[i],0,96,0,0,96,96);
+                }catch(PackageManager.NameNotFoundException|RuntimeException unavailable){
+                    pixels[i]=null;
+                }finally{if(icon!=null)icon.recycle();}
+            }
+            mainHandler.post(()->{
+                if(destroyed||handle==0||handle!=session||revision!=shelfRevision)return;
+                boolean changed=false;
+                for(int i=0;i<count;i++)if(pixels[i]!=null)
+                    changed|=nativeShelfIcon(handle,i,pins.get(i).pkg,pixels[i])==0;
+                if(changed&&nativeCurrentRoute(handle)==1){nativeRefreshLibrary(handle);wakeFrames();}
+            });
+        });
+    }
     private PostlainNativeIdentityClient identityClient;
     private PostlainPermissionCenter permissionCenter;
     private boolean permissionBootstrap;
@@ -177,7 +212,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         identityClient=new PostlainNativeIdentityClient(this,identityIo,androidx.core.content.ContextCompat.getMainExecutor(this));
         permissionCenter=new PostlainPermissionCenter(this);
         qrScanner=new PostlainQrScanner(this);
-        distribution=new DistributionCoordinator(this,identityIo,androidx.core.content.ContextCompat.getMainExecutor(this),new DistributionCoordinator.NativeTransaction(){
+        distribution=new DistributionCoordinator(this,updateIo,androidx.core.content.ContextCompat.getMainExecutor(this),new DistributionCoordinator.NativeTransaction(){
             @Override public int begin(String id,String objectKey,String targetDirectory,long version,long size,long digest,long minimumAbi,int kind,long capabilities,String sha256,long platformAbi){
                 return handle==0?1:nativeDistributionBegin(handle,id,objectKey,targetDirectory,version,size,digest,minimumAbi,kind,capabilities,sha256,platformAbi);
             }
@@ -186,8 +221,8 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             }
             @Override public void abort(){if(handle!=0)nativeDistributionAbort(handle);}
         });
-        productUpdates=new ProductUpdateManager(this,identityIo,androidx.core.content.ContextCompat.getMainExecutor(this),distribution);
-        moduleUpdates=new ModuleAutoUpdateManager(this,identityIo,distribution);
+        productUpdates=new ProductUpdateManager(this,updateIo,androidx.core.content.ContextCompat.getMainExecutor(this),distribution);
+        moduleUpdates=new ModuleAutoUpdateManager(this,updateIo,distribution);
         restoreIdentityLease();
         // Production builds opportunistically check the signed catalog after startup.
         // Android still owns the final install-consent UI for sideloaded updates.
@@ -290,7 +325,12 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private void checkForProductUpdate(boolean automatic){
         if(productUpdates==null||destroyed)return;
         productUpdates.checkAndInstall(false,(available,reason)->{
-            if(!available){Log.i(TAG,"product update: "+reason);return;}
+            if(destroyed||isFinishing())return;
+            if(!available){
+                Log.i(TAG,"product update: "+reason);
+                if(!automatic)Toast.makeText(this,"up to date".equals(reason)?"Up to date":"Cannot verify update right now",Toast.LENGTH_LONG).show();
+                return;
+            }
             if(!automatic){
                 new AlertDialog.Builder(this).setTitle("POSTLAIN update")
                     .setMessage("A verified POSTLAIN update is ready.")
@@ -368,8 +408,11 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         for(InstalledAppStore.Entry e:InstalledAppStore.load(this))nativeInstalledAdd(handle,e.pkg,e.label);
         String lastApp=getPreferences(MODE_PRIVATE).getString("last_app",null);
         if(lastApp!=null)nativeAppOpened(handle,lastApp);
+        nativeRecentFile(handle,getPreferences(MODE_PRIVATE).getBoolean("recent_file",false));
+        refreshShelf();
         if(identityUnlocked){
-            int verified=nativeIdentityVerified(handle);
+            int verified=nativeIdentityProfile(handle,startupProfileName,startupProfileId);
+            if(verified==0)verified=nativeIdentityVerified(handle);
             if(verified==0&&resizeRoute!=0)verified=nativeRestoreRoute(handle,resizeRoute);
             if(verified!=0){fail("restore native identity",verified);return;}
         }
@@ -512,12 +555,33 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         if(command==10){beginIdentityTransfer();return;}
         if(command==11){receiveIdentityTransfer();return;}
         if(command==12){signOutIdentity();return;}
+        if(command==16){
+            new AlertDialog.Builder(this).setTitle("POSTLAIN ID")
+                .setMessage((startupProfileName.isEmpty()?"":"@"+startupProfileName+"\n\n")+startupProfileId)
+                .setPositiveButton("Close",null).setNeutralButton("Refresh profile",(d,w)->refreshProfile()).show();
+            return;
+        }
+        if(command==17){
+            new AlertDialog.Builder(this).setTitle("POSTLAIN Launcher "+BuildConfig.VERSION_NAME)
+                .setItems(new String[]{"Check for updates","Check module updates","Default launcher","System settings"},(d,w)->{
+                    if(destroyed||handle==0)return;
+                    if(w==0){checkForProductUpdate(false);return;}
+                    if(w==1){
+                        moduleUpdates.check(nativePlatformAbi(handle));
+                        Toast.makeText(this,"Checking modules",Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    try{startActivity(new Intent(w==2?Settings.ACTION_HOME_SETTINGS:Settings.ACTION_SETTINGS));}
+                    catch(RuntimeException missing){Toast.makeText(this,"Settings unavailable",Toast.LENGTH_SHORT).show();}
+                }).setNegativeButton("Close",null).show();
+            return;
+        }
         if(command==14){requestGamingOverlay();return;}
         if(command==13||command==15){showApps(command==13);return;}
         if(command==7){
             String pkg=nativeTakeLaunchPackage(handle);
             if(pkg!=null&&launchInstalledPackage(pkg)){
-                if(nativeAppOpened(handle,pkg)==0)getPreferences(MODE_PRIVATE).edit().putString("last_app",pkg).apply();
+                if(nativeAppOpened(handle,pkg)==0)getPreferences(MODE_PRIVATE).edit().putString("last_app",pkg).putBoolean("recent_file",false).apply();
             }else Toast.makeText(this,"Game is not launchable",Toast.LENGTH_SHORT).show();
             return;
         }
@@ -534,7 +598,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
                     .setPositiveButton("Search",(d,w)->{
                         if(handle==0)return;
                         int st=nativeSearch(handle,input.getText().toString());
-                        if(st!=0)fail("search",st);else handleProductAction();
+                        if(st!=0)Toast.makeText(this,"Shorten your search",Toast.LENGTH_SHORT).show();else handleProductAction();
                     }).setNegativeButton("Cancel",null).show();
                 return;
             }
@@ -885,7 +949,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             if(!manage){
                 if(launchInstalledPackage(pkg)){
                     if(pinned.contains(pkg)&&nativeAppOpened(handle,pkg)==0)
-                        getPreferences(MODE_PRIVATE).edit().putString("last_app",pkg).apply();
+                        getPreferences(MODE_PRIVATE).edit().putString("last_app",pkg).putBoolean("recent_file",false).apply();
                     dialog.dismiss();
                 }else Toast.makeText(this,"App is unavailable",Toast.LENGTH_SHORT).show();
                 return;
@@ -904,6 +968,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
                     getPreferences(MODE_PRIVATE).edit().remove("last_app").apply();
             }else pinned.add(pkg);
             adapter.notifyDataSetChanged();
+            refreshShelf();
             wakeFrames();
         });
         dialog.show();
@@ -939,6 +1004,12 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             open.setDataAndType(uri,getContentResolver().getType(uri));
             open.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivity(open);
+            if(nativeContentOpened(handle,uri.toString())==0){
+                SharedPreferences.Editor prefs=getPreferences(MODE_PRIVATE).edit().putBoolean("recent_file",true);
+                String updated=nativeTakeLibrary(handle);
+                if(updated!=null)prefs.putString("library",updated);
+                prefs.apply();
+            }
         }catch(RuntimeException ex){Toast.makeText(this,"No compatible app or access was revoked",Toast.LENGTH_SHORT).show();}
     }
 
@@ -1021,7 +1092,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         return true;
     }
     @Override protected void onDestroy(){
-        destroyed=true; pickerIo.shutdownNow(); if(drawer!=null)drawer.dismiss(); stopFrames(); stopChime();
+        destroyed=true; updateIo.shutdownNow(); pickerIo.shutdownNow(); if(drawer!=null)drawer.dismiss(); stopFrames(); stopChime();
         if(attached&&handle!=0){ voidDetach(); }
         if(handle!=0){
             int st=nativeDestroy(handle);
@@ -1056,13 +1127,38 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         // POSTLAIN ID is the account identity itself. A locally persisted subject
         // may restore the identity gate; entitlement is evaluated separately by
         // the feature/distribution path that actually requires it.
+        String[] profile=identityClient.localProfile();
+        if(profile==null)return;
+        startupProfileId=profile[0];
+        startupProfileName=profile[1];
         unlockVerifiedIdentity("local-postlain-id");
+    }
+
+    private void refreshProfile(){
+        if(!identityUnlocked||identityBusy||identityClient==null)return;
+        identityBusy=true;
+        identityClient.profile(new PostlainNativeIdentityClient.Result(){
+            public void success(String username){
+                identityBusy=false;
+                if(destroyed||!identityUnlocked||handle==0)return;
+                startupProfileName=username;
+                nativeIdentityProfile(handle,username,startupProfileId);
+                nativeRefreshLibrary(handle);
+                wakeFrames();
+                Toast.makeText(PostlainActivity.this,"Profile updated",Toast.LENGTH_SHORT).show();
+            }
+            public void error(String reason){
+                identityBusy=false;
+                if(!destroyed)Toast.makeText(PostlainActivity.this,"Profile unavailable",Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     private void startIdentitySignIn(){
         if(identityBusy||identityUnlocked||identityClient==null)return;
         identityBusy=true;
         Log.i(TAG,"POSTLAIN_GOOGLE_REQUEST");
+        Toast.makeText(this,"Đang kết nối Google…",Toast.LENGTH_SHORT).show();
         try{
             requestGoogleIdentity();
         }catch(RuntimeException | LinkageError unavailable){
@@ -1094,18 +1190,31 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         EditText input=new EditText(this);
         input.setSingleLine(true);
         input.setHint("3-24 letters, numbers or _");
-        new AlertDialog.Builder(this)
-            .setTitle("Choose your POSTLAIN username")
-            .setMessage("Your username is unique and cannot be changed later.")
-            .setView(input)
-            .setCancelable(false)
-            .setPositiveButton("Continue",(d,w)->identityClient.enrollUsername(
-                input.getText().toString().trim(),new PostlainNativeIdentityClient.Result(){
-                    @Override public void success(String accepted){startupProfileName=accepted;finishGoogleIdentity();}
-                    @Override public void error(String reason){identityFailed(reason);}
-                }))
-            .setNegativeButton("Cancel",(d,w)->{identityBusy=false;completePendingHostAction(HOST_ACTION_GOOGLE_SIGN_IN,false);})
+        AlertDialog dialog=new AlertDialog.Builder(this)
+            .setTitle("Tên người dùng POSTLAIN")
+            .setMessage("Tên này là duy nhất và không thể đổi sau khi xác nhận.")
+            .setView(input).setCancelable(false)
+            .setPositiveButton("Tiếp tục",null)
+            .setNegativeButton("Hủy",(d,w)->{identityBusy=false;completePendingHostAction(HOST_ACTION_GOOGLE_SIGN_IN,false);})
             .show();
+        android.widget.Button submit=dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        android.widget.Button cancel=dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+        submit.setOnClickListener(v->{
+            String name=input.getText().toString().trim();
+            if(!name.matches("[A-Za-z0-9_]{3,24}")){input.setError("Dùng 3–24 chữ cái không dấu, số hoặc dấu _");return;}
+            submit.setEnabled(false);cancel.setEnabled(false);input.setEnabled(false);
+            identityClient.enrollUsername(name,new PostlainNativeIdentityClient.Result(){
+                public void success(String accepted){
+                    if(destroyed||!dialog.isShowing())return;
+                    dialog.dismiss();startupProfileName=accepted;finishGoogleIdentity();
+                }
+                public void error(String reason){
+                    if(destroyed||!dialog.isShowing())return;
+                    submit.setEnabled(true);cancel.setEnabled(true);input.setEnabled(true);
+                    input.setError("Không thể lưu. Kiểm tra kết nối hoặc thử tên khác.");
+                }
+            });
+        });
     }
 
     private void finishGoogleIdentity(){
@@ -1305,6 +1414,12 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         wakeFrames();
         String message;
         switch(reason){
+            case "sign_in_failed_8":
+                new AlertDialog.Builder(this).setTitle("Chuyển POSTLAIN ID")
+                    .setMessage("Tài khoản đang liên kết với thiết bị khác. Dùng thiết bị cũ để xác nhận chuyển sang máy này.")
+                    .setPositiveButton("Nhận tài khoản",(d,w)->receiveIdentityTransfer())
+                    .setNegativeButton("Hủy",null).show();
+                return;
             case "native_backend_unavailable":message="Không kết nối được POSTLAIN. Kiểm tra mạng rồi thử lại.";break;
             case "sign_in_failed_5":message="Đã hủy đăng nhập Google.";break;
             case "sign_in_failed_6":case "google_provider_unavailable":

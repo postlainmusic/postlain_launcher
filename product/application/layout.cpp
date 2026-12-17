@@ -8,7 +8,7 @@ HomeTiles home_tiles(Mode mode) noexcept {
         return {{{A::Library,.06f,.36f,.28f,.16f}, {A::Gaming,.36f,.36f,.28f,.16f},
                  {A::Hub,.66f,.36f,.28f,.16f}, {A::Workspace,.06f,.56f,.28f,.11f},
                  {A::Technology,.36f,.56f,.28f,.11f}, {A::Settings,.66f,.56f,.28f,.11f},
-                 {A::Apps,.49f,.08f,.21f,.105f}, {A::Search,.73f,.08f,.21f,.105f}, {A::SwitchMode,.71f,.79f,.23f,.105f}}};
+                 {A::Apps,.49f,.047f,.21f,.083f}, {A::Search,.73f,.047f,.21f,.083f}, {A::SwitchMode,.71f,.79f,.23f,.105f}}};
     }
     return {{{A::Library,.07f,.24f,.415f,.095f}, {A::Gaming,.515f,.24f,.415f,.095f},
              {A::Hub,.07f,.36f,.415f,.095f}, {A::Workspace,.515f,.36f,.415f,.095f},

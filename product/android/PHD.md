@@ -27,3 +27,4 @@ Current behavior:
 - Host scene tests use the JNI composition action dispatcher with simulated pointer events across five sizes in both orientations. Geometry checks cover sibling overlap and clipping. Rendering on physical devices remains a separate check.
 - Home supports Android HOME selection, a searchable system app list, Game Hub pin management and Android document picker import of up to 256 direct children. Folder metadata is loaded off the main thread, only under a user-selected tree. Android role selection stays with the user.
 - Sign-in uses optional view haptics. Provider failure keeps the identity gate locked and permits a retry.
+- The first four Game Hub pins have direct Home shortcuts. Icons are resolved through PackageManager and uploaded to bounded native texture slots. Library supports type and order controls. Only accepted file intents update Continue. Account display data is stored with its matching server subject.

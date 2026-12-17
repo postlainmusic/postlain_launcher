@@ -1,0 +1,146 @@
+package com.postlain.qualification;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.Instrumentation;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.os.Bundle;
+import android.os.SystemClock;
+import android.view.MotionEvent;
+import android.view.View;
+import android.widget.ListView;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.concurrent.Callable;
+import java.util.concurrent.FutureTask;
+
+/** Emulator-only instrumentation. Built separately with a disposable signing key.
+ * No real accounts, network exchange, signed leases or authentication state on disk. */
+public final class LauncherJourney extends Instrumentation {
+    private Activity activity;
+    private static final String PKG="com.postlain.launcher";
+    private Object field(String name) throws Exception {
+        Field f=activity.getClass().getDeclaredField(name);
+        f.setAccessible(true);
+        return f.get(activity);
+    }
+    private Object call(String name,Class<?>[] types,Object... args) throws Exception {
+        Method m=activity.getClass().getDeclaredMethod(name,types);
+        m.setAccessible(true);
+        return m.invoke(activity,args);
+    }
+    private <T> T ui(Callable<T> action) throws Exception {
+        FutureTask<T> task=new FutureTask<>(action);
+        runOnMainSync(task);
+        return task.get();
+    }
+    private void until(String stage,Callable<Boolean> ready) throws Exception {
+        for(int i=0;i<100;i++){
+            if(ui(ready))return;
+            SystemClock.sleep(150);
+        }
+        throw new AssertionError(stage);
+    }
+    private boolean ready() throws Exception {
+        return (boolean)field("resumed")&&(boolean)field("attached")&&!(boolean)field("faulted")
+            &&(long)field("handle")!=0;
+    }
+    private int route() throws Exception {
+        return (int)call("nativeCurrentRoute",new Class<?>[]{long.class},field("handle"));
+    }
+    private void expect(int id) throws Exception {
+        until("route "+id,()->ready()&&route()==id);
+    }
+    private void tap(float x,float y) throws Exception {
+        ui(()->{
+            View v=(View)field("surface");
+            long now=SystemClock.uptimeMillis();
+            for(int action:new int[]{MotionEvent.ACTION_DOWN,MotionEvent.ACTION_UP}){
+                MotionEvent e=MotionEvent.obtain(now,now+action,action,v.getWidth()*x,v.getHeight()*y,0);
+                try{if(!v.dispatchTouchEvent(e))throw new AssertionError("surface rejected input");}
+                finally{e.recycle();}
+            }
+            return true;
+        });
+        SystemClock.sleep(420);
+    }
+    private void capture(String name) throws Exception {
+        Bitmap shot=getUiAutomation().takeScreenshot();
+        if(shot==null)return;
+        try(FileOutputStream out=new FileOutputStream(new File(activity.getExternalFilesDir(null),name+".png"))){
+            shot.compress(Bitmap.CompressFormat.PNG,100,out);
+        }finally{shot.recycle();}
+    }
+    private android.content.IntentFilter appFilter(){
+        android.content.IntentFilter f=new android.content.IntentFilter(Intent.ACTION_MAIN);
+        f.addCategory(Intent.CATEGORY_LAUNCHER);
+        f.addCategory(Intent.CATEGORY_INFO);
+        return f;
+    }
+    @Override public void onCreate(Bundle args){super.onCreate(args);start();}
+    @Override public void onStart(){
+        Bundle report=new Bundle();
+        try{
+            Intent launch=new Intent(Intent.ACTION_MAIN).setClassName(PKG,PKG+".PostlainActivity")
+                .addCategory(Intent.CATEGORY_LAUNCHER).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getTargetContext().getSharedPreferences("postlain_installed_apps", Context.MODE_PRIVATE)
+                .edit().putString("entries","[{\"package\":\"com.android.settings\",\"label\":\"Settings\"}]").commit();
+            activity=startActivitySync(launch);
+            until("surface",this::ready);
+            SystemClock.sleep(6700);
+            expect(0);
+            // Supply only the post-auth callback in this isolated, offline test process.
+            ui(()->{call("unlockVerifiedIdentity",new Class<?>[]{String.class},"instrumentation");return true;});
+            SystemClock.sleep(550);
+            tap(.5f,.77f);
+            tap(.5f,.54f);
+            expect(1);
+            capture("console");
+            ActivityMonitor opened=addMonitor(appFilter(),new ActivityResult(Activity.RESULT_OK,null),true);
+            tap(.195f,.23f);
+            removeMonitor(opened);
+            if(opened.getHits()==0)throw new AssertionError("pinned app intent");
+            expect(1);
+            tap(.19f,.43f);expect(2);
+            ui(()->{
+                int status=(int)call("nativeLibraryAdd",new Class<?>[]{long.class,String.class,String.class,String.class,boolean.class},
+                    field("handle"),"content://fixture/doc/1","Travel notes","text/plain",true);
+                if(status!=0)throw new AssertionError("add file "+status);
+                call("handleProductAction",new Class<?>[0]);
+                if(!activity.getPreferences(Context.MODE_PRIVATE).getString("library","").contains("Travel notes"))
+                    throw new AssertionError("file was not saved");
+                return true;
+            });
+            tap(.67f,.22f);expect(2);capture("library");
+            tap(.84f,.22f);expect(1);
+            tap(.50f,.43f);expect(6);
+            tap(.76f,.82f);expect(1);
+            tap(.82f,.615f);expect(5);
+            tap(.5f,.94f);expect(1);
+            tap(.59f,.09f);
+            until("app list",()->field("drawer")!=null&&((AlertDialog)field("drawer")).isShowing());
+            ui(()->{
+                AlertDialog dialog=(AlertDialog)field("drawer");
+                dialog.dismiss();return true;
+            });
+            tap(.82f,.84f);
+            until("personal",()->ready()&&route()==1&&(int)field("surfaceH")>(int)field("surfaceW"));
+            SystemClock.sleep(800);
+            capture("personal");
+            tap(.28f,.285f);expect(2);
+            tap(.84f,.22f);expect(1);
+            tap(.5f,.86f);
+            until("console",()->ready()&&route()==1&&(int)field("surfaceW")>(int)field("surfaceH"));
+            report.putString("journey","PASS");
+            finish(Activity.RESULT_OK,report);
+        }catch(Throwable failure){
+            android.util.Log.e("POSTLAIN-Journey","Failed",failure);
+            report.putString("journey","FAIL "+failure.toString());
+            finish(Activity.RESULT_CANCELED,report);
+        }
+    }
+}
