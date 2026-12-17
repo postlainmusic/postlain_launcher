@@ -116,7 +116,7 @@ void draw_panel(Runtime& r,const Node& node,const pxc_style* style){
   const float sn=std::sin(angle),cs=std::cos(angle);
   const float radius=std::max(node.desc.corner_radius,
                               style?style->corner_radius:0.f);
-  const uint32_t scale=r.quality==0?4u:r.quality==1?2u:1u;
+  const uint32_t scale=node.desc.style_id>=57||tex?1u:r.quality==0?4u:r.quality==1?2u:1u;
   for(int y=y0;y<y1;y+=static_cast<int>(scale)){
     for(int x=x0;x<x1;x+=static_cast<int>(scale)){
       const float fx=static_cast<float>(x)+0.5f;
@@ -190,21 +190,24 @@ GlyphView glyph_view(const Runtime& r,uint32_t c,bool proportional){
 }
 float advance(GlyphView g,bool proportional){
   if(!proportional)return float(g.w);
-  return g.hi>g.lo?float(g.hi-g.lo)+2.5f:7.f;
+  return g.hi>g.lo?float(g.hi-g.lo)+.0625f*g.h:.175f*g.h;
 }
 void draw_text(Runtime& r,const Node& n){
   if(!r.font||!r.font_info.glyph_width||!r.font_info.glyph_height)return;
   const auto& font=r.font_info;
   const auto token=n.desc.style_id;
   const bool startup=(token>=2&&token<=4)||(token>=57&&token<=62);
-  const Color ink=decode(startup?(n.desc.style_id==3?0x101525ffu:token==58?0xb0c6e8ffu:0xf1f4ffffu):n.desc.rgba);
+  const Color ink=decode(startup?((token==3||token==61)?0x101525ffu:token==58?0xb0c6e8ffu:0xf1f4ffffu):n.desc.rgba);
   float x=n.world.x,y=n.world.y,scale=clamp(n.desc.scale,.25f,8.f);
   std::array<GlyphView,128> glyphs{};size_t count=0;
   if(startup){
     float width=0.f;const auto* ch=reinterpret_cast<const uint8_t*>(n.text);
     while(*ch&&count<glyphs.size()){const auto g=glyph_view(r,next_codepoint(ch),true);glyphs[count++]=g;width+=advance(g,true);}
     if(width<=0)return;
-    scale=clamp(std::min(n.world.w*.92f/width,n.world.h*.95f/font.glyph_height),.15f,4.f);
+    const float unit=std::min(float(r.width),float(r.height));
+    const float cap=token==57?.16f:token==58?.052f:token==59?.060f:
+                    token==60||token==61?.078f:token==4?.069f:token==3?.085f:.14f;
+    scale=clamp(std::min(n.world.w*.90f/width,std::min(n.world.h*.96f,unit*cap)/font.glyph_height),.018f,4.f);
     if(token!=57&&token!=58)x+=(n.world.w-width*scale)*.5f;
     y+=(n.world.h-font.glyph_height*scale)*.5f;
   }
@@ -214,11 +217,24 @@ void draw_text(Runtime& r,const Node& n){
     if(startup)g=glyphs[i++];
     else {const auto c=next_codepoint(ch);if(c=='\n'){x=n.world.x;y+=font.glyph_height*scale;continue;}g=glyph_view(r,c,false);}
     if(!g.pixels){x+=font.glyph_width*scale;continue;}
-    for(uint32_t gy=0;gy<g.h;++gy)for(uint32_t gx=g.lo;gx<g.hi;++gx){
-      const float opacity=float(g.pixels[size_t(gy)*g.stride+gx])/255.f;if(opacity<=0)continue;
-      const int px=int(x+(gx-g.lo)*scale),py=int(y+gy*scale),ex=int(x+(gx-g.lo+1)*scale),ey=int(y+(gy+1)*scale);
-      for(int iy=py;iy<ey;++iy)for(int ix=px;ix<ex;++ix){
-        if(ix>=0&&iy>=0&&ix<int(r.width)&&iy<int(r.height)&&inside(n.clip,ix+.5f,iy+.5f)&&inside(n.world,ix+.5f,iy+.5f))blend(r,uint32_t(ix),uint32_t(iy),ink,opacity*n.effective_opacity);
+    // Integrate glyph coverage over each destination pixel. Small captions
+    // retain thin strokes even when multiple source pixels land on one pixel.
+    const float inv=1.f/scale;
+    const int right=std::min(int(r.width),int(std::ceil(x+(g.hi-g.lo)*scale)));
+    const int bottom=std::min(int(r.height),int(std::ceil(y+g.h*scale)));
+    for(int iy=std::max(0,int(y));iy<bottom;++iy){
+      const float top=std::max(0.f,(iy-y)*inv),end=std::min(float(g.h),(iy+1-y)*inv);
+      for(int ix=std::max(0,int(x));ix<right;++ix){
+        if(!inside(n.clip,ix+.5f,iy+.5f)||!inside(n.world,ix+.5f,iy+.5f))continue;
+        const float left=std::max(float(g.lo),g.lo+(ix-x)*inv);
+        const float stop=std::min(float(g.hi),g.lo+(ix+1-x)*inv);
+        float sum=0;
+        for(uint32_t sy=uint32_t(top);sy<end;++sy){
+          const float dy=std::min(end,float(sy+1))-std::max(top,float(sy));
+          for(uint32_t sx=uint32_t(left);sx<stop;++sx)
+            sum+=g.pixels[size_t(sy)*g.stride+sx]*dy*(std::min(stop,float(sx+1))-std::max(left,float(sx)));
+        }
+        if(sum>0)blend(r,uint32_t(ix),uint32_t(iy),ink,std::min(1.f,sum*scale*scale/255.f)*n.effective_opacity);
       }
     }
     x+=advance(g,startup)*scale;

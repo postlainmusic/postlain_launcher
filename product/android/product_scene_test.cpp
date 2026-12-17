@@ -318,6 +318,7 @@ static int exercise(unsigned width, unsigned height) {
 }
 
 int main() {
+    OK(exercise(2436, 1080));
     OK(exercise(1280, 568));
     OK(exercise(1280, 720));
     OK(exercise(1024, 768));

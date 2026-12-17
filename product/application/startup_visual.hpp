@@ -16,21 +16,40 @@ struct WaveAppearance {
 };
 inline constexpr uint32_t kWaveWidth=320,kWaveHeight=180;
 inline constexpr size_t kWaveBytes=size_t(kWaveWidth)*kWaveHeight*4;
-// Static light field. Generated only at the transition out of startup.
-inline void render_home(uint8_t* out) noexcept {
-    for(uint32_t x=0;x<kWaveWidth;++x){
-        const float u=float(x)/kWaveWidth;
-        const float crest=.58f+.12f*std::sin(5.f*u)-.32f*u*u;
-        for(uint32_t y=0;y<kWaveHeight;++y){
-            const float v=float(y)/kWaveHeight,dx=u-.77f,dy=v-.37f;
-            const float sky=1.f/(1.f+14.f*dx*dx+10.f*dy*dy);
+// Render once per surface. A dark crescent and layers of luminous silk
+// leave the left action column and the lower dock readable.
+inline void render_home(uint8_t* out,uint32_t w=kWaveWidth,uint32_t h=kWaveHeight) noexcept {
+    const bool tall=h>w;
+    const float aspect=float(w)/float(h);
+    auto light=[](float d){return 1.f/(1.f+d*d);};
+    for(uint32_t x=0;x<w;++x){
+        const float u=float(x)/float(w);
+        const float dx=(u-(tall?.85f:.77f))*aspect;
+        const float crest=tall?.36f-.23f*u+.055f*std::sin(5.f*u):
+            .54f+.13f*std::sin(u*5.9f-1.4f)+.12f*std::sin(u*3.2f)-.26f*u;
+        const float fold=.074f*std::sin(10.f*u+.5f);
+        for(uint32_t y=0;y<h;++y){
+            const float v=float(y)/float(h),dy=v-(tall?.21f:.395f);
+            const float radius=std::sqrt(dx*dx+dy*dy)-(tall?.158f:.269f);
+            const float rim=light(radius*290.f)+.45f*light(radius*46.f);
+            const float halo=light(radius*8.f)*(radius<0?.16f:1.f);
             const float d=v-crest;
-            const float veil=u/(1.f+75.f*d*d);
-            const float line=u/(1.f+2900.f*d*d);
-            auto* p=out+(y*kWaveWidth+x)*4;
-            p[0]=uint8_t(4+12*sky+48*veil+23*line);
-            p[1]=uint8_t(7+42*sky+16*veil+26*line);
-            p[2]=uint8_t(16+95*sky+70*veil+35*line);
+            const float mask=(tall?.55f:std::clamp(1.7f*u-.43f,.035f,1.f))*
+                std::clamp(3.f-3.6f*v,0.f,1.f);
+            const float blue=light(6.f*d)+.65f*halo;
+            const float violet=light(16.f*(d-fold))+.4f*light(8.f*(dy+.16f));
+            const float silk=light(130.f*d)+.53f*light(195.f*(d-fold))+
+                .22f*light(245.f*(d+.45f*fold));
+            const float front=std::clamp(1.f+14.f*d,0.f,1.f);
+            const float arc=rim*(.22f+.78f*front);
+            const float sparkle=((x*73856093u ^ y*19349663u)%2053u==0u)?85.f:0.f;
+            auto channel=[&](float base,float value){
+                return uint8_t(std::min(255.f,base+mask*(value+sparkle)));
+            };
+            auto* p=out+(size_t(y)*w+x)*4;
+            p[0]=channel(6,13*blue+92*violet+61*silk+82*arc);
+            p[1]=channel(9,49*blue+21*violet+111*silk+114*arc);
+            p[2]=channel(23,98*blue+97*violet+121*silk+152*arc);
             p[3]=255;
         }
     }

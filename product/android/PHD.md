@@ -10,7 +10,7 @@
 - `ANDROID_PRODUCT_RULES.md`: current Surface, identity, permission and safety invariants.
 
 Current behavior:
-- Startup v21 is signed inside the APK at `src/main/assets/postlain_startup.json`; no catalog or remote Startup dependency. Independent optional modules remain unchanged. Rendering uses a bounded 1280-pixel long edge, and unchanged frames are not posted again.
+- Startup v21 is signed inside the APK at `src/main/assets/postlain_startup.json`; no catalog or remote Startup dependency. Independent optional modules remain unchanged. Rendering uses native surface dimensions up to 3.2 MP and a 4096-pixel long edge, and unchanged frames are not posted again.
 - Production admission is POSTLAIN ID gated. Credential Manager token is server verified; native unlock occurs only downstream of signed entitlement verification. Offline restore verifies the stored signed JWS again.
 - Universal Library combines explicit SAF content with approved/consented source types; no automatic protected-data scan is authorized.
 - Personal/Console settings, accessibility, Universal Search, Game Hub/Quick Play, specialized-space infrastructure, notifications, module/update controls and identity lifecycle are connected to the Android host.

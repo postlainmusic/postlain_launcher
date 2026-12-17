@@ -379,13 +379,13 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
 }
 extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeFont(JNIEnv* env,jobject,jlong h,jbyteArray glyphs){
     auto* r=reinterpret_cast<R*>(h);
-    if(!r||!r->comp||!glyphs||env->GetArrayLength(glyphs)!=92160)return PLF_INVALID_ARGUMENT;
+    if(!r||!r->comp||!glyphs||env->GetArrayLength(glyphs)!=48*80*96)return PLF_INVALID_ARGUMENT;
     jbyte* raw=env->GetByteArrayElements(glyphs,nullptr);
     if(!raw)return PLF_OUT_OF_MEMORY;
     pxc_bitmap_font atlas{};
     atlas.struct_size=sizeof(atlas);
-    atlas.glyph_width=24;atlas.glyph_height=40;atlas.columns=16;
-    atlas.first_codepoint=32;atlas.glyph_count=96;atlas.stride_bytes=384;
+    atlas.glyph_width=48;atlas.glyph_height=80;atlas.columns=16;
+    atlas.first_codepoint=32;atlas.glyph_count=96;atlas.stride_bytes=768;
     atlas.alpha8=reinterpret_cast<const uint8_t*>(raw);
     const auto status=pxc_get_api(PXC_ABI_MAJOR,PXC_ABI_MINOR)->font_set(r->comp,&atlas);
     env->ReleaseByteArrayElements(glyphs,raw,JNI_ABORT);
@@ -671,7 +671,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
 extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeShelfIcon(
     JNIEnv* env,jobject,jlong h,jint slot,jstring pkg,jintArray argb) {
     auto* r=reinterpret_cast<R*>(h);
-    constexpr int side=160;
+    constexpr int side=384;
     if(!r||!pkg||!argb||slot<0||slot>=4||size_t(slot)>=r->installed.entries().size()||
        env->GetArrayLength(argb)!=side*side)return PLF_INVALID_ARGUMENT;
     const char* name=env->GetStringUTFChars(pkg,nullptr);

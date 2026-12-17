@@ -351,3 +351,5 @@ The 148 Android input path returned before polling startup activations. Restore 
 
 ## 2026-12-17 | Android 1.0.150 release qualification
 Replaced the overlay placeholder with a movable, explicitly activated session with collapse, media volume, battery and thermal context, Console return and teardown. Staged APK updates in private cache and resumed installation after Android permission confirmation. Official automatic publication waits for matching runtime evidence, an in-place signed upgrade, wrong-signer and downgrade rejection, and a matching artifact SHA-256. Offline identity testing and the post-authentication fixture do not certify a real Google account or KL7 hardware.
+### 1.0.151 · Native-density presentation
+Console and Personal share a 3.2 MP raster budget, 48×80 glyph coverage and 384 px shelf art. Static eclipse textures use the current aspect ratio and are uploaded once per surface. Physical device performance remains unmeasured.

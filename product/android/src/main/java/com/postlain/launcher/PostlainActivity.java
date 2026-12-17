@@ -104,11 +104,11 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
                 Bitmap icon=null;
                 try{
                     android.graphics.drawable.Drawable art=getPackageManager().getApplicationIcon(pins.get(i).pkg).mutate();
-                    icon=Bitmap.createBitmap(160,160,Bitmap.Config.ARGB_8888);
-                    art.setBounds(0,0,160,160);
+                    icon=Bitmap.createBitmap(384,384,Bitmap.Config.ARGB_8888);
+                    art.setBounds(0,0,384,384);
                     art.draw(new Canvas(icon));
-                    pixels[i]=new int[160*160];
-                    icon.getPixels(pixels[i],0,160,0,0,160,160);
+                    pixels[i]=new int[384*384];
+                    icon.getPixels(pixels[i],0,384,0,0,384,384);
                 }catch(PackageManager.NameNotFoundException|RuntimeException unavailable){
                     pixels[i]=null;
                 }finally{if(icon!=null)icon.recycle();}
@@ -409,7 +409,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         int fs=nativeFont(handle,createFont());
         if(fs!=0){fail("font",fs);return;}
         int[] unicodeCodepoints=vietnameseCodepoints();
-        fs=nativeUnicodeFont(handle,unicodeCodepoints,createUnicodeFont(unicodeCodepoints),24,40,8);
+        fs=nativeUnicodeFont(handle,unicodeCodepoints,createUnicodeFont(unicodeCodepoints),48,80,8);
         if(fs!=0){fail("unicode font",fs);return;}
         int ms=nativeSetMode(handle,getPreferences(MODE_PRIVATE).getInt("mode",1));
         if(ms!=0){fail("mode",ms);return;}
@@ -495,7 +495,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             handle=0;
         }
         // Bound raster work while keeping aspect/input mapping intact. SurfaceFlinger scales the buffer.
-        final double scale=Math.min(1.0,1280.0/Math.max(w,h));
+        final double scale=Math.min(1.0,Math.min(4096.0/Math.max(w,h),Math.sqrt(3200000.0/((double)w*h))));
         renderW=Math.max(1,(int)Math.round(w*scale));
         renderH=Math.max(1,(int)Math.round(h*scale));
         hasPresentedFrame=false;
@@ -1158,14 +1158,19 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         if(top==null){
             android.widget.LinearLayout time=new android.widget.LinearLayout(this);
             time.setOrientation(android.widget.LinearLayout.VERTICAL);
-            time.setGravity(android.view.Gravity.CENTER);
+            time.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+            time.setPadding(dp(12),0,dp(8),0);
             for(String format:new String[]{"HH:mm","EEEE, d MMMM"}){
                 android.widget.TextClock clock=new android.widget.TextClock(this);
                 clock.setFormat12Hour(format.equals("HH:mm")?"h:mm a":format);
                 clock.setFormat24Hour(format);
                 clock.setTextColor(format.equals("HH:mm")?Color.WHITE:0xffc8d8f4);
-                clock.setTextSize(format.equals("HH:mm")?56:17);
-                clock.setTypeface(android.graphics.Typeface.create("sans-serif-light",0));
+                clock.setTextSize(format.equals("HH:mm")?62:16);
+                clock.setTypeface(Typeface.create(format.equals("HH:mm")?"sans-serif-light":"sans-serif-medium",0));
+                clock.setSingleLine(true);
+                clock.setAutoSizeTextTypeUniformWithConfiguration(13,format.equals("HH:mm")?62:16,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+                clock.setShadowLayer(dp(6),0,dp(2),0x80000000);
+                clock.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1,-2));
                 time.addView(clock);
             }
             time.setOnLongClickListener(v->{editHome();return true;});
@@ -1175,6 +1180,13 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         android.widget.ScrollView scroll=new android.widget.ScrollView(this);
         android.widget.GridLayout grid=new android.widget.GridLayout(this);
         grid.setColumnCount(4);
+        android.graphics.drawable.GradientDrawable tray=new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{0x60304068,0x90101730});
+        tray.setCornerRadius(dp(26));
+        tray.setStroke(dp(1),0x30caddff);
+        scroll.setBackground(tray);
+        scroll.setPadding(0,dp(12),0,dp(8));
+        scroll.setVerticalScrollBarEnabled(false);
         scroll.addView(grid);
         workspace.addView(scroll,new android.widget.LinearLayout.LayoutParams(-1,0,54));
         java.util.LinkedHashMap<String,java.util.List<String>> groups=new java.util.LinkedHashMap<>();
@@ -1204,14 +1216,15 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private android.widget.TextView homeTile(android.widget.GridLayout grid,String label,android.graphics.drawable.Drawable icon,int fallback){
         android.widget.TextView tile=new android.widget.TextView(this);
         tile.setText(label);
-        tile.setTextSize(13);
+        tile.setTextSize(12);
+        tile.setShadowLayer(dp(3),0,1,Color.BLACK);
         tile.setTextColor(Color.WHITE);
         tile.setGravity(android.view.Gravity.CENTER);
         tile.setSingleLine(true);
         tile.setEllipsize(android.text.TextUtils.TruncateAt.END);
         if(icon==null)icon=getDrawable(fallback);
         if(icon!=null){
-            icon.setBounds(0,0,dp(44),dp(44));
+            icon.setBounds(0,0,dp(48),dp(48));
             tile.setCompoundDrawables(null,icon,null,null);
             tile.setCompoundDrawablePadding(dp(7));
         }
@@ -1925,12 +1938,12 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         return chars.codePoints().distinct().toArray();
     }
     private static byte[] createUnicodeFont(int[] codepoints){
-        final int cw=24,ch=40,cols=8,rows=(codepoints.length+cols-1)/cols;
+        final int cw=48,ch=80,cols=8,rows=(codepoints.length+cols-1)/cols;
         Bitmap b=Bitmap.createBitmap(cw*cols,ch*rows,Bitmap.Config.ARGB_8888);
         try{
             Canvas canvas=new Canvas(b);Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG|Paint.LINEAR_TEXT_FLAG);
-            p.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));p.setTextSize(22f);p.setColor(Color.WHITE);
-            for(int n=0;n<codepoints.length;++n)canvas.drawText(new String(Character.toChars(codepoints[n])),(n%cols)*cw+2f,(n/cols)*ch+32f,p);
+            p.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));p.setTextSize(44f);p.setColor(Color.WHITE);
+            for(int n=0;n<codepoints.length;++n)canvas.drawText(new String(Character.toChars(codepoints[n])),(n%cols)*cw+2f,(n/cols)*ch+56f,p);
             int[] px=new int[b.getWidth()*b.getHeight()];byte[] alpha=new byte[px.length];
             b.getPixels(px,0,b.getWidth(),0,0,b.getWidth(),b.getHeight());
             for(int n=0;n<px.length;++n)alpha[n]=(byte)(px[n]>>>24);return alpha;
@@ -1938,12 +1951,12 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     }
 
     private static byte[] createFont(){
-        final int cw=24,ch=40,cols=16,rows=6;
+        final int cw=48,ch=80,cols=16,rows=6;
         Bitmap b=Bitmap.createBitmap(cw*cols,ch*rows,Bitmap.Config.ARGB_8888);
         try{
             Canvas c=new Canvas(b); Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG|Paint.LINEAR_TEXT_FLAG);
-            p.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));p.setTextSize(22f);p.setColor(Color.WHITE);
-            for(int code=32;code<128;++code){int i=code-32;c.drawText(String.valueOf((char)code),(i%cols)*cw+2f,(i/cols)*ch+32f,p);}
+            p.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));p.setTextSize(44f);p.setColor(Color.WHITE);
+            for(int code=32;code<128;++code){int i=code-32;c.drawText(String.valueOf((char)code),(i%cols)*cw+2f,(i/cols)*ch+56f,p);}
             int[] px=new int[b.getWidth()*b.getHeight()];byte[] a=new byte[px.length];
             b.getPixels(px,0,b.getWidth(),0,0,b.getWidth(),b.getHeight());
             for(int i=0;i<px.length;++i)a[i]=(byte)(px[i]>>>24);
