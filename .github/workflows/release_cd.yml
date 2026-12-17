@@ -304,6 +304,22 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      # Store an opt-in signed web build without advancing the OTA catalog.
+      # The website must independently approve its digest after runtime qualification.
+      - name: Stage signed download for website qualification
+        if: steps.apk_gate.outputs.release == 'true' && github.event_name == 'workflow_run' && contains(github.event.workflow_run.head_commit.message, '[web-preview]') && contains(github.event.workflow_run.head_commit.message, '[apk-only]')
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ARTIFACT_SHA: ${{ steps.release.outputs.artifact_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$ARTIFACT_SHA" =~ ^[0-9a-f]{64}$ ]]
+          apk="$RUNNER_TEMP/release/postlain.apk"
+          echo "$ARTIFACT_SHA  $apk" | sha256sum -c -
+          npx --yes wrangler@4 r2 object put "postlain-official-downloads/web/android/$ARTIFACT_SHA.apk" --file "$apk" --content-type application/vnd.android.package-archive --remote
+
       - name: Publish immutable artifact, history, then catalog pointer
         if: steps.apk_gate.outputs.release == 'true' && ((github.event_name == 'workflow_run' && !contains(github.event.workflow_run.head_commit.message, '[apk-only]')) || inputs.publish == true)
         shell: bash

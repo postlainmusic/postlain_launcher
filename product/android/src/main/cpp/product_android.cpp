@@ -251,6 +251,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
     }
     const auto status=api->input(r->comp,&input);
     if(status!=PLF_OK&&status!=PLF_NOT_FOUND)return status;
+    if(r->first)return PLF_OK;
     return drain_activation(r);
 }
 extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeTouch(JNIEnv*,jobject,jlong h,jint action,jfloat x,jfloat y,jlong now){
@@ -274,6 +275,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
     input.x=x;input.y=y;input.timestamp_ns=uint64_t(now);
     const auto status=api->input(r->comp,&input);
     if(status!=PLF_OK&&status!=PLF_NOT_FOUND)return status;
+    if(r->first)return PLF_OK;
     return drain_activation(r);
 }
 // Only an already-open, authenticated Activity may restore its route after a Surface resize.
@@ -589,6 +591,27 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
     return PLF_OK;
 }
 
+extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeGameSearch(JNIEnv* env,jobject,jlong h,jstring query){
+    auto* r=reinterpret_cast<R*>(h);
+    if(!r||r->first||!query||!r->identity.authenticated())return PLF_INVALID_ARGUMENT;
+    const char* q=env->GetStringUTFChars(query,nullptr);
+    if(!q)return PLF_OUT_OF_MEMORY;
+    std::string next(q);
+    env->ReleaseStringUTFChars(query,q);
+    if(next.size()>96)return PLF_INVALID_ARGUMENT;
+    pfn_snapshot route{};route.struct_size=sizeof(route);
+    auto st=r->napi->snapshot(r->nav,&route);
+    if(st!=PLF_OK)return st;
+    if(route.current_route!=6){
+        st=r->napi->push(r->nav,6);
+        if(st!=PLF_OK)return st;
+        r->game_source=0;
+    }
+    r->game_query=std::move(next);
+    r->game_page=0;
+    return scene(*r);
+}
+
 extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeSearch(JNIEnv* env,jobject,jlong h,jstring query){
     auto* r=reinterpret_cast<R*>(h);if(!r||!query)return PLF_INVALID_ARGUMENT;
     const char* q=env->GetStringUTFChars(query,nullptr);if(!q)return PLF_OUT_OF_MEMORY;
@@ -619,13 +642,14 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
 }
 extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeUnpin(JNIEnv* env,jobject,jlong h,jstring pkg){
     auto* r=reinterpret_cast<R*>(h);
-    if(!r||!pkg||r->first)return PLF_INVALID_ARGUMENT;
+    if(!r||!pkg)return PLF_INVALID_ARGUMENT;
     const char* name=env->GetStringUTFChars(pkg,nullptr);
     if(!name)return PLF_OUT_OF_MEMORY;
     const auto status=r->installed.remove(name);
     r->hero_slot=0;
     env->ReleaseStringUTFChars(pkg,name);
     if(status!=PLF_OK&&status!=PLF_NOT_FOUND)return status;
+    if(r->first)return PLF_OK;
     return scene(*r);
 }
 extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeAppOpened(JNIEnv* env,jobject,jlong h,jstring pkg){

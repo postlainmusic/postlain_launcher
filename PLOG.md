@@ -342,3 +342,6 @@ Home includes four pinned application slots and inbox. Library filtering, orderi
 
 ## 2026-12-17 | Android 1.0.147
 Console places the selected installed game and Play above the recency rail with Library last. Personal hosts a clock or Android widget and separate local app folders. App ordering changes after a successful launch. The official site supplies brand and native account contract references. No production publishing. Emulator journey uses the isolated identity fixture and cannot establish real Google authentication or physical device acceptance.
+
+## 2026-12-17 | Android 1.0.148
+Local game discovery, persistent exclusions, combined installed and granted game search, Personal layout lock and default phone shortcuts. The signed website build is staged by SHA-256 for a separate selection after runtime qualification. The existing OTA pointer stays unchanged.

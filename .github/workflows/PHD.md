@@ -10,3 +10,5 @@
 - [apk-only] on a qualified main commit requests a signed APK artifact and suppresses production publication, retention and endpoint updates. [qualify-only] still skips CD entirely.
 - The Foundation probe exercises two offline Google taps and verifies challenge failure and process continuity.
 - UI regression uses tests/android_launcher with the emulator signing key only, including rotation, document metadata and launch intents.
+
+Release CD stages a content-addressed Android object for website review only when [web-preview] and [apk-only] are both present. The web repository selects a qualified digest separately.

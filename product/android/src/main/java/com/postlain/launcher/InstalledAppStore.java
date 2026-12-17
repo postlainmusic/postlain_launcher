@@ -14,6 +14,6 @@ final class InstalledAppStore {
    apps.add(0,apps.remove(i));save(c,apps);return;
   }
  }
- private static boolean save(Context c,List<Entry> e){try{JSONArray a=new JSONArray();for(Entry x:e){JSONObject o=new JSONObject();o.put("package",x.pkg);o.put("label",x.label);a.put(o);}return c.getSharedPreferences(PREF,Context.MODE_PRIVATE).edit().putString(KEY,a.toString()).commit();}catch(JSONException ex){return false;}}
+ static boolean save(Context c,List<Entry> e){try{JSONArray a=new JSONArray();for(Entry x:e){JSONObject o=new JSONObject();o.put("package",x.pkg);o.put("label",x.label);a.put(o);}return c.getSharedPreferences(PREF,Context.MODE_PRIVATE).edit().putString(KEY,a.toString()).commit();}catch(JSONException ex){return false;}}
  private InstalledAppStore(){}
 }

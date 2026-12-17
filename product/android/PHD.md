@@ -30,3 +30,5 @@ Current behavior:
 - The first four Game Hub pins have direct Home shortcuts. Icons are resolved through PackageManager and uploaded to bounded native texture slots. Library supports type and order controls. Only accepted file intents update Continue. Account display data is stored with its matching server subject.
 
 Home uses an installed game rail in Console. Personal hosts Android AppWidget views and device-local app and folder preferences above the native dock. Widget IDs are allocated only on user selection.
+
+POSTLAIN Android 148 scans launcher-visible game packages after authentication, handles user exclusions and supports a locked Personal layout. The unified Library uses one filtered index for rendering and activation.

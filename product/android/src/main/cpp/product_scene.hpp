@@ -65,6 +65,8 @@ struct R {
     int command = 0;
     bool high_contrast = false;
     postlain::product::ContentLibrary lib{};
+    unsigned game_source=0;
+    std::string game_query;
     size_t page = 0, game_page = 0, workspace_page = 0;
     int library_kind = -1;
     int library_sort = 0;
@@ -526,40 +528,60 @@ plf_status initialize_navigation(R& r) {
     return r.napi->enter_root(r.nav, 1);
 }
 plf_status scene(R& r);
-void game_elements(R& r, std::vector<pfu_element>& e, std::vector<std::string>& text) {
-    const float W = float(r.w), H = float(r.h);
-    const auto ids = r.games.games(r.lib);
-    const auto total = ids.size() + r.installed.entries().size();
-    e.push_back(el(160, 1, PXC_COMPONENT_LABEL, PXC_VISIBLE, .06f * W, .06f * H, .34f * W, .07f * H,
-                   "Library"));
-    e.push_back(el(20,1,PXC_COMPONENT_BUTTON,kFocusable,.43f*W,.055f*H,.16f*W,.08f*H,"Files"));
-    e.push_back(el_s(161, 1, PXC_COMPONENT_LABEL, PXC_VISIBLE, .06f * W, .14f * H, .53f * W, .065f * H,
-                     keep(text, std::to_string(total) + " game(s)")));
-    const auto q = r.games.quick_play(r.lib, r.installed);
-    if (q.installed)
-        e.push_back(el_s(
-            kKeyQuickPlay, 1, PXC_COMPONENT_BUTTON, kFocusable, .06f * W, .22f * H, .88f * W,
-            .10f * H,
-            keep(text, ascii_label("Quick Play: " + q.installed->label, label_chars(.88f * W)))));
-    else if (q.content)
-        e.push_back(el_s(
-            kKeyQuickPlay, 1, PXC_COMPONENT_BUTTON, kFocusable, .06f * W, .22f * H, .88f * W,
-            .10f * H,
-            keep(text, ascii_label("Quick Play: " + q.content->title, label_chars(.88f * W)))));
-    const auto pg = postlain::product::paginate(total, 5, r.game_page);
-    r.game_page = pg.page;
-    pager(e, pg, W, H);
-    const auto& apps = r.installed.entries();
-    for (size_t row = 0; row < pg.count; ++row) {
-        const size_t index = pg.first + row;
-        const auto& title = index < apps.size() ? apps[index].label
-                                                : r.lib.entries()[ids[index - apps.size()]].title;
-        e.push_back(el_s(kKeyGameBase + row, 1, PXC_COMPONENT_BUTTON, kFocusable, .06f * W,
-                         .35f * H + float(row) * .08f * H, .88f * W, .072f * H,
-                         keep(text, ascii_label(title, label_chars(.88f * W)))));
+constexpr uint64_t kGameSource=7550,kGameSearch=7551,kClearGames=7552;
+struct GameRow { bool installed; size_t index; };
+std::vector<GameRow> visible_games(const R& r) {
+    std::vector<GameRow> rows;
+    auto matches=[&](const std::string& title){
+        auto lower=[](unsigned char c){return c>='A'&&c<='Z'?c+32:int(c);};
+        return r.game_query.empty()||std::search(title.begin(),title.end(),r.game_query.begin(),r.game_query.end(),
+            [&](unsigned char a,unsigned char b){return lower(a)==lower(b);})!=title.end();
+    };
+    const auto& apps=r.installed.entries();
+    if(r.game_source!=2){
+        for(size_t i=0;i<apps.size();++i){
+            if(matches(apps[i].label)||matches(apps[i].package_name))rows.push_back({true,i});
+        }
     }
-    e.push_back(el(kAddApp, 1, PXC_COMPONENT_BUTTON, kFocusable, .62f * W, .10f * H, .32f * W,
-                   .09f * H, "Manage apps"));
+    if(r.game_source!=1){
+        for(auto i:r.games.games(r.lib)){
+            if(matches(r.lib.entries()[i].title))rows.push_back({false,i});
+        }
+    }
+    return rows;
+}
+void game_elements(R& r, std::vector<pfu_element>& e, std::vector<std::string>& text) {
+    const float W=float(r.w),H=float(r.h);
+    const auto rows=visible_games(r);
+    const auto& apps=r.installed.entries();
+    const auto pg=postlain::product::paginate(rows.size(),5,r.game_page);
+    r.game_page=pg.page;
+    pager(e,pg,W,H);
+    e.push_back(el_s(160,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.05f*W,.035f*H,.34f*W,.08f*H,
+                     keep(text,"Library  /  "+std::to_string(rows.size()))));
+    e.push_back(el(20,1,PXC_COMPONENT_BUTTON,kFocusable,.43f*W,.035f*H,.16f*W,.08f*H,"Files"));
+    e.push_back(el(kAddApp,1,PXC_COMPONENT_BUTTON,kFocusable,.62f*W,.035f*H,.32f*W,.08f*H,"Manage games"));
+    const char* sources[]={"All games","Android","Game files"};
+    e.push_back(el(kGameSource,1,PXC_COMPONENT_BUTTON,kFocusable,.06f*W,.135f*H,.30f*W,.08f*H,sources[r.game_source]));
+    e.push_back(el_s(kGameSearch,1,PXC_COMPONENT_BUTTON,kFocusable,.38f*W,.135f*H,.36f*W,.08f*H,
+                     keep(text,r.game_query.empty()?"Search":ascii_label(r.game_query,24))));
+    e.push_back(el(kClearGames,1,PXC_COMPONENT_BUTTON,kFocusable,.76f*W,.135f*H,.18f*W,.08f*H,"Reset"));
+    if(rows.empty()){
+        e.push_back(el(161,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,.07f*W,.41f*H,.86f*W,.08f*H,
+                       r.game_query.empty()?"Choose Manage games or Files to add games":"No matching games"));
+    }else{
+        auto title=[&](GameRow v)->const std::string& {
+            return v.installed?apps[v.index].label:r.lib.entries()[v.index].title;
+        };
+        e.push_back(el_s(kKeyQuickPlay,1,PXC_COMPONENT_BUTTON,kFocusable,.06f*W,.235f*H,.88f*W,.09f*H,
+            keep(text,ascii_label("Play  /  "+title(rows.front()),label_chars(.88f*W)))));
+        for(size_t i=0;i<pg.count;++i){
+            auto v=rows[pg.first+i];
+            auto label=std::string(v.installed?"Android   /   ":"File   /   ")+title(v);
+            e.push_back(el_s(kKeyGameBase+i,1,PXC_COMPONENT_BUTTON,kFocusable,.06f*W,
+                .35f*H+float(i)*.08f*H,.88f*W,.072f*H,keep(text,ascii_label(label,label_chars(.88f*W)))));
+        }
+    }
     e.push_back(el(kKeyOverlay, 1, PXC_COMPONENT_BUTTON, kFocusable, .06f * W, .78f * H, .42f * W,
                    .08f * H, "Gaming Overlay"));
     e.push_back(el(62, 1, PXC_COMPONENT_BUTTON, kFocusable, .52f * W, .78f * H, .42f * W, .08f * H,
@@ -753,7 +775,7 @@ plf_status controller_intent(R& r, postlain::product::ControllerAction action) {
         if (route.current_route == 6 || route.current_route == 7) {
             const bool gaming = route.current_route == 6;
             size_t& page = gaming ? r.game_page : r.workspace_page;
-            const auto pg = paginate(gaming ? r.games.total(r.lib, r.installed)
+            const auto pg = paginate(gaming ? visible_games(r).size()
                                             : r.workspace.documents(r.lib).size(),
                                      gaming ? 5 : 6, page);
             if (action == ControllerAction::ShoulderLeft)
@@ -1402,21 +1424,29 @@ plf_status drain_activation(R* r){
             if(r->uapi->node_for_key(r->ui,kKeyGameHub,&game_hub_node)==PLF_OK&&game_hub_node==event.node){
                 const auto st=r->napi->push(r->nav,6);return st==PLF_OK?scene(*r):st;
             }
-            uint64_t quick_node=0;
-            if(r->uapi->node_for_key(r->ui,kKeyQuickPlay,&quick_node)==PLF_OK&&quick_node==event.node){
-                const auto q=r->games.quick_play(r->lib,r->installed);if(q.installed){r->launch_package=q.installed->package_name;r->command=7;return PLF_OK;}if(!q.content)return PLF_NOT_FOUND;open_entry(*r,*q.content);return scene(*r);
-            }
             if(active_route.current_route==6){
-                const auto ids=r->games.games(r->lib);
-                const auto& apps=r->installed.entries();
-                const auto pg=postlain::product::paginate(ids.size()+apps.size(),5,r->game_page);
+                if(is_node(*r,kGameSearch,event.node)){r->command=20;return PLF_OK;}
+                if(is_node(*r,kGameSource,event.node)){
+                    r->game_source=(r->game_source+1)%3;r->game_page=0;return scene(*r);
+                }
+                if(is_node(*r,kClearGames,event.node)){
+                    r->game_source=0;r->game_query.clear();r->game_page=0;return scene(*r);
+                }
+                const auto rows=visible_games(*r);
+                const auto pg=postlain::product::paginate(rows.size(),5,r->game_page);
+                size_t selected=rows.size();
+                if(is_node(*r,kKeyQuickPlay,event.node))selected=0;
                 for(size_t row=0;row<pg.count;++row){
-                    if(!is_node(*r,kKeyGameBase+row,event.node))continue;
-                    const size_t index=pg.first+row;
-                    if(index<apps.size()){
-                        r->launch_package=apps[index].package_name;r->command=7;return PLF_OK;
+                    if(is_node(*r,kKeyGameBase+row,event.node))selected=pg.first+row;
+                }
+                if(selected<rows.size()){
+                    const auto choice=rows[selected];
+                    if(choice.installed){
+                        r->launch_package=r->installed.entries()[choice.index].package_name;
+                        r->command=7;
+                        return PLF_OK;
                     }
-                    open_entry(*r,r->lib.entries()[ids[index-apps.size()]]);return scene(*r);
+                    open_entry(*r,r->lib.entries()[choice.index]);return scene(*r);
                 }
             }
             uint64_t mode_node=0;

@@ -273,6 +273,20 @@ static int exercise(unsigned width, unsigned height) {
                 OK(tap(kPrev));
                 OK(tap(kPrev));
                 if (r.game_page != 0) return 54;
+                OK(tap(kGameSource));
+                if(r.game_source!=1||visible_games(r).size()!=r.installed.entries().size())return 67;
+                r.game_query=r.installed.entries()[7].package_name;
+                OK(scene(r));
+                OK(tap(kKeyQuickPlay));
+                if(r.launch_package!=r.installed.entries()[7].package_name)return 68;
+                r.command=0;
+                OK(tap(kGameSource));
+                if(!visible_games(r).empty())return 69;
+                OK(tap(kClearGames));
+                if(r.game_source!=0||!r.game_query.empty())return 70;
+                OK(tap(kGameSearch));
+                if(r.command!=20)return 71;
+                r.command=0;
             }
             if (route == 5) {
                 OK(tap(kAccount)); if(r.command!=16)return 63;
