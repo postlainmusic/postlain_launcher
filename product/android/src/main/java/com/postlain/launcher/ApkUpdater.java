@@ -16,8 +16,8 @@ final class ApkUpdater {
    try(InputStream in=new BufferedInputStream(new FileInputStream(apk));OutputStream out=session.openWrite("postlain.apk",0,apk.length())){
     byte[] buf=new byte[64*1024];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);session.fsync(out);
    }
-   Intent result=new Intent(ACTION_RESULT).setPackage(activity.getPackageName());
-   PendingIntent pi=PendingIntent.getBroadcast(activity,0,result,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_MUTABLE);
+   Intent result=new Intent(activity,ApkInstallReceiver.class).setAction(ACTION_RESULT);
+   PendingIntent pi=PendingIntent.getBroadcast(activity,id,result,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_MUTABLE);
    session.commit(pi.getIntentSender());return true;
   }catch(Exception e){if(session!=null)try{session.abandon();}catch(Exception ignored){}return false;}
   finally{if(session!=null)session.close();}

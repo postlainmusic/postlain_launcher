@@ -326,6 +326,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         }catch(RuntimeException ex){Log.w(TAG,"host action "+action+" unavailable",ex);return false;}
     }
 
+    private boolean waitingInstallPermission,installPending;
     private void checkForProductUpdate(boolean automatic){
         if(productUpdates==null||destroyed)return;
         productUpdates.checkAndInstall(false,(available,reason)->{
@@ -335,19 +336,31 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
                 if(!automatic)Toast.makeText(this,"up to date".equals(reason)?"Up to date":"Cannot verify update right now",Toast.LENGTH_LONG).show();
                 return;
             }
-            if(!automatic){
-                new AlertDialog.Builder(this).setTitle("POSTLAIN update")
+            if(!resumed)return;
+            new AlertDialog.Builder(this).setTitle("POSTLAIN update")
                     .setMessage("A verified POSTLAIN update is ready.")
                     .setPositiveButton("Update",(d,w)->installProductUpdate())
                     .setNegativeButton("Later",null).show();
-                return;
-            }
-            installProductUpdate();
         });
     }
     private void installProductUpdate(){
-        if(productUpdates==null||destroyed)return;
+        if(productUpdates==null||destroyed||installPending)return;
+        if(!getPackageManager().canRequestPackageInstalls()){
+            try{
+                waitingInstallPermission=true;
+                startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())));
+            }catch(RuntimeException ex){
+                waitingInstallPermission=false;
+                Toast.makeText(this,"Install permission unavailable",Toast.LENGTH_LONG).show();
+            }
+            return;
+        }
+        installPending=true;
+        Toast.makeText(this,"Downloading verified update…",Toast.LENGTH_SHORT).show();
         productUpdates.checkAndInstall(true,(ok,reason)->{
+            installPending=false;
+            if(destroyed)return;
+            if(!ok)Toast.makeText(this,"Update unavailable. Your current version is unchanged.",Toast.LENGTH_LONG).show();
             completePendingHostAction(HOST_ACTION_INSTALL_UPDATE,ok);
             if(!ok)Log.w(TAG,"product update failed: "+reason);
             else Log.i(TAG,"verified product update handed to Android installer");
@@ -719,21 +732,161 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         b.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(text).setAutoCancel(true);
         nm.notify(id,b.build());return true;
     }
-    private boolean canGamingOverlay(){return Build.VERSION.SDK_INT<23||Settings.canDrawOverlays(this);}
+    // User-owned session. No accessibility service, foreground polling or game input capture.
+    private FrameLayout gameRibbon;
+    private boolean pendingOverlayPermission;
+    private boolean overlayEnabled;
+    private boolean ribbonOpen;
+    private int ribbonX=-1,ribbonY=-1;
+    private boolean canGamingOverlay(){return Settings.canDrawOverlays(this);}
     private void requestGamingOverlay(){
-        if(canGamingOverlay())return;
-        try{startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));}
-        catch(RuntimeException ex){Toast.makeText(this,"Overlay permission is unavailable on this device",Toast.LENGTH_SHORT).show();}
+        if(canGamingOverlay()){showGamingOverlay();return;}
+        new AlertDialog.Builder(this).setTitle("Gaming Overlay")
+            .setMessage("Allow POSTLAIN to show a movable control over your game. Tap it for volume, device status or Console. Close it to end the session.")
+            .setPositiveButton("Open settings",(d,w)->{
+                try{
+                    pendingOverlayPermission=true;
+                    startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));
+                }catch(RuntimeException ex){
+                    pendingOverlayPermission=false;
+                    Toast.makeText(this,"Overlay settings unavailable",Toast.LENGTH_LONG).show();
+                }
+            }).setNegativeButton("Cancel",null).show();
+    }
+    private void closeRibbon(){
+        FrameLayout old=gameRibbon;
+        gameRibbon=null;
+        ribbonOpen=false;
+        if(old!=null)try{getSystemService(WindowManager.class).removeViewImmediate(old);}catch(RuntimeException ignored){}
+    }
+    private void stopOverlay(){
+        overlayEnabled=false;
+        pendingOverlayPermission=false;
+        closeRibbon();
     }
     private void showGamingOverlay(){
         if(!canGamingOverlay()){requestGamingOverlay();return;}
-        WindowManager wm=(WindowManager)getSystemService(WINDOW_SERVICE);if(wm==null)return;
-        TextView panel=new TextView(this);panel.setText("POSTLAIN Gaming\nTap to close");panel.setTextColor(Color.WHITE);panel.setBackgroundColor(0xD010141C);panel.setPadding(28,20,28,20);
-        int type=Build.VERSION.SDK_INT>=26?WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY:WindowManager.LayoutParams.TYPE_PHONE;
-        WindowManager.LayoutParams lp=new WindowManager.LayoutParams(-2,-2,type,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT);
-        lp.gravity=Gravity.TOP|Gravity.END;lp.x=24;lp.y=80;
-        try{wm.addView(panel,lp);panel.setOnClickListener(v->{try{wm.removeView(panel);}catch(RuntimeException ignored){}});}
-        catch(RuntimeException ex){Toast.makeText(this,"Gaming overlay is unavailable for this context",Toast.LENGTH_SHORT).show();}
+        overlayEnabled=true;
+        drawRibbon(true);
+    }
+    private String gameStatus(){
+        StringBuilder label=new StringBuilder("POSTLAIN");
+        try{
+            android.os.BatteryManager battery=getSystemService(android.os.BatteryManager.class);
+            int charge=battery.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY);
+            if(charge>=0&&charge<=100)label.append("   ·   ").append(charge).append("%");
+            android.os.PowerManager power=getSystemService(android.os.PowerManager.class);
+            if(Build.VERSION.SDK_INT>=29&&power.getCurrentThermalStatus()>=android.os.PowerManager.THERMAL_STATUS_MODERATE)
+                label.append("   ·   Warm");
+            else if(power.isPowerSaveMode())label.append("   ·   Power saver");
+            android.net.ConnectivityManager cm=getSystemService(android.net.ConnectivityManager.class);
+            if(cm.getActiveNetwork()==null)label.append("   ·   Offline");
+        }catch(RuntimeException ignored){}
+        return label.toString();
+    }
+    private TextView ribbonButton(String name,String description,Runnable action){
+        TextView v=new TextView(this);
+        v.setText(name);v.setContentDescription(description);
+        v.setGravity(Gravity.CENTER);v.setTextSize(15);v.setTextColor(Color.WHITE);
+        v.setMinWidth(dp(46));v.setMinHeight(dp(48));
+        v.setPadding(dp(6),0,dp(6),0);v.setFocusable(true);
+        v.setOnFocusChangeListener((view,focused)->v.setTextColor(focused?0xff8deaff:Color.WHITE));
+        v.setOnClickListener(view->action.run());
+        return v;
+    }
+    private void adjustGameVolume(int step){
+        try{
+            android.media.AudioManager audio=getSystemService(android.media.AudioManager.class);
+            audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC,step,android.media.AudioManager.FLAG_SHOW_UI);
+        }catch(RuntimeException ex){Toast.makeText(this,"Volume is managed by Android",Toast.LENGTH_SHORT).show();}
+    }
+    private void returnFromGame(){
+        closeRibbon();
+        if(destroyed||!identityUnlocked||handle==0)return;
+        try{
+            // Only the in-process control requests a mode change. No external deep-link command.
+            if(nativeSetMode(handle,1)!=0||nativeHome(handle)!=0)return;
+            getPreferences(MODE_PRIVATE).edit().putInt("mode",1).apply();
+            applyOrientation();
+            startActivity(new Intent(this,PostlainActivity.class).setAction(Intent.ACTION_MAIN)
+                .addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_SINGLE_TOP));
+            wakeFrames();
+        }catch(RuntimeException ex){Toast.makeText(this,"Open POSTLAIN to return",Toast.LENGTH_SHORT).show();}
+    }
+    private void drawRibbon(boolean expanded){
+        closeRibbon();
+        if(!overlayEnabled||destroyed||!identityUnlocked||!canGamingOverlay())return;
+        try{
+            WindowManager wm=getSystemService(WindowManager.class);
+            android.util.DisplayMetrics screen=getResources().getDisplayMetrics();
+            int width=expanded?Math.min(dp(318),screen.widthPixels-dp(16)):dp(50);
+            int height=expanded?dp(104):dp(50);
+            int flags=WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
+            if(!expanded)flags|=WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+            WindowManager.LayoutParams lp=new WindowManager.LayoutParams(width,height,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,flags,PixelFormat.TRANSLUCENT);
+            lp.gravity=Gravity.TOP|Gravity.LEFT;
+            int maxX=Math.max(0,screen.widthPixels-width-dp(8)),maxY=Math.max(0,screen.heightPixels-height-dp(44));
+            lp.x=ribbonX<0?maxX:Math.min(maxX,ribbonX);
+            lp.y=Math.min(maxY,ribbonY<0?dp(56):ribbonY);
+            FrameLayout root=new FrameLayout(this){
+                @Override public boolean dispatchKeyEvent(KeyEvent event){
+                    int key=event.getKeyCode();
+                    if(key==KeyEvent.KEYCODE_BACK||key==KeyEvent.KEYCODE_BUTTON_B){
+                        if(event.getAction()==KeyEvent.ACTION_UP)drawRibbon(false);
+                        return true;
+                    }
+                    return super.dispatchKeyEvent(event);
+                }
+            };
+            android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{0xfa293d77,0xfa10172a,0xfa412f73});
+            bg.setCornerRadius(dp(25));bg.setStroke(dp(1),0x607ed9ff);root.setBackground(bg);
+            android.widget.LinearLayout content=new android.widget.LinearLayout(this);
+            content.setOrientation(android.widget.LinearLayout.VERTICAL);
+            root.addView(content,new FrameLayout.LayoutParams(-1,-1));
+            TextView drag=ribbonButton(expanded?gameStatus():"◈",expanded?"Collapse Gaming Overlay":"Open Gaming Overlay",()->drawRibbon(!expanded));
+            if(expanded)drag.setContentDescription(drag.getText()+", collapse");
+            drag.setTextSize(expanded?13:23);
+            drag.setOnTouchListener(new View.OnTouchListener(){
+                float x,y;int startX,startY;boolean moving;
+                @Override public boolean onTouch(View view,MotionEvent e){
+                    switch(e.getActionMasked()){
+                        case MotionEvent.ACTION_DOWN:
+                            x=e.getRawX();y=e.getRawY();startX=lp.x;startY=lp.y;moving=false;return true;
+                        case MotionEvent.ACTION_MOVE:
+                            int dx=(int)(e.getRawX()-x),dy=(int)(e.getRawY()-y);
+                            if(!moving&&Math.abs(dx)+Math.abs(dy)<dp(6))return true;
+                            moving=true;
+                            lp.x=ribbonX=Math.max(0,Math.min(maxX,startX+dx));
+                            lp.y=ribbonY=Math.max(0,Math.min(maxY,startY+dy));
+                            try{wm.updateViewLayout(root,lp);}catch(RuntimeException ex){stopOverlay();}
+                            return true;
+                        case MotionEvent.ACTION_UP:if(!moving)view.performClick();return true;
+                        default:return true;
+                    }
+                }
+            });
+            content.addView(drag,new android.widget.LinearLayout.LayoutParams(-1,expanded?dp(48):-1));
+            if(expanded){
+                android.widget.LinearLayout row=new android.widget.LinearLayout(this);
+                row.setGravity(Gravity.CENTER);content.addView(row);
+                row.addView(ribbonButton("−","Volume down",()->adjustGameVolume(-1)));
+                row.addView(ribbonButton("+","Volume up",()->adjustGameVolume(1)));
+                row.addView(ribbonButton("Console","Return to Console",this::returnFromGame));
+                row.addView(ribbonButton("Hide","Collapse controls",()->drawRibbon(false)));
+                row.addView(ribbonButton("×","End overlay session",this::stopOverlay));
+            }
+            wm.addView(root,lp);gameRibbon=root;ribbonOpen=expanded;
+            if(expanded)drag.requestFocus();
+            if(android.animation.ValueAnimator.areAnimatorsEnabled()){
+                root.setScaleX(.88f);root.setScaleY(.9f);root.setAlpha(.25f);
+                root.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180).start();
+            }
+        }catch(RuntimeException unavailable){
+            stopOverlay();
+            Toast.makeText(this,"Android could not show Gaming Overlay",Toast.LENGTH_SHORT).show();
+        }
     }
     private void pulse(){
         // Haptics are optional. Respect system settings and never interrupt the action.
@@ -944,6 +1097,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         });
     }
     private void recordGame(String pkg){
+        if(overlayEnabled)drawRibbon(false);
         if(nativeAppOpened(handle,pkg)!=0)return;
         InstalledAppStore.opened(this,pkg);
         getPreferences(MODE_PRIVATE).edit().putString("last_app",pkg).putBoolean("recent_file",false).apply();
@@ -1368,6 +1522,15 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     }
     @Override protected void onResume(){
         super.onResume(); resumed=true;
+        if(waitingInstallPermission){
+            waitingInstallPermission=false;
+            if(getPackageManager().canRequestPackageInstalls())installProductUpdate();
+            else Toast.makeText(this,"Update cancelled",Toast.LENGTH_SHORT).show();
+        }
+        if(pendingOverlayPermission){
+            pendingOverlayPermission=false;
+            if(identityUnlocked&&canGamingOverlay())showGamingOverlay();
+        }else if(gameRibbon!=null&&!ribbonOpen)closeRibbon();
         if(hasAllFilesAccess()&&!LauncherdataStore.ensureLayout())Log.w(TAG,"launcherdata layout unavailable");
         if(handle!=0){nativeOverlayCapability(handle,canGamingOverlay());nativeNotificationCapability(handle,Build.VERSION.SDK_INT<33||canNotify());}
         if(attached&&handle!=0&&!faulted){
@@ -1414,6 +1577,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         return true;
     }
     @Override protected void onDestroy(){
+        stopOverlay();
         destroyed=true; updateIo.shutdownNow(); pickerIo.shutdownNow(); if(drawer!=null)drawer.dismiss(); stopFrames(); stopChime();
         if(attached&&handle!=0){ voidDetach(); }
         if(handle!=0){
@@ -1718,6 +1882,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     }
 
     private void lockIdentity(String reason){
+        stopOverlay();
         ++folderGeneration; ++pickerGeneration; if(drawer!=null)drawer.dismiss();
         hideWorkspace();
         resizeRoute=0;identityBusy=false;identityUnlocked=false;startupProfileName="";startupProfileId="";

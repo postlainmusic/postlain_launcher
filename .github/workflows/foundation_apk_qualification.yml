@@ -24,6 +24,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: postlain-foundation-apk-qualification
@@ -139,6 +140,35 @@ jobs:
           grep -Fq "package: name='com.postlain.launcher'" /tmp/apk-badging.txt
           sha256sum /tmp/foundation.apk
           bash tests/android_launcher/build.sh "$SDK"
+
+      - name: Fetch signed Android pair for in-place upgrade qualification
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[official-android]')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          prev=ae0b9bc8a78ed2c877f366b11877cf4e03b68ee8634d4e1a28b542739809a9f1
+          curl --fail --retry 3 --silent --show-error "https://launcher.postlain.com/download/android/$prev.apk" -o /tmp/previous.apk
+          echo "$prev  /tmp/previous.apk" | sha256sum -c -
+          version="$(sed -n "s/.*postlainVersionCode') ?: '\([0-9][0-9]*\)'.*/\1/p" product/android/build.gradle | head -1)"
+          name="POSTLAIN-Production-Release-Candidate-$version"
+          for i in $(seq 1 90); do
+            id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$name" --jq ".artifacts[]|select(.expired==false and .workflow_run.head_sha==\"$GITHUB_SHA\")|.id" | head -1)
+            if [[ -n "$id" ]]; then break; fi
+            sleep 10
+          done
+          test -n "$id"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/signed-candidate.zip
+          unzip -p /tmp/signed-candidate.zip postlain.apk > /tmp/official.apk
+          bt="${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools/35.0.0"
+          for apk in previous official; do
+            "$bt/apksigner" verify --print-certs "/tmp/$apk.apk" > "/tmp/$apk.cert"
+            grep -Fq 'certificate SHA-256 digest: 60ff1150f288aa278b1b149d95ed51cfc218a979bb1bdabd1adb0b2d18ab5dee' "/tmp/$apk.cert"
+          done
+          "$bt/aapt" dump badging /tmp/official.apk > /tmp/official.badging
+          grep -Fq "package: name='com.postlain.launcher' versionCode='$version'" /tmp/official.badging
+          echo "$version" > /tmp/official.version
+          sha256sum /tmp/official.apk
 
       - name: Prepare comprehensive runtime probe
         run: |
@@ -313,16 +343,40 @@ jobs:
           adb shell svc wifi disable
           adb shell svc data disable
           adb logcat -c
+          adb shell appops set "$PKG" SYSTEM_ALERT_WINDOW allow
           adb install -t /tmp/journey.apk
           timeout 150 adb shell am instrument -w com.postlain.qualification/.LauncherJourney | tee "$E/journey.txt"
           adb logcat -d -v brief > "$E/journey-log.txt"
-          for view in console personal library; do
+          for view in console personal library overlay; do
             adb pull "/sdcard/Android/data/$PKG/files/$view.png" "$E/$view.png" || true
           done
           grep -Fq 'journey=PASS' "$E/journey.txt" || { grep -A 25 'POSTLAIN-Journey' "$E/journey-log.txt" || true; fail "Launcher journey"; }
           fatal_check journey
           adb uninstall com.postlain.qualification
           adb shell pm clear "$PKG"
+          if [ -s /tmp/official.apk ]; then
+            adb uninstall "$PKG"
+            adb install /tmp/previous.apk
+            adb shell am start -W -n "$ACT" > "$E/previous-launch.txt"
+            sleep 7
+            alive || fail "previous signed APK startup"
+            adb shell am force-stop "$PKG"
+            if adb install -r -t /tmp/foundation.apk > "$E/wrong-signer.txt" 2>&1; then fail "wrong signer allowed"; fi
+            grep -q 'INSTALL_FAILED_UPDATE_INCOMPATIBLE' "$E/wrong-signer.txt" || fail "unexpected rejection reason"
+            adb install -r /tmp/official.apk
+            adb shell dumpsys package "$PKG" > "$E/installed-official.txt"
+            grep -q "versionCode=$(cat /tmp/official.version) " "$E/installed-official.txt" || fail "version after upgrade"
+            adb logcat -c
+            adb shell am start -W -n "$ACT" > "$E/upgraded-launch.txt"
+            sleep 10
+            alive || fail "production upgrade startup"
+            fatal_check upgraded
+            grep -q "FOUNDATION_STARTUP_HANDOFF bundled=true" "$E/logcat-upgraded.txt" || fail "signed upgrade bootstrap"
+            if adb install -r /tmp/previous.apk > "$E/downgrade.txt" 2>&1; then fail "downgrade allowed"; fi
+            grep -q 'INSTALL_FAILED_VERSION_DOWNGRADE' "$E/downgrade.txt" || fail "unexpected downgrade rejection"
+            sha256sum /tmp/official.apk > "$E/official.sha256"
+            echo "Signed Android upgrade, wrong signer and rollback rejection: PASS"
+          fi
           echo PASS | tee "$E/result.txt"
           PROBE
           chmod +x /tmp/foundation-probe.sh

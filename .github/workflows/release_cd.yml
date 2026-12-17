@@ -24,6 +24,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   # Collapse rapid successive CI completions into the newest production candidate.
@@ -102,7 +103,7 @@ jobs:
           echo "name=1.0.$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Reject production downgrade or duplicate version
-        if: steps.apk_gate.outputs.release == 'true' && ((github.event_name == 'workflow_run' && !contains(github.event.workflow_run.head_commit.message, '[apk-only]')) || inputs.publish == true)
+        if: steps.apk_gate.outputs.release == 'true' && ((github.event_name == 'workflow_run' && contains(github.event.workflow_run.head_commit.message, '[official-android]') && !contains(github.event.workflow_run.head_commit.message, '[apk-only]')) || inputs.publish == true)
         shell: bash
         env:
           ORIGIN: ${{ vars.POSTLAIN_DISTRIBUTION_ORIGIN }}
@@ -123,7 +124,7 @@ jobs:
           fi
 
       - name: Check publishing credentials
-        if: steps.apk_gate.outputs.release == 'true' && ((github.event_name == 'workflow_run' && !contains(github.event.workflow_run.head_commit.message, '[apk-only]')) || inputs.publish == true)
+        if: steps.apk_gate.outputs.release == 'true' && ((github.event_name == 'workflow_run' && contains(github.event.workflow_run.head_commit.message, '[official-android]') && !contains(github.event.workflow_run.head_commit.message, '[apk-only]')) || inputs.publish == true)
         env:
           TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -320,8 +321,31 @@ jobs:
           echo "$ARTIFACT_SHA  $apk" | sha256sum -c -
           npx --yes wrangler@4 r2 object put "postlain-official-downloads/web/android/$ARTIFACT_SHA.apk" --file "$apk" --content-type application/vnd.android.package-archive --remote
 
+      - name: Require same-commit runtime and signed upgrade acceptance
+        if: steps.apk_gate.outputs.release == 'true' && github.event_name == 'workflow_run' && contains(github.event.workflow_run.head_commit.message, '[official-android]')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
+          ARTIFACT_SHA: ${{ steps.release.outputs.artifact_sha }}
+          ORIGIN: ${{ vars.POSTLAIN_DISTRIBUTION_ORIGIN }}
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 140); do
+            run="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/foundation_apk_qualification.yml/runs?event=push&head_sha=$SOURCE_SHA" --jq '.workflow_runs[0] | [.id,.status,.conclusion] | @tsv')"
+            read -r id status conclusion <<< "$run"
+            if [[ "$status" == completed ]]; then break; fi
+            sleep 12
+          done
+          [[ "$status" == completed && "$conclusion" == success ]] || { echo "Signed runtime qualification did not pass"; exit 1; }
+          gh run download "$id" --name foundation-runtime-evidence --dir "$RUNNER_TEMP/runtime-verified"
+          grep -Fxq "$ARTIFACT_SHA  /tmp/official.apk" "$RUNNER_TEMP/runtime-verified/official.sha256"
+          grep -q 'journey=PASS' "$RUNNER_TEMP/runtime-verified/journey.txt"
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$SOURCE_SHA" ]]
+          curl --fail --silent --show-error --header 'Accept: application/json' "$ORIGIN/v1/catalog" -o "$RUNNER_TEMP/current-before-publish.json"
+          cmp "$RUNNER_TEMP/release/live-catalog.json" "$RUNNER_TEMP/current-before-publish.json"
+
       - name: Publish immutable artifact, history, then catalog pointer
-        if: steps.apk_gate.outputs.release == 'true' && ((github.event_name == 'workflow_run' && !contains(github.event.workflow_run.head_commit.message, '[apk-only]')) || inputs.publish == true)
+        if: steps.apk_gate.outputs.release == 'true' && ((github.event_name == 'workflow_run' && contains(github.event.workflow_run.head_commit.message, '[official-android]') && !contains(github.event.workflow_run.head_commit.message, '[apk-only]')) || inputs.publish == true)
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -345,7 +369,7 @@ jobs:
           echo "Published artifact first, immutable catalog history second, live catalog pointer last." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Enforce R2 APK retention policy
-        if: steps.apk_gate.outputs.release == 'true' && ((github.event_name == 'workflow_run' && !contains(github.event.workflow_run.head_commit.message, '[apk-only]')) || inputs.publish == true)
+        if: steps.apk_gate.outputs.release == 'true' && ((github.event_name == 'workflow_run' && contains(github.event.workflow_run.head_commit.message, '[official-android]') && !contains(github.event.workflow_run.head_commit.message, '[apk-only]')) || inputs.publish == true)
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -371,7 +395,7 @@ jobs:
           done < "$RUNNER_TEMP/r2-delete.txt"
 
       - name: Verify published production endpoints
-        if: steps.apk_gate.outputs.release == 'true' && ((github.event_name == 'workflow_run' && !contains(github.event.workflow_run.head_commit.message, '[apk-only]')) || inputs.publish == true)
+        if: steps.apk_gate.outputs.release == 'true' && ((github.event_name == 'workflow_run' && contains(github.event.workflow_run.head_commit.message, '[official-android]') && !contains(github.event.workflow_run.head_commit.message, '[apk-only]')) || inputs.publish == true)
         shell: bash
         env:
           ORIGIN: ${{ vars.POSTLAIN_DISTRIBUTION_ORIGIN }}

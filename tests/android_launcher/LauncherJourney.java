@@ -106,6 +106,18 @@ public final class LauncherJourney extends Instrumentation {
             if(opened.getHits()==0)throw new AssertionError("pinned app intent");
             expect(1);
             tap(.21f,.795f);expect(6);
+            tap(.24f,.82f);
+            until("overlay expanded",()->field("gameRibbon")!=null&&(boolean)field("ribbonOpen"));
+            capture("overlay");
+            ui(()->{
+                View root=(View)field("gameRibbon");
+                if(!root.isAttachedToWindow())throw new AssertionError("missing overlay window");
+                call("drawRibbon",new Class<?>[]{boolean.class},false);
+                return true;
+            });
+            until("movable overlay",()->field("gameRibbon")!=null&&!(boolean)field("ribbonOpen"));
+            ui(()->{call("stopOverlay",new Class<?>[0]);return true;});
+            until("overlay dismissed",()->field("gameRibbon")==null);
             tap(.51f,.095f);expect(2);
             ui(()->{
                 int status=(int)call("nativeLibraryAdd",new Class<?>[]{long.class,String.class,String.class,String.class,boolean.class},

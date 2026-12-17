@@ -348,3 +348,6 @@ Local game discovery, persistent exclusions, combined installed and granted game
 
 ## 2026-12-17 | Android 1.0.149
 The 148 Android input path returned before polling startup activations. Restore immediate pointer and key dispatch and retain the pre-Home guard only for game removal. Version 148 was withheld from the website. The emulator tests require both offline Google attempts to reach the identity client.
+
+## 2026-12-17 | Android 1.0.150 release qualification
+Replaced the overlay placeholder with a movable, explicitly activated session with collapse, media volume, battery and thermal context, Console return and teardown. Staged APK updates in private cache and resumed installation after Android permission confirmation. Official automatic publication waits for matching runtime evidence, an in-place signed upgrade, wrong-signer and downgrade rejection, and a matching artifact SHA-256. Offline identity testing and the post-authentication fixture do not certify a real Google account or KL7 hardware.
