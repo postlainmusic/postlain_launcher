@@ -175,6 +175,11 @@ static int exercise(unsigned width, unsigned height) {
             r.command=0;
             r.installed=saved;
         }
+        OK(r.napi->enter_root(r.nav,1));
+        OK(scene(r));
+        OK(tap(kStudio));
+        if(r.command!=21)return 78;
+        r.command=0;
         for (auto [key, target] : std::vector<std::pair<unsigned, unsigned>>{
                  {35, 8}, {20, 2}, {21, 3}, {22, 4}, {31, 6}, {34, 7}, {73, 5}, {7103, 1}, {7105, 1}, {70, 1}}) {
             if(key==21||key==34||(console&&(key==35||key==20))||(!console&&key==22))continue;

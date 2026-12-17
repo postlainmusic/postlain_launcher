@@ -14,3 +14,6 @@
 Release CD stages a content-addressed Android object for website review only when [web-preview] and [apk-only] are both present. The web repository selects a qualified digest separately.
 
 Official Android runs use the existing release and runtime workflows. [official-android] makes the runtime job check the signed artifact and the release job wait for its digest before publishing. [apk-only] suppresses automatic publication. A failed qualification leaves the live pointer alone.
+
+## Android 152 · Studio
+Home invokes Studio in both modes. Android owns consent-based media, Notes and system sharing, native composition applies four palettes. The journey checks the four actions, upgrade baseline 151. Controller pairing, live identity and physical playback require separate evidence.

@@ -72,6 +72,7 @@ struct R {
     int library_kind = -1;
     int library_sort = 0;
     bool recent_file = false;
+    unsigned palette=0;
     size_t hero_slot=0;
     std::array<std::string,4> shelf_icons{};
     bool entry_down = false;
@@ -290,7 +291,7 @@ plf_status wave_upload(R& r, uint64_t now) {
         t.stride_bytes=t.width*4;
         still.reset(new(std::nothrow) uint8_t[size_t(t.height)*t.stride_bytes]);
         if(!still)return PLF_OUT_OF_MEMORY;
-        postlain::product::render_home(still.get(),t.width,t.height);
+        postlain::product::render_home(still.get(),t.width,t.height,r.palette);
         t.rgba8=still.get();
     }
     const auto st = r.uapi->texture(r.ui, &t);
@@ -852,7 +853,7 @@ void space_elements(R& r, std::vector<pfu_element>& e, std::vector<std::string>&
                          keep(text, ascii_label(item.title, label_chars(.84f * float(r.w))))));
     }
 }
-constexpr uint64_t kPlay=7400, kOptions=7401, kHero=7402, kOrganize=7403;
+constexpr uint64_t kPlay=7400, kOptions=7401, kHero=7402, kOrganize=7403, kStudio=7404;
 
 bool home_active(R& r) {
     pfn_snapshot p{};p.struct_size=sizeof(p);
@@ -875,6 +876,8 @@ void home_elements(R& r, std::vector<pfu_element>& e, std::vector<std::string>& 
         put(keys[i],t.x,t.y,t.w,t.h,names[i],t.action==HomeAction::SwitchMode?(console?homeTile:homePlay):
             (!console&&t.action==HomeAction::Search?homeTile:homeLink));
     }
+    if(console)put(kStudio,.412f,.045f,.12f,.061f,"Studio",homeLink);
+    else put(kStudio,.33f,.026f,.34f,.048f,"Studio",homeLink);
     if(!console)return; // Personal workspace is occupied by the Android widget host.
     const auto& entries=r.installed.entries();
     const size_t count=std::min<size_t>(4,entries.size());
@@ -1049,7 +1052,7 @@ plf_status scene(R& r) {
                 t.color_end=0x141D35EDu;
                 t.corner_radius=std::min(r.w,r.h)*(token==homeArt?.018f:.048f);
             }else if(token==homePlay){
-                t.color_start=0xFFFFFFFFu;t.color_end=0xB3E5FFFFu;t.corner_radius=999.f;
+                t.color_start=0xFFFFFFFFu;t.color_end=r.palette==1?0x8CFFDBFFu:r.palette==2?0xFFC595FFu:r.palette==3?0xDDDDEAFFu:0xB3E5FFFFu;t.corner_radius=999.f;
             }
             if((s=r.uapi->style(r.ui,&t))!=PLF_OK)return s;
         }
@@ -1359,6 +1362,7 @@ plf_status drain_activation(R* r){
             }
             if(is_node(*r,kAccount,event.node)){r->command=16;return PLF_OK;}
             if(is_node(*r,kUpdate,event.node)){r->command=17;return PLF_OK;}
+            if(is_node(*r,kStudio,event.node)){r->command=21;return PLF_OK;}
             if(is_node(*r,kOrganize,event.node)){r->command=19;return PLF_OK;}
             if(is_node(*r,kPlay,event.node)||is_node(*r,kOptions,event.node)){
                 const bool play=is_node(*r,kPlay,event.node);

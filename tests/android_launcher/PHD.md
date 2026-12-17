@@ -4,3 +4,6 @@ Offline instrumentation for a disposable API 34 emulator. Compiled outside of th
 LauncherJourney follows Play, Library to Files, Settings, Apps and Personal with a return to Console. The identity fixture tests post-auth navigation only.
 
 The journey verifies a real attached overlay window, collapsed and dismissed states, and preserves the existing isolated identity fixture.
+
+## Android 152 · Studio
+Home invokes Studio in both modes. Android owns consent-based media, Notes and system sharing, native composition applies four palettes. The journey checks the four actions, upgrade baseline 151. Controller pairing, live identity and physical playback require separate evidence.

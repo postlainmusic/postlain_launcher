@@ -125,6 +125,16 @@ public final class LauncherJourney extends Instrumentation {
             tap(.5f,.54f);
             expect(1);
             capture("console");
+            tap(.47f,.075f);
+            until("studio menu",()->{
+                Object studio=field("studio");
+                Field menu=studio.getClass().getDeclaredField("menu");
+                menu.setAccessible(true);
+                AlertDialog dialog=(AlertDialog)menu.get(studio);
+                if(dialog==null||!dialog.isShowing())return false;
+                if(dialog.getListView().getCount()!=4)throw new AssertionError("studio actions");
+                dialog.dismiss();return true;
+            });
             ActivityMonitor opened=addMonitor(appFilter(),new ActivityResult(Activity.RESULT_OK,null),true);
             tap(.145f,.53f);
             removeMonitor(opened);

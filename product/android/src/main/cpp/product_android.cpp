@@ -716,3 +716,14 @@ extern "C" JNIEXPORT void JNICALL Java_com_postlain_launcher_PostlainActivity_na
     auto* r=reinterpret_cast<R*>(h);
     if(r)r->recent_file=file==JNI_TRUE;
 }
+
+extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativePalette(
+    JNIEnv*,jobject,jlong h,jint palette){
+    auto* r=reinterpret_cast<R*>(h);
+    if(!r||palette<0||palette>3)return PLF_INVALID_ARGUMENT;
+    if(r->palette==unsigned(palette))return PLF_OK;
+    r->palette=unsigned(palette);
+    r->wave_uploaded=false;
+    if(r->first||!r->ui)return PLF_OK;
+    try{return scene(*r);}catch(...){return PLF_INTERNAL_ERROR;}
+}

@@ -135,6 +135,8 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private native int nativeRefreshLibrary(long h);
     private native String nativeTakeLibrary(long h);
     private native String nativeTakeOpenUri(long h);
+    private Studio studio;
+    private native int nativePalette(long h,int palette);
     private native int nativeTakeCommand(long h);
     private native int nativeTakeHostAction(long h);
     private native String nativeTakeHostActionPayload(long h);
@@ -192,6 +194,13 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
 
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
+        studio=new Studio(this,n->{
+            if(handle!=0&&identityUnlocked){
+                int st=nativePalette(handle,n);
+                if(st!=0){fail("appearance",st);return;}
+                wakeFrames();
+            }
+        });
         // Console is the production boot mode. Lock it before creating the Surface so startup never flashes portrait.
         SharedPreferences bootPrefs=getPreferences(MODE_PRIVATE);
         final int bootMode=bootPrefs.contains("mode")?bootPrefs.getInt("mode",1):1;
@@ -393,6 +402,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         handle=nativeCreate(renderW,renderH,first,getPreferences(MODE_PRIVATE).getBoolean("high_contrast",false),
                 getPreferences(MODE_PRIVATE).getString("library",null),startupModule,error);
         if(handle==0){fail("bootstrap stage "+error[0],error[1]);return;}
+        if(nativePalette(handle,studio.palette())!=0){fail("restore appearance",1);return;}
         BitmapFactory.Options options=new BitmapFactory.Options();
         options.inScaled=false;
         Bitmap startupIcon=BitmapFactory.decodeResource(getResources(),R.drawable.postlain_appicon,options);
@@ -568,6 +578,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         }
         syncWorkspace();
         int command=nativeTakeCommand(handle);
+        if(command==21){if(identityUnlocked)studio.show();return;}
         if(command==18){gameOptions(nativeTakeLaunchPackage(handle));return;}
         if(command==19){editHome();return;}
         if(command==20){searchGames();return;}
@@ -646,6 +657,10 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
+        if(request>=Studio.PICK&&request<=Studio.PICK+2){
+            if(identityUnlocked&&result==RESULT_OK&&data!=null)studio.result(request,data.getData());
+            return;
+        }
         if(request==71||request==72){widgetResult(request,result);return;}
         if(request==PostlainPermissionCenter.SPECIAL_REQUEST){advancePermissionHostAction();return;}
         if(request==REQUEST_LAUNCHERDATA_TREE){
@@ -1106,8 +1121,11 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private void gameOptions(String pkg){
         if(pkg==null)return;
         new AlertDialog.Builder(this).setTitle("Game options")
-            .setItems(new String[]{"Play","App info","Manage games"},(dialog,which)->{
+            .setItems(new String[]{"Play","App info","Manage games","Invite a friend"},(dialog,which)->{
                 if(!identityUnlocked||handle==0)return;
+                if(which==3){
+                    studio.share("Join me in "+appTitle(pkg)+" · https://play.google.com/store/apps/details?id="+Uri.encode(pkg));return;
+                }
                 if(which==2){showApps(true);return;}
                 if(which==0&&launchInstalledPackage(pkg)){recordGame(pkg);return;}
                 if(which==1)try{
@@ -1487,17 +1505,24 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
 
     private void openContent(Uri uri){
         try{
-            Intent open=new Intent(Intent.ACTION_VIEW);
-            open.setDataAndType(uri,getContentResolver().getType(uri));
-            open.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            String type=getContentResolver().getType(uri);
+            if(type!=null&&(type.startsWith("audio/")||type.startsWith("video/"))){
+                studio.play(uri,()->markOpened(uri));return;
+            }
+            Intent open=new Intent(Intent.ACTION_VIEW).setDataAndType(uri,type)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivity(open);
+            markOpened(uri);
+        }catch(RuntimeException ex){Toast.makeText(this,"No compatible app or access was revoked",Toast.LENGTH_SHORT).show();}
+    }
+    private void markOpened(Uri uri){
+            if(handle==0||!identityUnlocked)return;
             if(nativeContentOpened(handle,uri.toString())==0){
                 SharedPreferences.Editor prefs=getPreferences(MODE_PRIVATE).edit().putBoolean("recent_file",true);
                 String updated=nativeTakeLibrary(handle);
                 if(updated!=null)prefs.putString("library",updated);
                 prefs.apply();
             }
-        }catch(RuntimeException ex){Toast.makeText(this,"No compatible app or access was revoked",Toast.LENGTH_SHORT).show();}
     }
 
     @Override public void doFrame(long t){
@@ -1555,6 +1580,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         wakeFrames();
     }
     @Override protected void onPause(){
+        if(studio!=null)studio.pause();
         hideWorkspace();
         resumed=false; stopFrames();
         if(handle!=0){
@@ -1590,6 +1616,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         return true;
     }
     @Override protected void onDestroy(){
+        if(studio!=null)studio.close();
         stopOverlay();
         destroyed=true; updateIo.shutdownNow(); pickerIo.shutdownNow(); if(drawer!=null)drawer.dismiss(); stopFrames(); stopChime();
         if(attached&&handle!=0){ voidDetach(); }
@@ -1732,6 +1759,8 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     }
 
     private void unlockVerifiedIdentity(String source){
+        studio.account(startupProfileId);
+        if(handle!=0)nativePalette(handle,studio.palette());
         identityBusy=false;
         identityUnlocked=true;
         
@@ -1895,6 +1924,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     }
 
     private void lockIdentity(String reason){
+        studio.close();
         stopOverlay();
         ++folderGeneration; ++pickerGeneration; if(drawer!=null)drawer.dismiss();
         hideWorkspace();

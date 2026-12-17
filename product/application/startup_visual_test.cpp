@@ -24,6 +24,11 @@ int main(){
     C(pcm.front()==0&&std::any_of(pcm.begin(),pcm.end(),[](auto sample){return sample!=0;}));
     auto muted=m.sonic;muted.enabled=false;C(startup_chime_frames(48000,muted)==0);
     std::array<uint8_t,kWaveBytes> a{},b{},c{};
+    render_home(a.data());
+    for(unsigned palette=1;palette<=3;palette++){
+        render_home(b.data(),kWaveWidth,kWaveHeight,palette);
+        C(a!=b);for(size_t k=3;k<b.size();k+=4)C(b[k]==255);
+    }
     render_wave(m.wave,0,a.data());render_wave(m.wave,1,b.data());render_wave(m.wave,0,c.data());
     C(a==c);C(a!=b);for(size_t k=3;k<a.size();k+=4)C(a[k]==255);
     for(auto dim:{std::pair{360.f,640.f},std::pair{568.f,1280.f},std::pair{640.f,360.f},std::pair{2436.f,1080.f}}){

@@ -34,3 +34,6 @@ Home uses an installed game rail in Console. Personal hosts Android AppWidget vi
 POSTLAIN Android 148 scans launcher-visible game packages after authentication, handles user exclusions and supports a locked Personal layout. The unified Library uses one filtered index for rendering and activation.
 
 The optional Gaming Overlay runs in the launcher process, requires explicit Android draw-over permission and stops on logout, activity destruction or user dismissal. APK updates use app-private cache and Android installer consent.
+
+## Android 152 · Studio
+Home invokes Studio in both modes. Android owns consent-based media, Notes and system sharing, native composition applies four palettes. The journey checks the four actions, upgrade baseline 151. Controller pairing, live identity and physical playback require separate evidence.

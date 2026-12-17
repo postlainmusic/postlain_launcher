@@ -353,3 +353,6 @@ The 148 Android input path returned before polling startup activations. Restore 
 Replaced the overlay placeholder with a movable, explicitly activated session with collapse, media volume, battery and thermal context, Console return and teardown. Staged APK updates in private cache and resumed installation after Android permission confirmation. Official automatic publication waits for matching runtime evidence, an in-place signed upgrade, wrong-signer and downgrade rejection, and a matching artifact SHA-256. Offline identity testing and the post-authentication fixture do not certify a real Google account or KL7 hardware.
 ### 1.0.151 · Native-density presentation
 Console and Personal share a 3.2 MP raster budget, 48×80 glyph coverage and 384 px shelf art. Static eclipse textures use the current aspect ratio and are uploaded once per surface. Physical device performance remains unmeasured.
+
+## Android 152 · Studio
+Home invokes Studio in both modes. Android owns consent-based media, Notes and system sharing, native composition applies four palettes. The journey checks the four actions, upgrade baseline 151. Controller pairing, live identity and physical playback require separate evidence.

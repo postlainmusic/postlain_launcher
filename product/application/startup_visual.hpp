@@ -18,7 +18,7 @@ inline constexpr uint32_t kWaveWidth=320,kWaveHeight=180;
 inline constexpr size_t kWaveBytes=size_t(kWaveWidth)*kWaveHeight*4;
 // Render once per surface. A dark crescent and layers of luminous silk
 // leave the left action column and the lower dock readable.
-inline void render_home(uint8_t* out,uint32_t w=kWaveWidth,uint32_t h=kWaveHeight) noexcept {
+inline void render_home(uint8_t* out,uint32_t w=kWaveWidth,uint32_t h=kWaveHeight,unsigned palette=0) noexcept {
     const bool tall=h>w;
     const float aspect=float(w)/float(h);
     auto light=[](float d){return 1.f/(1.f+d*d);};
@@ -50,6 +50,10 @@ inline void render_home(uint8_t* out,uint32_t w=kWaveWidth,uint32_t h=kWaveHeigh
             p[0]=channel(6,13*blue+92*violet+61*silk+82*arc);
             p[1]=channel(9,49*blue+21*violet+111*silk+114*arc);
             p[2]=channel(23,98*blue+97*violet+121*silk+152*arc);
+            const auto red=p[0],green=p[1],bChannel=p[2];
+            if(palette==1){p[0]=red/2;p[1]=uint8_t((bChannel*3+green)/4);p[2]=uint8_t((green+bChannel)/2);}
+            if(palette==2){p[0]=bChannel;p[1]=uint8_t((red+green)/2);p[2]=green;}
+            if(palette==3){p[0]=p[1]=uint8_t((red+green+bChannel)/3);p[2]=uint8_t((p[0]*3+bChannel)/4);}
             p[3]=255;
         }
     }
