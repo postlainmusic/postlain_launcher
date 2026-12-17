@@ -16,3 +16,8 @@
 # versions whose JCA does not expose Ed25519. R8 cannot infer provider class names.
 -keep class net.i2p.crypto.eddsa.** { *; }
 -dontwarn net.i2p.crypto.eddsa.**
+
+# The isolated release journey verifies the menu on the minified APK.
+-keepclassmembers class com.postlain.launcher.Studio {
+    android.app.AlertDialog menu;
+}

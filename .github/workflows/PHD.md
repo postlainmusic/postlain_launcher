@@ -17,3 +17,5 @@ Official Android runs use the existing release and runtime workflows. [official-
 
 ## Android 152 · Studio
 Home invokes Studio in both modes. Android owns consent-based media, Notes and system sharing, native composition applies four palettes. The journey checks the four actions, upgrade baseline 151. Controller pairing, live identity and physical playback require separate evidence.
+
+Temporary Windows local qualification builds only the Windows targets on changes under product/windows. No production signing, upload to public storage, or access to secrets.

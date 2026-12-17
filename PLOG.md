@@ -356,3 +356,6 @@ Console and Personal share a 3.2 MP raster budget, 48×80 glyph coverage and 384
 
 ## Android 152 · Studio
 Home invokes Studio in both modes. Android owns consent-based media, Notes and system sharing, native composition applies four palettes. The journey checks the four actions, upgrade baseline 151. Controller pairing, live identity and physical playback require separate evidence.
+
+## Windows development targets
+Local Windows library, keyboard, XInput, search, explicitly confirmed launch and local management viewer. Not signed, not part of Android release acceptance. No commercial launch.

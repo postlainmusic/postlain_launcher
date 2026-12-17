@@ -1,0 +1,29 @@
+name: Windows local tools qualification
+on:
+  push:
+    branches: [main]
+    paths: ['product/windows/**', '.github/workflows/windows_local_qualification.yml']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build native launcher and local management reader
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VS=%%i"
+          call "%VS%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          cl /std:c++20 /EHsc /utf-8 /I. product\windows\main.cpp /FePOSTLAIN.exe /link /SUBSYSTEM:WINDOWS || exit /b 1
+          "%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /target:winexe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Net.Http.dll /r:System.Web.Extensions.dll /out:POSTLAIN-ALL.exe product\windows\Operations.cs || exit /b 1
+          start "" /wait POSTLAIN.exe --self-test
+          if errorlevel 1 exit /b 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-local-development
+          path: |
+            POSTLAIN.exe
+            POSTLAIN-ALL.exe
+          retention-days: 7
