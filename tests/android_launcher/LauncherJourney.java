@@ -69,6 +69,13 @@ public final class LauncherJourney extends Instrumentation {
         SystemClock.sleep(420);
     }
     private void capture(String name) throws Exception {
+        ui(()->{
+            int w=(int)field("surfaceW"),h=(int)field("surfaceH");
+            if((long)w*h<=3200000L&&Math.max(w,h)<=4096&&
+                ((int)field("renderW")!=w||(int)field("renderH")!=h))
+                throw new AssertionError("Unexpected downscale on "+name);
+            return true;
+        });
         Bitmap shot=getUiAutomation().takeScreenshot();
         if(shot==null)return;
         try(FileOutputStream out=new FileOutputStream(new File(activity.getExternalFilesDir(null),name+".png"))){
@@ -141,7 +148,16 @@ public final class LauncherJourney extends Instrumentation {
             });
             tap(.87f,.89f);
             until("personal",()->ready()&&route()==1&&(int)field("surfaceH")>(int)field("surfaceW"));
-            SystemClock.sleep(800);
+            until("portrait workspace laid out",()->{
+                android.view.ViewGroup panel=(android.view.ViewGroup)field("workspace");
+                if(!panel.isShown()||panel.getChildCount()!=2||panel.isLayoutRequested())return false;
+                View clock=panel.getChildAt(0);
+                android.widget.ScrollView tray=(android.widget.ScrollView)panel.getChildAt(1);
+                return clock.isShown()&&clock.getHeight()>0&&tray.isShown()&&tray.getHeight()>0
+                    &&((android.view.ViewGroup)tray.getChildAt(0)).getChildCount()>0;
+            });
+            waitForIdleSync();
+            SystemClock.sleep(2400);
             capture("personal");
             tap(.155f,.83f);expect(2);
             tap(.84f,.22f);expect(1);
