@@ -104,11 +104,11 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
                 Bitmap icon=null;
                 try{
                     android.graphics.drawable.Drawable art=getPackageManager().getApplicationIcon(pins.get(i).pkg).mutate();
-                    icon=Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888);
-                    art.setBounds(0,0,96,96);
+                    icon=Bitmap.createBitmap(160,160,Bitmap.Config.ARGB_8888);
+                    art.setBounds(0,0,160,160);
                     art.draw(new Canvas(icon));
-                    pixels[i]=new int[96*96];
-                    icon.getPixels(pixels[i],0,96,0,0,96,96);
+                    pixels[i]=new int[160*160];
+                    icon.getPixels(pixels[i],0,160,0,0,160,160);
                 }catch(PackageManager.NameNotFoundException|RuntimeException unavailable){
                     pixels[i]=null;
                 }finally{if(icon!=null)icon.recycle();}
@@ -204,6 +204,10 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         surface.setFocusable(true);
         surface.setFocusableInTouchMode(true);
         root.addView(surface,new FrameLayout.LayoutParams(-1,-1));
+        workspace=new android.widget.LinearLayout(this);
+        workspace.setOrientation(android.widget.LinearLayout.VERTICAL);
+        workspace.setVisibility(View.GONE);
+        root.addView(workspace);
         setContentView(root);
         // WindowInsetsController is backed by DecorView. Calling it before setContentView()
         // can crash during Activity creation on Android 11+ (observed on API 34).
@@ -549,7 +553,11 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
                 Toast.makeText(this,"Không thể mở liên kết",Toast.LENGTH_SHORT).show();
             return;
         }
+        syncWorkspace();
         int command=nativeTakeCommand(handle);
+        if(command==18){gameOptions(nativeTakeLaunchPackage(handle));return;}
+        if(command==19){editHome();return;}
+        if(command==20){showApps(false,true,false);return;}
         if(command==8){dispatchHostAction(HOST_ACTION_GOOGLE_SIGN_IN,null);return;}
         if(command==9){refreshIdentityLease();return;}
         if(command==10){beginIdentityTransfer();return;}
@@ -581,7 +589,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         if(command==7){
             String pkg=nativeTakeLaunchPackage(handle);
             if(pkg!=null&&launchInstalledPackage(pkg)){
-                if(nativeAppOpened(handle,pkg)==0)getPreferences(MODE_PRIVATE).edit().putString("last_app",pkg).putBoolean("recent_file",false).apply();
+                recordGame(pkg);
             }else Toast.makeText(this,"Game is not launchable",Toast.LENGTH_SHORT).show();
             return;
         }
@@ -594,7 +602,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             if(command==4){
                 EditText input=new EditText(this);
                 input.setSingleLine(true);input.setHint("Search Library, settings and actions");
-                new AlertDialog.Builder(this).setTitle("Search POSTLAIN").setView(input)
+                new AlertDialog.Builder(this).setTitle("Search POSTLAIN").setView(input).setNeutralButton("Apps",(d,w)->showApps(false))
                     .setPositiveButton("Search",(d,w)->{
                         if(handle==0)return;
                         int st=nativeSearch(handle,input.getText().toString());
@@ -625,6 +633,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
+        if(request==71||request==72){widgetResult(request,result);return;}
         if(request==PostlainPermissionCenter.SPECIAL_REQUEST){advancePermissionHostAction();return;}
         if(request==REQUEST_LAUNCHERDATA_TREE){
             if(result!=RESULT_OK||data==null||data.getData()==null)return;
@@ -850,7 +859,223 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         });
     }
 
-    private void showApps(boolean manage){
+    private final String homeKey="home_apps_v1";
+    private android.widget.LinearLayout workspace;
+    private android.appwidget.AppWidgetHost widgets;
+    private boolean listening;
+    private int dp(float value){return Math.round(value*getResources().getDisplayMetrics().density);}
+    private void recordGame(String pkg){
+        if(nativeAppOpened(handle,pkg)!=0)return;
+        InstalledAppStore.opened(this,pkg);
+        getPreferences(MODE_PRIVATE).edit().putString("last_app",pkg).putBoolean("recent_file",false).apply();
+        refreshShelf();
+    }
+    private void gameOptions(String pkg){
+        if(pkg==null)return;
+        new AlertDialog.Builder(this).setTitle("Game options")
+            .setItems(new String[]{"Play","App info","Manage games"},(dialog,which)->{
+                if(!identityUnlocked||handle==0)return;
+                if(which==2){showApps(true);return;}
+                if(which==0&&launchInstalledPackage(pkg)){recordGame(pkg);return;}
+                if(which==1)try{
+                    startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.fromParts("package",pkg,null)));
+                    return;
+                }catch(RuntimeException ignored){}
+                Toast.makeText(this,"App unavailable",Toast.LENGTH_SHORT).show();
+            }).show();
+    }
+    private void hideWorkspace(){
+        if(workspace!=null){
+            workspace.setVisibility(View.GONE);
+            workspace.removeAllViews();
+        }
+        if(listening){
+            listening=false;
+            try{widgets.stopListening();}catch(RuntimeException ignored){}
+        }
+    }
+    private void syncWorkspace(){
+        if(workspace==null)return;
+        boolean show=resumed&&identityUnlocked&&handle!=0&&attached&&!faulted&&surfaceH>surfaceW&&
+            nativeCurrentRoute(handle)==1&&nativeMode(handle)==0;
+        if(!show){
+            if(workspace.getVisibility()==View.VISIBLE)hideWorkspace();
+            return;
+        }
+        if(workspace.getVisibility()==View.VISIBLE)return;
+        FrameLayout.LayoutParams layout=new FrameLayout.LayoutParams(-1,Math.round(surfaceH*.585f));
+        layout.topMargin=Math.round(surfaceH*.096f);
+        layout.leftMargin=layout.rightMargin=Math.round(surfaceW*.05f);
+        workspace.setLayoutParams(layout);
+        workspace.setVisibility(View.VISIBLE);
+        View top=null;
+        int id=getPreferences(MODE_PRIVATE).getInt("widget",-1);
+        if(id>=0)try{
+            android.appwidget.AppWidgetProviderInfo info=android.appwidget.AppWidgetManager.getInstance(this).getAppWidgetInfo(id);
+            if(info!=null){
+                widgetHost().startListening();
+                listening=true;
+                android.appwidget.AppWidgetHostView view=widgets.createView(this,id,info);
+                float density=getResources().getDisplayMetrics().density;
+                int w=(int)(surfaceW*.9f/density),h=(int)(surfaceH*.26f/density);
+                view.updateAppWidgetSize(null,w,h,w,h);
+                top=view;
+            }
+        }catch(RuntimeException ignored){}
+        if(top==null){
+            android.widget.LinearLayout time=new android.widget.LinearLayout(this);
+            time.setOrientation(android.widget.LinearLayout.VERTICAL);
+            time.setGravity(android.view.Gravity.CENTER);
+            for(String format:new String[]{"HH:mm","EEEE, d MMMM"}){
+                android.widget.TextClock clock=new android.widget.TextClock(this);
+                clock.setFormat12Hour(format.equals("HH:mm")?"h:mm a":format);
+                clock.setFormat24Hour(format);
+                clock.setTextColor(format.equals("HH:mm")?Color.WHITE:0xffc8d8f4);
+                clock.setTextSize(format.equals("HH:mm")?56:17);
+                clock.setTypeface(android.graphics.Typeface.create("sans-serif-light",0));
+                time.addView(clock);
+            }
+            time.setOnLongClickListener(v->{editHome();return true;});
+            top=time;
+        }
+        workspace.addView(top,new android.widget.LinearLayout.LayoutParams(-1,0,46));
+        android.widget.ScrollView scroll=new android.widget.ScrollView(this);
+        android.widget.GridLayout grid=new android.widget.GridLayout(this);
+        grid.setColumnCount(4);
+        scroll.addView(grid);
+        workspace.addView(scroll,new android.widget.LinearLayout.LayoutParams(-1,0,54));
+        java.util.LinkedHashMap<String,java.util.List<String>> groups=new java.util.LinkedHashMap<>();
+        for(String pkg:favorites()){
+            String group=getPreferences(MODE_PRIVATE).getString("group."+pkg,"");
+            groups.computeIfAbsent(group.isEmpty()?"."+pkg:group,k->new java.util.ArrayList<>()).add(pkg);
+        }
+        for(java.util.Map.Entry<String,java.util.List<String>> item:groups.entrySet()){
+            java.util.List<String> members=item.getValue();
+            String pkg=members.get(0);
+            boolean folder=!item.getKey().startsWith(".");
+            android.graphics.drawable.Drawable icon=null;
+            try{if(!folder)icon=getPackageManager().getApplicationIcon(pkg);}catch(Exception ignored){}
+            android.widget.TextView tile=homeTile(grid,folder?item.getKey():appTitle(pkg),icon,
+                folder?android.R.drawable.ic_menu_agenda:android.R.drawable.sym_def_app_icon);
+            tile.setOnClickListener(v->{
+                if(!folder){openFavorite(pkg);return;}
+                String[] labels=new String[members.size()];
+                for(int i=0;i<labels.length;i++)labels[i]=appTitle(members.get(i));
+                new AlertDialog.Builder(this).setTitle(item.getKey()).setItems(labels,
+                    (d,index)->openFavorite(members.get(index))).show();
+            });
+            tile.setOnLongClickListener(v->{showApps(false,false,true);return true;});
+        }
+        homeTile(grid,"Add apps",null,android.R.drawable.ic_input_add).setOnClickListener(v->showApps(false,false,true));
+    }
+    private android.widget.TextView homeTile(android.widget.GridLayout grid,String label,android.graphics.drawable.Drawable icon,int fallback){
+        android.widget.TextView tile=new android.widget.TextView(this);
+        tile.setText(label);
+        tile.setTextSize(13);
+        tile.setTextColor(Color.WHITE);
+        tile.setGravity(android.view.Gravity.CENTER);
+        tile.setSingleLine(true);
+        tile.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        if(icon==null)icon=getDrawable(fallback);
+        if(icon!=null){
+            icon.setBounds(0,0,dp(44),dp(44));
+            tile.setCompoundDrawables(null,icon,null,null);
+            tile.setCompoundDrawablePadding(dp(7));
+        }
+        android.widget.GridLayout.LayoutParams p=new android.widget.GridLayout.LayoutParams();
+        p.width=(surfaceW-2*Math.round(surfaceW*.05f))/4;
+        p.height=dp(92);
+        grid.addView(tile,p);
+        return tile;
+    }
+    private String appTitle(String pkg){
+        try{return getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg,0)).toString();}
+        catch(Exception ignored){return pkg;}
+    }
+    private void openFavorite(String pkg){
+        if(!identityUnlocked||handle==0)return;
+        if(!launchInstalledPackage(pkg))Toast.makeText(this,"App unavailable",Toast.LENGTH_SHORT).show();
+        else for(InstalledAppStore.Entry game:InstalledAppStore.load(this))if(game.pkg.equals(pkg)){recordGame(pkg);break;}
+    }
+    private java.util.ArrayList<String> favorites(){
+        java.util.ArrayList<String> list=new java.util.ArrayList<>();
+        String raw=getPreferences(MODE_PRIVATE).getString(homeKey,"");
+        if(!raw.isEmpty())java.util.Collections.addAll(list,raw.split(","));
+        return list;
+    }
+    private void editFavorite(String pkg,Runnable updated){
+        java.util.ArrayList<String> list=favorites();
+        SharedPreferences prefs=getPreferences(MODE_PRIVATE);
+        EditText group=new EditText(this);
+        group.setSingleLine(true);
+        group.setHint("Folder name (optional)");
+        group.setText(prefs.getString("group."+pkg,""));
+        AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle(appTitle(pkg)).setView(group)
+            .setNegativeButton("Cancel",null).setPositiveButton("Pin first",(d,w)->{
+                String name=group.getText().toString().trim();
+                list.remove(pkg);list.add(0,pkg);
+                prefs.edit().putString(homeKey,android.text.TextUtils.join(",",list))
+                    .putString("group."+pkg,name.startsWith(".")?"":name).apply();
+                updated.run();
+            });
+        if(list.contains(pkg))b.setNeutralButton("Remove",(d,w)->{
+            list.remove(pkg);
+            prefs.edit().putString(homeKey,android.text.TextUtils.join(",",list)).remove("group."+pkg).apply();
+            updated.run();
+        });
+        b.show();
+    }
+    private void editHome(){
+        String[] choices={"Apps and folders","Choose widget","Restore clock","Default launcher"};
+        new AlertDialog.Builder(this).setTitle("Personal").setItems(choices,(d,i)->{
+            if(i==0){showApps(false,false,true);return;}
+            if(i==2){replaceWidget(-1);return;}
+            try{
+                if(i==3){startActivity(new Intent(Settings.ACTION_HOME_SETTINGS));return;}
+                int id=widgetHost().allocateAppWidgetId();
+                getPreferences(MODE_PRIVATE).edit().putInt("pending_widget",id).apply();
+                startActivityForResult(new Intent(android.appwidget.AppWidgetManager.ACTION_APPWIDGET_PICK)
+                    .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID,id),71);
+            }catch(RuntimeException ex){cancelWidget();Toast.makeText(this,"System picker unavailable",Toast.LENGTH_SHORT).show();}
+        }).show();
+    }
+    private android.appwidget.AppWidgetHost widgetHost(){
+        if(widgets==null)widgets=new android.appwidget.AppWidgetHost(this,147);
+        return widgets;
+    }
+    private void deleteWidget(int id){
+        if(id>=0)try{widgetHost().deleteAppWidgetId(id);}catch(RuntimeException ignored){}
+    }
+    private void cancelWidget(){
+        SharedPreferences prefs=getPreferences(MODE_PRIVATE);
+        deleteWidget(prefs.getInt("pending_widget",-1));
+        prefs.edit().remove("pending_widget").apply();
+    }
+    private void replaceWidget(int id){
+        SharedPreferences prefs=getPreferences(MODE_PRIVATE);
+        int old=prefs.getInt("widget",-1);
+        hideWorkspace();
+        prefs.edit().putInt("widget",id).remove("pending_widget").apply();
+        if(old!=id)deleteWidget(old);
+        syncWorkspace();
+    }
+    private void widgetResult(int request,int result){
+        int id=getPreferences(MODE_PRIVATE).getInt("pending_widget",-1);
+        if(id<0)return;
+        if(result==RESULT_OK)try{
+            android.appwidget.AppWidgetProviderInfo info=android.appwidget.AppWidgetManager.getInstance(this).getAppWidgetInfo(id);
+            if(info!=null){
+                if(request==71&&info.configure!=null)
+                    widgetHost().startAppWidgetConfigureActivityForResult(this,id,0,72,null);
+                else replaceWidget(id);
+                return;
+            }
+        }catch(RuntimeException ignored){}
+        cancelWidget();
+    }
+
+    private void showApps(boolean manage){showApps(manage,false,false);}
+    private void showApps(boolean manage,boolean gamesOnly,boolean organize){
         if(!identityUnlocked||handle==0||destroyed)return;
         final int request=++pickerGeneration;
         pickerIo.execute(()->{
@@ -867,6 +1092,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
                     if(ri.activityInfo==null||!ri.activityInfo.exported)continue;
                     String pkg=ri.activityInfo.packageName;
                     if(getPackageName().equals(pkg))continue;
+                    if(gamesOnly&&!pinned.contains(pkg)&&ri.activityInfo.applicationInfo.category!=android.content.pm.ApplicationInfo.CATEGORY_GAME)continue;
                     CharSequence label=ri.loadLabel(pm);
                     String name=label==null?pkg:label.toString().replace('\n',' ').trim();
                     if(name.isEmpty()||name.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>120)name=pkg;
@@ -880,7 +1106,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
                 });
                 mainHandler.post(()->{
                     if(request!=pickerGeneration||destroyed||!identityUnlocked||handle==0||!resumed)return;
-                    showAppList(all,pinned,manage);
+                    showAppList(all,pinned,manage,gamesOnly,organize);
                 });
             }catch(RuntimeException ex){
                 mainHandler.post(()->{if(!destroyed)Toast.makeText(this,"Apps unavailable",Toast.LENGTH_SHORT).show();});
@@ -888,13 +1114,14 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         });
     }
 
-    private void showAppList(java.util.List<InstalledAppStore.Entry> all,java.util.Set<String> pinned,boolean manage){
+    private void showAppList(java.util.List<InstalledAppStore.Entry> all,java.util.Set<String> pinned,boolean manage,boolean gamesOnly,boolean organize){
+        if(organize){pinned.clear();pinned.addAll(favorites());}
         android.widget.LinearLayout panel=new android.widget.LinearLayout(this);
         panel.setOrientation(android.widget.LinearLayout.VERTICAL);
         int dp=(int)getResources().getDisplayMetrics().density;
         panel.setPadding(16*dp,4*dp,16*dp,0);
         EditText filter=new EditText(this);
-        filter.setHint("Search apps");
+        filter.setHint(gamesOnly?"Search games":"Search apps");
         filter.setSingleLine(true);
         panel.addView(filter);
         android.widget.ListView list=new android.widget.ListView(this);
@@ -933,9 +1160,10 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             }
         });
         AlertDialog.Builder builder=new AlertDialog.Builder(this).setView(panel)
-            .setTitle(manage?"Game Hub · Tap to pin or unpin":"Apps")
+            .setTitle(organize?"Apps and folders":gamesOnly?(all.isEmpty()?"No games found":"Games"):manage?"Library · Tap to pin or unpin":"Apps")
             .setNegativeButton("Close",null);
-        if(!manage)builder.setNeutralButton("Default launcher",(d,w)->{
+        if(gamesOnly)builder.setNeutralButton("Manage games",(d,w)->showApps(true));
+        else if(!manage&&!organize)builder.setNeutralButton("Default launcher",(d,w)->{
             try{startActivity(new Intent(Settings.ACTION_HOME_SETTINGS));}
             catch(RuntimeException ex){Toast.makeText(this,"Home settings unavailable",Toast.LENGTH_SHORT).show();}
         });
@@ -946,10 +1174,16 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             if(handle==0||!identityUnlocked||destroyed||pos>=rows.size())return;
             InstalledAppStore.Entry item=rows.get(pos);
             String pkg=item.pkg;
+            if(organize){
+                editFavorite(pkg,()->{
+                    pinned.clear();pinned.addAll(favorites());adapter.notifyDataSetChanged();
+                    hideWorkspace();syncWorkspace();
+                });
+                return;
+            }
             if(!manage){
                 if(launchInstalledPackage(pkg)){
-                    if(pinned.contains(pkg)&&nativeAppOpened(handle,pkg)==0)
-                        getPreferences(MODE_PRIVATE).edit().putString("last_app",pkg).putBoolean("recent_file",false).apply();
+                    if(pinned.contains(pkg))recordGame(pkg);
                     dialog.dismiss();
                 }else Toast.makeText(this,"App is unavailable",Toast.LENGTH_SHORT).show();
                 return;
@@ -1019,6 +1253,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         lastFrameTime=Math.max(t,lastFrameTime+1);
         int st=nativeFrame(handle,lastFrameTime);
         if(st!=0){fail("frame",st);return;}
+        if(identityUnlocked&&surfaceH>surfaceW)syncWorkspace();
         if(++healthyFrames==60){nativeRecovered(2);nativeRecovered(3);}
         // Startup owns a continuous timeline. A settled Product scene sleeps until invalidated.
         if(nativeTimelineActive(handle)||healthyFrames<60||lastFrameTime<animateUntil)scheduleFrame();
@@ -1058,6 +1293,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         wakeFrames();
     }
     @Override protected void onPause(){
+        hideWorkspace();
         resumed=false; stopFrames();
         if(handle!=0){
             int st=nativeBackground(handle);
@@ -1396,6 +1632,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
 
     private void lockIdentity(String reason){
         ++folderGeneration; ++pickerGeneration; if(drawer!=null)drawer.dismiss();
+        hideWorkspace();
         resizeRoute=0;identityBusy=false;identityUnlocked=false;startupProfileName="";startupProfileId="";
         if(handle!=0){
             int st=nativeIdentityLocked(handle);

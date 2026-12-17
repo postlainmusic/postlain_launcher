@@ -16,6 +16,25 @@ struct WaveAppearance {
 };
 inline constexpr uint32_t kWaveWidth=320,kWaveHeight=180;
 inline constexpr size_t kWaveBytes=size_t(kWaveWidth)*kWaveHeight*4;
+// Static light field. Generated only at the transition out of startup.
+inline void render_home(uint8_t* out) noexcept {
+    for(uint32_t x=0;x<kWaveWidth;++x){
+        const float u=float(x)/kWaveWidth;
+        const float crest=.58f+.12f*std::sin(5.f*u)-.32f*u*u;
+        for(uint32_t y=0;y<kWaveHeight;++y){
+            const float v=float(y)/kWaveHeight,dx=u-.77f,dy=v-.37f;
+            const float sky=1.f/(1.f+14.f*dx*dx+10.f*dy*dy);
+            const float d=v-crest;
+            const float veil=u/(1.f+75.f*d*d);
+            const float line=u/(1.f+2900.f*d*d);
+            auto* p=out+(y*kWaveWidth+x)*4;
+            p[0]=uint8_t(4+12*sky+48*veil+23*line);
+            p[1]=uint8_t(7+42*sky+16*veil+26*line);
+            p[2]=uint8_t(16+95*sky+70*veil+35*line);
+            p[3]=255;
+        }
+    }
+}
 inline void render_wave(const WaveAppearance& a,double time,uint8_t* out) noexcept {
     if(!out)return;
     const float t=static_cast<float>(std::fmod(std::max(0.,time)*a.speed,628.3185307));

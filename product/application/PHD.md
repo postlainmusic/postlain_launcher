@@ -28,3 +28,5 @@ Startup v20 is bundled in Android APK rather than independently installed. The p
 
 The Home layout defines eight non-overlapping actions for each mode. Shell tests verify coverage and bounds.
 - Home layout reserves a quick launch row. Wave appearance is rendered procedurally within the existing texture budget.
+
+Home layout separates Console system controls from Personal dock actions. InstalledLibrary maintains most recently opened first, retaining all other relative positions.

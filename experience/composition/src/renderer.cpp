@@ -195,8 +195,9 @@ float advance(GlyphView g,bool proportional){
 void draw_text(Runtime& r,const Node& n){
   if(!r.font||!r.font_info.glyph_width||!r.font_info.glyph_height)return;
   const auto& font=r.font_info;
-  const bool startup=n.desc.style_id>=2&&n.desc.style_id<=4;
-  const Color ink=decode(startup?(n.desc.style_id==3?0x101525ffu:0xf1f4ffffu):n.desc.rgba);
+  const auto token=n.desc.style_id;
+  const bool startup=(token>=2&&token<=4)||(token>=57&&token<=62);
+  const Color ink=decode(startup?(n.desc.style_id==3?0x101525ffu:token==58?0xb0c6e8ffu:0xf1f4ffffu):n.desc.rgba);
   float x=n.world.x,y=n.world.y,scale=clamp(n.desc.scale,.25f,8.f);
   std::array<GlyphView,128> glyphs{};size_t count=0;
   if(startup){
@@ -204,7 +205,8 @@ void draw_text(Runtime& r,const Node& n){
     while(*ch&&count<glyphs.size()){const auto g=glyph_view(r,next_codepoint(ch),true);glyphs[count++]=g;width+=advance(g,true);}
     if(width<=0)return;
     scale=clamp(std::min(n.world.w*.92f/width,n.world.h*.95f/font.glyph_height),.15f,4.f);
-    x+=(n.world.w-width*scale)*.5f;y+=(n.world.h-font.glyph_height*scale)*.5f;
+    if(token!=57&&token!=58)x+=(n.world.w-width*scale)*.5f;
+    y+=(n.world.h-font.glyph_height*scale)*.5f;
   }
   const auto* ch=reinterpret_cast<const uint8_t*>(n.text);size_t i=0;
   while(startup?i<count:*ch!=0){
@@ -233,8 +235,8 @@ void draw_focus(Runtime& r,const Node& n){
   const int y1=static_cast<int>(clamp(b.y+b.h,0.f,static_cast<float>(r.height)));
   const Color accent=r.prefs.high_contrast?Color{1,1,0,1}:Color{0.6f,0.8f,1,1};
   for(int y=y0;y<y1;++y)for(int x=x0;x<x1;++x){
-    if(n.desc.style_id==3||n.desc.style_id==4){
-      const float radius=b.h*.5f;
+    if(n.desc.style_id==3||n.desc.style_id==4||(n.desc.style_id>=57&&n.desc.style_id<=62)){
+      const float radius=std::min(b.h*.5f,r.styles[n.desc.style_id-1].corner_radius);
       const Rect inner{b.x+2,b.y+2,std::max(0.f,b.w-4),std::max(0.f,b.h-4)};
       const float coverage=std::max(0.f,round_coverage(x+.5f,y+.5f,b,radius)-round_coverage(x+.5f,y+.5f,inner,std::max(0.f,radius-2)));
       if(coverage>0)blend(r,uint32_t(x),uint32_t(y),accent,coverage*.7f);

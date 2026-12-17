@@ -339,3 +339,6 @@ Added Android HOME entry and Home routing, Apps search, Game Hub pin management 
 
 ## 2026-12-17 | Integrated Android launcher journey
 Home includes four pinned application slots and inbox. Library filtering, ordering and successful intent handoff share one native model. Profile cache is bound to the server subject. Device conflicts can enter transfer before sign-in. Catalog and module work no longer queues ahead of authentication. Added an isolated emulator-only instrumentation suite for post-authentication UI with no credentials or production test switch. Host tests 128/128. Google credential exchange on a physical device remains separate.
+
+## 2026-12-17 | Android 1.0.147
+Console places the selected installed game and Play above the recency rail with Library last. Personal hosts a clock or Android widget and separate local app folders. App ordering changes after a successful launch. The official site supplies brand and native account contract references. No production publishing. Emulator journey uses the isolated identity fixture and cannot establish real Google authentication or physical device acceptance.

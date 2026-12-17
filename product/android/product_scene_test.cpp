@@ -164,8 +164,20 @@ static int exercise(unsigned width, unsigned height) {
         if (!r.startup_machine.complete())
             return 8;
         r.first = false;
+        if(console){
+            auto saved=r.installed;
+            r.installed={};
+            OK(r.napi->enter_root(r.nav,1));
+            OK(scene(r));
+            OK(check_bounds(r));
+            OK(tap(kPlay));
+            if(r.command!=13)return 66;
+            r.command=0;
+            r.installed=saved;
+        }
         for (auto [key, target] : std::vector<std::pair<unsigned, unsigned>>{
                  {35, 8}, {20, 2}, {21, 3}, {22, 4}, {31, 6}, {34, 7}, {73, 5}, {7103, 1}, {7105, 1}, {70, 1}}) {
+            if(key==21||key==34||(console&&(key==35||key==20))||(!console&&key==22))continue;
             OK(r.napi->enter_root(r.nav, 1));
             OK(scene(r));
             auto mode = r.mode;
@@ -174,7 +186,7 @@ static int exercise(unsigned width, unsigned height) {
             route.struct_size = sizeof(route);
             OK(r.napi->snapshot(r.nav, &route));
             if (route.current_route != target || (key == 70 && r.mode == mode) ||
-                (key == 7105 && r.command != 15) || (key == 7103 && r.command != 4)) return 42;
+                (key == 7105 && r.command != 15) || (key == 7103 && r.command != (console?20:4))) return 42;
             r.mode = mode;
             r.command = 0;
         }
@@ -192,12 +204,23 @@ static int exercise(unsigned width, unsigned height) {
         OK(scene(r));
         OK(check_bounds(r));
         for(size_t slot=0;slot<4;++slot){
-            for(auto key:{kShelf+slot,kShelfIcon+slot}){
+            if(console){
+                auto key=kShelf+slot;
                 OK(tap(key));
                 if(r.command!=7||r.launch_package!=r.shelf_icons[slot])return 57;
                 r.command=0;
             }
         }
+        if(console){
+            OK(tap(kPlay));
+            if(r.command!=7||r.launch_package!=r.shelf_icons[r.hero_slot])return 63;
+            OK(tap(kOptions));
+            if(r.command!=18)return 64;
+        }else{
+            OK(tap(kOrganize));
+            if(r.command!=19)return 65;
+        }
+        r.command=0;
         OK(r.napi->push(r.nav,2));
         OK(scene(r));
         OK(tap(kSort));
@@ -224,7 +247,7 @@ static int exercise(unsigned width, unsigned height) {
             pxc_frame f{};
             OK(r.host.experience().render(now += 17000000, f));
             if (route == 1)
-                for (unsigned key : {20, 21, 22, 31, 34, 70, 73, 7103, 7105}) {
+                for (unsigned key : {31, 70, 73, 7103, 7105}) {
                     uint64_t id = 0;
                     OK(r.uapi->node_for_key(r.ui, key, &id));
                     pxc_node node{};

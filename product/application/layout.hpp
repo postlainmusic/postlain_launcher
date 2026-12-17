@@ -1,14 +1,15 @@
 #pragma once
 #include <cstddef>
 #include <array>
+#include <span>
 #include <cstdint>
 
 namespace postlain::product {
 enum class Mode : uint8_t { Personal, Console };
 
-enum class HomeAction : uint8_t { Library, Gaming, Hub, Workspace, Technology, Settings, Search, SwitchMode, Apps };
+enum class HomeAction : uint8_t { Library, Gaming, Hub, Workspace, Technology, Settings, Search, SwitchMode, Apps, Organize, Inbox };
 struct HomeTile { HomeAction action; float x,y,w,h; };
-using HomeTiles=std::array<HomeTile,9>;
+using HomeTiles=std::span<const HomeTile>;
 [[nodiscard]] HomeTiles home_tiles(Mode mode) noexcept;
 
 struct Layout {

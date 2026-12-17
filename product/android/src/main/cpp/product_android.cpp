@@ -623,6 +623,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
     const char* name=env->GetStringUTFChars(pkg,nullptr);
     if(!name)return PLF_OUT_OF_MEMORY;
     const auto status=r->installed.remove(name);
+    r->hero_slot=0;
     env->ReleaseStringUTFChars(pkg,name);
     if(status!=PLF_OK&&status!=PLF_NOT_FOUND)return status;
     return scene(*r);
@@ -633,7 +634,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
     const char* name=env->GetStringUTFChars(pkg,nullptr);
     if(!name)return PLF_OUT_OF_MEMORY;
     const auto status=r->installed.mark_opened(name);
-    if(status==PLF_OK)r->recent_file=false;
+    if(status==PLF_OK){r->recent_file=false;r->hero_slot=0;}
     env->ReleaseStringUTFChars(pkg,name);
     return status==PLF_OK&&r->ui&&!r->first?scene(*r):status;
 }
@@ -648,7 +649,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
 extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeShelfIcon(
     JNIEnv* env,jobject,jlong h,jint slot,jstring pkg,jintArray argb) {
     auto* r=reinterpret_cast<R*>(h);
-    constexpr int side=96;
+    constexpr int side=160;
     if(!r||!pkg||!argb||slot<0||slot>=4||size_t(slot)>=r->installed.entries().size()||
        env->GetArrayLength(argb)!=side*side)return PLF_INVALID_ARGUMENT;
     const char* name=env->GetStringUTFChars(pkg,nullptr);

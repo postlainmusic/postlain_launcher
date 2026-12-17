@@ -19,7 +19,7 @@ int main() {
                 CHECK(t.x+t.w<=b.x||b.x+b.w<=t.x||t.y+t.h<=b.y||b.y+b.h<=t.y);
             }
         }
-        CHECK(seen==511u);
+        CHECK(seen==(mode==Mode::Console?484u:2019u));
         if(mode==Mode::Console)CHECK(tiles.back().x>.6f&&tiles.back().y>.7f);
     }
     ContentLibrary lib;

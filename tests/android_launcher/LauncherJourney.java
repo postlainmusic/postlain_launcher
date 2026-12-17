@@ -101,11 +101,12 @@ public final class LauncherJourney extends Instrumentation {
             expect(1);
             capture("console");
             ActivityMonitor opened=addMonitor(appFilter(),new ActivityResult(Activity.RESULT_OK,null),true);
-            tap(.195f,.23f);
+            tap(.145f,.53f);
             removeMonitor(opened);
             if(opened.getHits()==0)throw new AssertionError("pinned app intent");
             expect(1);
-            tap(.19f,.43f);expect(2);
+            tap(.21f,.795f);expect(6);
+            tap(.51f,.095f);expect(2);
             ui(()->{
                 int status=(int)call("nativeLibraryAdd",new Class<?>[]{long.class,String.class,String.class,String.class,boolean.class},
                     field("handle"),"content://fixture/doc/1","Travel notes","text/plain",true);
@@ -116,24 +117,23 @@ public final class LauncherJourney extends Instrumentation {
                 return true;
             });
             tap(.67f,.22f);expect(2);capture("library");
-            tap(.84f,.22f);expect(1);
-            tap(.50f,.43f);expect(6);
+            tap(.84f,.22f);expect(6);
             tap(.76f,.82f);expect(1);
-            tap(.82f,.615f);expect(5);
+            tap(.90f,.075f);expect(5);
             tap(.5f,.94f);expect(1);
-            tap(.59f,.09f);
+            tap(.80f,.075f);
             until("app list",()->field("drawer")!=null&&((AlertDialog)field("drawer")).isShowing());
             ui(()->{
                 AlertDialog dialog=(AlertDialog)field("drawer");
                 dialog.dismiss();return true;
             });
-            tap(.82f,.84f);
+            tap(.87f,.89f);
             until("personal",()->ready()&&route()==1&&(int)field("surfaceH")>(int)field("surfaceW"));
             SystemClock.sleep(800);
             capture("personal");
-            tap(.28f,.285f);expect(2);
+            tap(.155f,.83f);expect(2);
             tap(.84f,.22f);expect(1);
-            tap(.5f,.86f);
+            tap(.5f,.93f);
             until("console",()->ready()&&route()==1&&(int)field("surfaceW")>(int)field("surfaceH"));
             report.putString("journey","PASS");
             finish(Activity.RESULT_OK,report);

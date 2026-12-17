@@ -69,6 +69,7 @@ struct R {
     int library_kind = -1;
     int library_sort = 0;
     bool recent_file = false;
+    size_t hero_slot=0;
     std::array<std::string,4> shelf_icons{};
     bool entry_down = false;
     std::string open_uri{};
@@ -95,7 +96,7 @@ struct R {
     postlain::product::StartupSonic sonic{};
     std::array<uint8_t, postlain::product::kWaveBytes> wave_pixels{};
     uint64_t wave_start_ns = 0, wave_tick_ns = 0, last_frame_ns = 0;
-    bool wave_uploaded = false, posted_frame = false;
+    bool home_backdrop=false, wave_uploaded = false, posted_frame = false;
     uint64_t last_post_revision = 0;
     uint32_t last_post_quality = UINT32_MAX;
     std::string fade_state{};
@@ -264,11 +265,13 @@ plf_status wave_upload(R& r, uint64_t now) {
         return PLF_OK;
     if (now && !r.wave_start_ns)
         r.wave_start_ns = now;
-    if (r.wave_uploaded && (!r.first || r.a11y.reduced_motion || !now ||
+    if (r.wave_uploaded && r.home_backdrop==!r.first && (!r.first || r.a11y.reduced_motion || !now ||
                             (now >= r.wave_tick_ns && now - r.wave_tick_ns < 15000000ull)))
         return PLF_OK;
     const double phase = now >= r.wave_start_ns ? double(now - r.wave_start_ns) * 1e-9 : 0.;
-    postlain::product::render_wave(r.wave, phase, r.wave_pixels.data());
+    r.home_backdrop=!r.first;
+    if(r.first)postlain::product::render_wave(r.wave, phase, r.wave_pixels.data());
+    else postlain::product::render_home(r.wave_pixels.data());
     pxc_texture t{};
     t.struct_size = sizeof(t);
     t.id = kWaveTexture;
@@ -381,8 +384,8 @@ void pager(std::vector<pfu_element>& e, const postlain::product::Page& pg, float
         e.push_back(el(kNext, 1, PXC_COMPONENT_BUTTON, kFocusable, .52f * W, .89f * H, .40f * W,
                        .085f * H, "Next"));
 }
-constexpr uint64_t kShelf = 7300, kShelfIcon = 7310, kSort = 7320, kFilter = 7321,
-                   kAccount = 7322, kUpdate = 7323, kPin = 7324;
+constexpr uint64_t kShelf = 7300, kSort = 7320, kFilter = 7321,
+                   kAccount = 7322, kUpdate = 7323;
 std::vector<size_t> library_order(const R& r) {
     auto ids = r.library_kind < 0 ? r.lib.search("") :
         r.lib.filter(static_cast<postlain::product::ContentKind>(r.library_kind));
@@ -527,8 +530,9 @@ void game_elements(R& r, std::vector<pfu_element>& e, std::vector<std::string>& 
     const float W = float(r.w), H = float(r.h);
     const auto ids = r.games.games(r.lib);
     const auto total = ids.size() + r.installed.entries().size();
-    e.push_back(el(160, 1, PXC_COMPONENT_LABEL, PXC_VISIBLE, .06f * W, .06f * H, .53f * W, .07f * H,
-                   "Game Hub"));
+    e.push_back(el(160, 1, PXC_COMPONENT_LABEL, PXC_VISIBLE, .06f * W, .06f * H, .34f * W, .07f * H,
+                   "Library"));
+    e.push_back(el(20,1,PXC_COMPONENT_BUTTON,kFocusable,.43f*W,.055f*H,.16f*W,.08f*H,"Files"));
     e.push_back(el_s(161, 1, PXC_COMPONENT_LABEL, PXC_VISIBLE, .06f * W, .14f * H, .53f * W, .065f * H,
                      keep(text, std::to_string(total) + " game(s)")));
     const auto q = r.games.quick_play(r.lib, r.installed);
@@ -713,6 +717,11 @@ plf_status controller_intent(R& r, postlain::product::ControllerAction action) {
         auto status = r.napi->snapshot(r.nav, &current);
         if (status != PLF_OK)
             return status;
+        if(current.current_route==1&&r.mode==ModePreference::Console){
+            if(r.installed.entries().empty())r.command=13;
+            else {r.command=18;r.launch_package=r.installed.entries()[r.hero_slot].package_name;}
+            return PLF_OK;
+        }
         if (current.current_route == 4)
             status = r.napi->back(r.nav);
         else {
@@ -723,7 +732,7 @@ plf_status controller_intent(R& r, postlain::product::ControllerAction action) {
         return status == PLF_OK ? scene(r) : status;
     }
     if (action == ControllerAction::Search) {
-        r.command = 4;
+        r.command = r.mode==ModePreference::Console?20:4;
         return PLF_OK;
     }
     pfn_snapshot route{};
@@ -802,63 +811,64 @@ void space_elements(R& r, std::vector<pfu_element>& e, std::vector<std::string>&
                          keep(text, ascii_label(item.title, label_chars(.84f * float(r.w))))));
     }
 }
+constexpr uint64_t kPlay=7400, kOptions=7401, kHero=7402, kOrganize=7403;
+constexpr uint32_t homeTitle=57,homeCaption=58,homeLink=59,homeTile=60,homePlay=61,homeArt=62;
+bool home_active(R& r) {
+    pfn_snapshot p{};p.struct_size=sizeof(p);
+    return !r.first&&r.nav&&r.napi->snapshot(r.nav,&p)==PLF_OK&&p.current_route==1;
+}
 void home_elements(R& r, std::vector<pfu_element>& e, std::vector<std::string>& text,
                    bool console) {
     using namespace postlain::product;
-    const float W = float(r.w), H = float(r.h);
-    const uint64_t keys[] = {20, kKeyGameHub,  22,          kKeyWorkspace,
-                             21, kKeySettings, kHomeSearch, kKeyMode, kApps};
-    const char* names[] = {
-        "Library",    "Game Hub", "Universal Hub", "Workspace",
-        "Technology", "Settings", "Search",        console ? "Personal" : "Console", "Apps"};
-    const float left=console?.06f*W:.07f*W;
-    const float usable=W-2*left;
-    e.push_back(el(10,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,left,.042f*H,
-                   console?.24f*W:.48f*W,console?.098f*H:.057f*H,"POSTLAIN"));
-    e.push_back(el(kKeyNotifications,1,PXC_COMPONENT_BUTTON,kFocusable,
-                   console?.32f*W:.60f*W,.047f*H,console?.15f*W:.33f*W,
-                   console?.083f*H:.05f*H,"Inbox"));
-    const auto& pins=r.installed.entries();
-    const float y=console?.169f*H:.117f*H;
-    const float h=console?.132f*H:.091f*H;
-    if(pins.empty()){
-        e.push_back(el_s(7325,1,PXC_COMPONENT_LABEL,PXC_VISIBLE,left,y,
-            usable*.59f,h,keep(text,ascii_label(r.profile_name.empty()?
-                (console?"Console":"Personal"):"@"+r.profile_name,24))));
-        e.push_back(el(kPin,1,PXC_COMPONENT_BUTTON,kFocusable,left+usable*.62f,y,
-            usable*.38f,h,"Pin apps"));
-    }else{
-        const float step=usable/4.f;
-        for(size_t i=0;i<std::min<size_t>(4,pins.size());++i){
-            float x=left+step*i, w=step-.012f*W;
-            const bool hasIcon=r.shelf_icons[i]==pins[i].package_name;
-            if(hasIcon){
-                const float side=std::min(h*(console?.88f:.61f),w*(console?.34f:.88f));
-                e.push_back(el(kShelfIcon+i,1,PXC_COMPONENT_BUTTON,kFocusable,
-                    console?x:x+(w-side)*.5f,console?y+(h-side)*.5f:y,side,side,""));
-                if(console){x+=side+.006f*W;w-=side+.006f*W;}
-            }
-            const float top=hasIcon&&!console?.63f*h:0.f;
-            e.push_back(el_s(kShelf+i,1,PXC_COMPONENT_BUTTON,kFocusable,x,y+top,w,h-top,
-                keep(text,ascii_label(pins[i].label,console?17:11))));
-        }
+    const float W=float(r.w), H=float(r.h);
+    auto put=[&](uint64_t key, float x,float y,float w,float h,const char* label,
+                 uint32_t style=homeLink,bool interactive=true){
+        auto item=el(key,1,interactive?PXC_COMPONENT_BUTTON:PXC_COMPONENT_LABEL,
+                     interactive?kFocusable:uint32_t(PXC_VISIBLE),x*W,y*H,w*W,h*H,label);
+        item.style_id=style;e.push_back(item);
+    };
+    for(const auto& t:home_tiles(console?Mode::Console:Mode::Personal)){
+        const auto i=static_cast<size_t>(t.action);
+        constexpr uint64_t keys[]={20,kKeyGameHub,22,kKeyWorkspace,21,kKeySettings,kHomeSearch,kKeyMode,kApps,kOrganize,kKeyNotifications};
+        const char* names[]={"Files",console?"Library":"Games","System","Workspace","Device","Settings","Search",console?"Personal":"Console","Apps","Edit","Inbox"};
+        put(keys[i],t.x,t.y,t.w,t.h,names[i],t.action==HomeAction::SwitchMode?homeTile:homeLink);
     }
-    for (const auto& tile : home_tiles(console ? Mode::Console : Mode::Personal)) {
-        const auto index = static_cast<size_t>(tile.action);
-        auto item = el(keys[index], 1, PXC_COMPONENT_BUTTON, kFocusable, tile.x * W, tile.y * H,
-                       tile.w * W, tile.h * H, names[index]);
-        item.style_id = tile.action == HomeAction::Gaming ? 3 : 4;
-        e.push_back(item);
+    if(!console)return; // Personal workspace is occupied by the Android widget host.
+    const auto& entries=r.installed.entries();
+    const size_t count=std::min<size_t>(4,entries.size());
+    if(r.hero_slot>=count)r.hero_slot=0;
+    const auto index=r.hero_slot;
+    const bool canPlay=count!=0;
+    put(10,.055f,.046f,.19f,.061f,"POSTLAIN",homeTitle,false);
+    put(7410,.056f,.239f,.43f,.046f,canPlay?(entries[index].opened_seq?"RECENTLY PLAYED":"PINNED GAME"):"POSTLAIN  /  ANDROID",homeCaption,false);
+    const std::string title=canPlay?entries[index].label:"Your games";
+    put(7411,.053f,.300f,.535f,.138f,keep(text,ascii_label(title,38)).c_str(),homeTitle,false);
+    put(kPlay,.056f,.485f,.184f,.088f,canPlay?"Play":"Add games",homePlay);
+    put(kOptions,.253f,.485f,.155f,.088f,canPlay?"Options":"Browse",homeTile);
+    const float side=std::min(.348f*H,.245f*W);
+    if((canPlay&&r.shelf_icons[index]==entries[index].package_name)||r.resources.resolve_image("system://app-icon")){
+        auto art=el(kHero,1,PXC_COMPONENT_IMAGE,PXC_VISIBLE,.77f*W-side*.5f,.395f*H-side*.5f,side,side,"");
+        art.style_id=homeArt;e.push_back(art);
     }
-    const auto* content = r.lib.continue_entry();
-    const auto* app = r.recent_file && content ? nullptr : r.installed.continue_game();
-    if (app || content) {
-        const auto& title = app ? app->label : content->title;
-        e.push_back(el_s(app ? kRecentApp : kKeyContinue, 1, PXC_COMPONENT_BUTTON, kFocusable,
-                         console ? .06f * W : .07f * W, console ? .79f * H : .715f * H,
-                         console ? .60f * W : .86f * W, console ? .105f * H : .075f * H,
-                         keep(text, ascii_label("Continue: " + title, 55))));
+    const float size=std::min(.145f*H,.101f*W);
+    const float step=size*1.28f;
+    float cursor=.056f*W;
+    for(size_t i=0;i<count;++i){
+        const bool icon=r.shelf_icons[i]==entries[i].package_name;
+        const float dim=size*(index==i?1.14f:1.f);
+        auto item=el(kShelf+i,1,PXC_COMPONENT_BUTTON,kFocusable,cursor,.793f*H-dim*.5f,dim,dim,
+            icon?"":keep(text,ascii_label(entries[i].label,10)).c_str());
+        item.style_id=icon?homeArt:homeTile;e.push_back(item);
+        cursor+=step;
     }
+    if(!count){
+        put(20,.056f,.741f,.16f,.10f,"Files",homeTile);
+        cursor=.236f*W;
+    }
+    put(kKeyGameHub,cursor/W,.793f-.5f*size/H,.143f,size/H,"Library",homeTile);
+    put(7412,.056f,.911f,.55f,.042f,r.input.mode()==InputMode::Gamepad?
+        "X  Play       Square  Options       Triangle  Search":
+        (canPlay?"Tap a game to play":"Choose installed games to start"),homeCaption,false);
 }
 plf_status build_elements(R& r, std::vector<pfu_element>& e, std::vector<std::string>& text) {
     const bool console = r.mode == postlain::product::ModePreference::Console;
@@ -876,12 +886,6 @@ plf_status build_elements(R& r, std::vector<pfu_element>& e, std::vector<std::st
         switch (route.current_route) {
         case 1:
             home_elements(r, e, text, console);
-            r.shown_tip =
-                postlain::product::next_tip(postlain::product::TipContext::Home, r.tip_seen);
-            if (r.shown_tip != postlain::product::Tip::None)
-                e.push_back(el_s(72, 1, PXC_COMPONENT_LABEL, PXC_VISIBLE, .06f * W, .92f * H,
-                                 .88f * W, .055f * H,
-                                 keep(text, postlain::product::tip_text(r.shown_tip))));
             break;
         case 2:
             library_elements(r, e, text);
@@ -908,7 +912,7 @@ plf_status build_elements(R& r, std::vector<pfu_element>& e, std::vector<std::st
             return PLF_INVALID_STATE;
         }
         for (auto& item : e) {
-            if (item.kind == PXC_COMPONENT_LABEL)
+            if (item.kind == PXC_COMPONENT_LABEL && item.style_id == 1)
                 item.style_id = 2;
             if (item.kind == PXC_COMPONENT_BUTTON && item.style_id == 1)
                 item.style_id = 4;
@@ -988,6 +992,20 @@ plf_status scene(R& r) {
         if ((s = r.uapi->visual(r.ui, &v)) != PLF_OK)
             return s;
     }
+    if(home_active(r)){
+        for(uint32_t token=homeTitle;token<=homeArt;++token){
+            pxc_style t{};t.struct_size=sizeof(t);t.token_id=token;
+            t.color_start=t.color_end=0x00000000u;
+            if(token==homeTile||token==homeArt){
+                t.color_start=r.high_contrast?0x101623FFu:0x2D385ADB;
+                t.color_end=0x141D35EDu;
+                t.corner_radius=token==homeArt?12.f:20.f;
+            }else if(token==homePlay){
+                t.color_start=0x486FEDFFu;t.color_end=0x6544EBFFu;t.corner_radius=32.f;
+            }
+            if((s=r.uapi->style(r.ui,&t))!=PLF_OK)return s;
+        }
+    }
     std::vector<pfu_element> e;
     std::vector<std::string> text;
     text.reserve(192);
@@ -1036,11 +1054,29 @@ plf_status scene(R& r) {
     }
     if (s == PLF_OK && !r.first) {
         for(const auto& item:e) {
-            if(item.key<kShelfIcon||item.key>=kShelfIcon+4)continue;
+            const bool hero=item.key==kHero;
+            if(!hero&&(item.key<kShelf||item.key>=kShelf+4))continue;
+            const size_t slot=hero?r.hero_slot:item.key-kShelf;
+            const auto& pins=r.installed.entries();
+            uint64_t texture=0x504c49434f4e00ull+slot;
+            if(slot>=pins.size()||r.shelf_icons[slot]!=pins[slot].package_name){
+                if(!hero)continue;
+                const auto* image=r.resources.resolve_image("system://app-icon");
+                if(!image)continue;
+                bool upload=false;
+                s=r.textures.bind("system://app-icon",image->revision,texture,upload);
+                if(s!=PLF_OK)return s;
+                if(upload){
+                    pxc_texture tex{};tex.struct_size=sizeof(tex);tex.id=texture;
+                    tex.width=image->width;tex.height=image->height;tex.stride_bytes=image->width*4u;
+                    tex.rgba8=image->rgba8.data();
+                    if((s=r.uapi->texture(r.ui,&tex))!=PLF_OK)return s;
+                }
+            }
             pfu_material icon{};
             icon.struct_size=sizeof(icon);
             icon.key=item.key;
-            icon.texture_id=0x504c49434f4e00ull+item.key-kShelfIcon;
+            icon.texture_id=texture;
             icon.rgba=0xffffffffu;
             icon.opacity=1.f;
             icon.corner_radius=item.height*.22f;
@@ -1129,7 +1165,8 @@ plf_status scene(R& r) {
                 : route.current_route == 6 ? kAddApp
                 : route.current_route == 4 ? kKeyHubBase
                 : route.current_route != 1 ? 62
-                                           : 20;
+                                           : r.mode!=postlain::product::ModePreference::Console?kApps:
+                                             r.installed.entries().empty()?kPlay:kShelf+r.hero_slot;
         if (k != 0 && r.uapi->node_for_key(r.ui, k, &n) == PLF_OK) {
             const auto* api = pxc_get_api(PXC_ABI_MAJOR, PXC_ABI_MINOR);
             (void)api->focus_set(r.comp, n);
@@ -1255,6 +1292,12 @@ plf_status drain_activation(R* r){
         const auto result=api->action_poll(r->comp,&event);
         if(result==PLF_NOT_FOUND)return PLF_OK;
         if(result!=PLF_OK)return result;
+        if(event.kind==PXC_ACTION_FOCUS && home_active(*r) &&
+           r->mode==postlain::product::ModePreference::Console &&
+           r->input.mode()!=postlain::product::InputMode::Touch){
+            for(size_t i=0;i<std::min<size_t>(4,r->installed.entries().size());i++)
+                if(i!=r->hero_slot&&is_node(*r,kShelf+i,event.node)){r->hero_slot=i;return scene(*r);}
+        }
         if(!r->first&&event.kind==PXC_ACTION_ACTIVATE){
             r->haptic_pending=true;
             if(r->shown_tip!=postlain::product::Tip::None)r->tip_seen=postlain::product::mark_seen(r->tip_seen,r->shown_tip);
@@ -1268,9 +1311,16 @@ plf_status drain_activation(R* r){
             }
             if(is_node(*r,kAccount,event.node)){r->command=16;return PLF_OK;}
             if(is_node(*r,kUpdate,event.node)){r->command=17;return PLF_OK;}
-            if(is_node(*r,kPin,event.node)){r->command=13;return PLF_OK;}
+            if(is_node(*r,kOrganize,event.node)){r->command=19;return PLF_OK;}
+            if(is_node(*r,kPlay,event.node)||is_node(*r,kOptions,event.node)){
+                const bool play=is_node(*r,kPlay,event.node);
+                if(r->installed.entries().empty()){r->command=play?13:15;return PLF_OK;}
+                r->launch_package=r->installed.entries()[r->hero_slot].package_name;
+                r->command=play?7:18;return PLF_OK;
+            }
             for(size_t i=0;i<std::min<size_t>(4,r->installed.entries().size());++i){
-                if(is_node(*r,kShelf+i,event.node)||is_node(*r,kShelfIcon+i,event.node)){
+                if(is_node(*r,kShelf+i,event.node)){
+                    r->hero_slot=i;
                     r->launch_package=r->installed.entries()[i].package_name;
                     r->command=7;return PLF_OK;
                 }
@@ -1282,7 +1332,7 @@ plf_status drain_activation(R* r){
             }
             if(is_node(*r,kApps,event.node)){r->command=15;return PLF_OK;}
             if(is_node(*r,kAddApp,event.node)){r->command=13;return PLF_OK;}
-            if(is_node(*r,kHomeSearch,event.node)){r->command=4;return PLF_OK;}
+            if(is_node(*r,kHomeSearch,event.node)){r->command=r->mode==postlain::product::ModePreference::Console?20:4;return PLF_OK;}
             if(is_node(*r,kPrev,event.node))return controller_intent(*r,postlain::product::ControllerAction::ShoulderLeft);
             if(is_node(*r,kNext,event.node))return controller_intent(*r,postlain::product::ControllerAction::ShoulderRight);
             uint64_t undo_node=0;
