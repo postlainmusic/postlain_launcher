@@ -18,8 +18,7 @@ import android.media.AudioFormat;
 import android.media.AudioTrack;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.VibrationEffect;
-import android.os.Vibrator;
+import android.view.HapticFeedbackConstants;
 import android.view.InputDevice;
 import android.database.Cursor;
 import android.net.Uri;
@@ -664,8 +663,10 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         catch(RuntimeException ex){Toast.makeText(this,"Gaming overlay is unavailable for this context",Toast.LENGTH_SHORT).show();}
     }
     private void pulse(){
-        Vibrator v=(Vibrator)getSystemService(VIBRATOR_SERVICE);
-        if(v!=null&&v.hasVibrator())v.vibrate(VibrationEffect.createOneShot(12,VibrationEffect.DEFAULT_AMPLITUDE));
+        // Haptics are optional. Respect system settings and never interrupt the action.
+        if(surface==null||!surface.isAttachedToWindow())return;
+        try{surface.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);}
+        catch(RuntimeException unavailable){Log.w(TAG,"Haptic feedback unavailable");}
     }
     private int lastGamepadId=-1;
     private AudioTrack chime;
@@ -1061,12 +1062,23 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private void startIdentitySignIn(){
         if(identityBusy||identityUnlocked||identityClient==null)return;
         identityBusy=true;
+        Log.i(TAG,"POSTLAIN_GOOGLE_REQUEST");
+        try{
+            requestGoogleIdentity();
+        }catch(RuntimeException | LinkageError unavailable){
+            identityFailed("google_provider_unavailable");
+        }
+    }
+
+    private void requestGoogleIdentity(){
         identityClient.signIn(new PostlainNativeIdentityClient.Result(){
             @Override public void success(String postlainId){
+                if(destroyed||isFinishing()||!identityBusy)return;
                 if(postlainId==null||postlainId.isEmpty()){identityFailed("invalid_postlain_id");return;}
                 startupProfileId=postlainId;
                 identityClient.profile(new PostlainNativeIdentityClient.Result(){
                     @Override public void success(String username){
+                        if(destroyed||isFinishing()||!identityBusy)return;
                         if(username==null||username.isEmpty())promptUsername();
                         else {startupProfileName=username;finishGoogleIdentity();}
                     }
@@ -1285,10 +1297,22 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     }
 
     private void identityFailed(String reason){
+        if(destroyed)return;
         identityBusy=false;
         completePendingHostAction(HOST_ACTION_GOOGLE_SIGN_IN,false);
+        if(destroyed||isFinishing())return;
         Log.w(TAG,"POSTLAIN ID remains locked: "+reason);
-        Toast.makeText(this,"POSTLAIN ID sign-in failed. Access remains locked.",Toast.LENGTH_LONG).show();
+        wakeFrames();
+        String message;
+        switch(reason){
+            case "native_backend_unavailable":message="Không kết nối được POSTLAIN. Kiểm tra mạng rồi thử lại.";break;
+            case "sign_in_failed_5":message="Đã hủy đăng nhập Google.";break;
+            case "sign_in_failed_6":case "google_provider_unavailable":
+                message="Không mở được trình đăng nhập Google. Kiểm tra Dịch vụ Google Play.";break;
+            case "sign_in_failed_7":message="Không tìm thấy tài khoản Google trên máy.";break;
+            default:message="Đăng nhập POSTLAIN chưa thành công. Vui lòng thử lại.";
+        }
+        Toast.makeText(this,message,Toast.LENGTH_LONG).show();
     }
 
     private static int[] vietnameseCodepoints(){

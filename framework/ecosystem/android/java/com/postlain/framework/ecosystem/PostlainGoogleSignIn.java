@@ -37,6 +37,16 @@ public final class PostlainGoogleSignIn {
     if(activity==null||serverClientId==null||serverClientId.isEmpty()||
        freshNonce==null||freshNonce.isEmpty()||callbackExecutor==null||
        backend==null||result==null)throw new IllegalArgumentException();
+    if(activity.isFinishing()||activity.isDestroyed()){result.error(5);return;}
+    try {
+      launch(activity,serverClientId,freshNonce,callbackExecutor,backend,result);
+    } catch(RuntimeException | LinkageError unavailable) {
+      // Provider startup runs on the UI executor, outside the network worker's catch.
+      result.error(6);
+    }
+  }
+  private static void launch(Activity activity,String serverClientId,String freshNonce,
+                             Executor callbackExecutor,Backend backend,Result result) {
     GetGoogleIdOption option=new GetGoogleIdOption.Builder()
        .setServerClientId(serverClientId)
        .setNonce(freshNonce)
@@ -48,21 +58,25 @@ public final class PostlainGoogleSignIn {
        activity,request,new CancellationSignal(),callbackExecutor,
        new CredentialManagerCallback<GetCredentialResponse,GetCredentialException>() {
          @Override public void onResult(GetCredentialResponse response) {
-           Credential credential=response.getCredential();
+           if(activity.isFinishing()||activity.isDestroyed())return;
+           try {
+             Credential credential=response.getCredential();
            if(!(credential instanceof CustomCredential)||
               !GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(
                  ((CustomCredential)credential).getType())){
              result.error(1);return;
            }
-           try {
              GoogleIdTokenCredential google=GoogleIdTokenCredential.createFrom(
                ((CustomCredential)credential).getData());
              // OIDC/JWT verification (iss/aud/exp/nonce/keys) is backend-only.
              backend.verifyGoogleIdToken(google.getIdToken(),google.getProfilePictureUri()==null?"":google.getProfilePictureUri().toString(),result);
-           }catch(RuntimeException e){result.error(2);}
+           }catch(Exception | LinkageError e){result.error(2);}
          }
          @Override public void onError(GetCredentialException e) {
-           result.error(3);
+           if(activity.isFinishing()||activity.isDestroyed())return;
+           if(e instanceof androidx.credentials.exceptions.GetCredentialCancellationException)result.error(5);
+           else if(e instanceof androidx.credentials.exceptions.NoCredentialException)result.error(7);
+           else result.error(3);
          }
        });
   }

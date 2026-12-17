@@ -333,3 +333,6 @@ Replaced unlabelled Console panels with focusable buttons. Shared the actual sce
 
 ## 2026-12-17 | Android launcher and signed artifact
 Added Android HOME entry and Home routing, Apps search, Game Hub pin management and document tree import. Both orientations include the Apps action. Release floor 144. Use [apk-only] to retain a signed installable artifact without publishing to the live catalog. Local host tests passed 128/128 and engineering checks 44/44. Android role selection, personal account sign-in and physical performance need separate confirmation.
+
+## 2026-12-17 | Android sign-in tap recovery
+144 called Vibrator before dispatching the pending Google request without a VIBRATE grant. Replace direct vibration with optional view feedback and contain Credential Manager startup errors on the UI executor. Exercise offline tap and retry in the emulator, with a PID continuity check. This probe does not exchange a real Google credential.

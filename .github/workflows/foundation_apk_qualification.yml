@@ -191,6 +191,34 @@ jobs:
           alive || fail "process died after Startup handoff"
           collect handoff
           fatal_check fresh
+          # Tap the actual Google button with networking disabled. Require the
+          # challenge failure, a second accepted tap and the same process.
+          sleep 7
+          adb exec-out screencap -p > "$E/google-ready.png"
+          read -r tap_x tap_y < <(python3 - "$E/google-ready.png" <<'PY'
+          import struct,sys
+          with open(sys.argv[1],"rb") as f:
+              width,height=struct.unpack(">II",f.read(24)[16:24])
+          print(width//2,round(height*0.64))
+          PY
+          )
+          initial_pid="$(adb shell pidof "$PKG" | tr -d '\r')"
+          for attempt in 1 2; do
+            adb logcat -c
+            adb shell input tap "$tap_x" "$tap_y"
+            log="$E/google-offline-$attempt.txt"
+            for poll in $(seq 1 35); do
+              sleep 1
+              adb logcat -d -v brief > "$log"
+              grep -Fq "POSTLAIN ID remains locked: native_backend_unavailable" "$log" && break
+              alive || fail "Google tap terminated process"
+            done
+            fatal_check "google-$attempt"
+            grep -Fq "POSTLAIN_GOOGLE_REQUEST" "$log" || fail "Google tap did not reach sign-in"
+            grep -Fq "POSTLAIN ID remains locked: native_backend_unavailable" "$log" || fail "missing offline response"
+            [ "$(adb shell pidof "$PKG" | tr -d '\r')" = "$initial_pid" ] || fail "Google tap restarted process"
+          done
+          echo "Offline Google button and retry: PASS"
           adb shell svc wifi enable
           adb shell svc data enable
 
