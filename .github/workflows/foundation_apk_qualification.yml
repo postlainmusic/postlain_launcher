@@ -205,8 +205,8 @@ jobs:
           # The emulator system launcher can show its own ANR during first boot.
           # Never dismiss a POSTLAIN failure. Save the focused window before input.
           for poll in $(seq 1 15); do
-            adb shell dumpsys window > "$E/focus-before-google.txt"
-            focused="$(grep -m1 'mCurrentFocus=' "$E/focus-before-google.txt" || true)"
+            adb shell dumpsys window displays > "$E/focus-before-google.txt"
+            focused="$(grep 'mCurrentFocus=' "$E/focus-before-google.txt" | tail -1 || true)"
             case "$focused" in
               *"Application Not Responding: com.google.android.apps.nexuslauncher"*)
                 adb shell am force-stop com.google.android.apps.nexuslauncher ;;
@@ -215,6 +215,7 @@ jobs:
             esac
             sleep 2
           done
+          [[ "$focused" == *"com.postlain.launcher/"* ]] || fail "Emulator did not give Product input focus"
           fatal_check before-google
           adb exec-out screencap -p > "$E/google-ready.png"
           read -r tap_x tap_y < <(python3 - "$E/google-ready.png" <<'PY'
