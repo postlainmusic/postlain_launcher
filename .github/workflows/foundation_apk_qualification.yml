@@ -205,7 +205,7 @@ jobs:
           # The emulator system launcher can show its own ANR during first boot.
           # Never dismiss a POSTLAIN failure. Save the focused window before input.
           for poll in $(seq 1 15); do
-            adb shell dumpsys window windows > "$E/focus-before-google.txt"
+            adb shell dumpsys window > "$E/focus-before-google.txt"
             focused="$(grep -m1 'mCurrentFocus=' "$E/focus-before-google.txt" || true)"
             case "$focused" in
               *"Application Not Responding: com.google.android.apps.nexuslauncher"*)

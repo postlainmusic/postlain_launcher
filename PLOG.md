@@ -345,3 +345,6 @@ Console places the selected installed game and Play above the recency rail with 
 
 ## 2026-12-17 | Android 1.0.148
 Local game discovery, persistent exclusions, combined installed and granted game search, Personal layout lock and default phone shortcuts. The signed website build is staged by SHA-256 for a separate selection after runtime qualification. The existing OTA pointer stays unchanged.
+
+## 2026-12-17 | Android 1.0.149
+The 148 Android input path returned before polling startup activations. Restore immediate pointer and key dispatch and retain the pre-Home guard only for game removal. Version 148 was withheld from the website. The emulator tests require both offline Google attempts to reach the identity client.

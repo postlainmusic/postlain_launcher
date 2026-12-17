@@ -251,7 +251,6 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
     }
     const auto status=api->input(r->comp,&input);
     if(status!=PLF_OK&&status!=PLF_NOT_FOUND)return status;
-    if(r->first)return PLF_OK;
     return drain_activation(r);
 }
 extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeTouch(JNIEnv*,jobject,jlong h,jint action,jfloat x,jfloat y,jlong now){
@@ -275,7 +274,6 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
     input.x=x;input.y=y;input.timestamp_ns=uint64_t(now);
     const auto status=api->input(r->comp,&input);
     if(status!=PLF_OK&&status!=PLF_NOT_FOUND)return status;
-    if(r->first)return PLF_OK;
     return drain_activation(r);
 }
 // Only an already-open, authenticated Activity may restore its route after a Surface resize.
