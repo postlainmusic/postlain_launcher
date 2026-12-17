@@ -69,17 +69,35 @@ public final class LauncherJourney extends Instrumentation {
         SystemClock.sleep(420);
     }
     private void capture(String name) throws Exception {
-        ui(()->{
+        String raster=ui(()->{
             int w=(int)field("surfaceW"),h=(int)field("surfaceH");
-            if((long)w*h<=3200000L&&Math.max(w,h)<=4096&&
-                ((int)field("renderW")!=w||(int)field("renderH")!=h))
-                throw new AssertionError("Unexpected downscale on "+name);
-            return true;
+            int rw=(int)field("renderW"),rh=(int)field("renderH");
+            if(w<=0||h<=0||rw<=0||rh<=0)
+                throw new AssertionError("Missing rendered surface on "+name);
+            if((long)w*h<=3200000L&&Math.max(w,h)<=4096&&(rw!=w||rh!=h))
+                throw new AssertionError("Unexpected downscale on "+name+": "+rw+"x"+rh+" of "+w+"x"+h);
+            return rw+"x"+rh+" of "+w+"x"+h;
         });
         Bitmap shot=getUiAutomation().takeScreenshot();
-        if(shot==null)return;
-        try(FileOutputStream out=new FileOutputStream(new File(activity.getExternalFilesDir(null),name+".png"))){
-            shot.compress(Bitmap.CompressFormat.PNG,100,out);
+        if(shot==null)throw new AssertionError("No screenshot on "+name);
+        try{
+            int w=shot.getWidth(),h=shot.getHeight();
+            if(w<128||h<128||("personal".equals(name)&&h<=w)||("console".equals(name)&&w<=h))
+                throw new AssertionError("Unexpected screenshot dimensions on "+name+": "+w+"x"+h);
+            // Reject blank/solid frames without enforcing a color palette or image fixture.
+            java.util.HashSet<Integer> colors=new java.util.HashSet<>();
+            for(int y=1;y<20;y++)for(int x=1;x<20;x++)
+                colors.add(shot.getPixel(w*x/20,h*y/20)&0x00f0f0f0);
+            if(colors.size()<4)throw new AssertionError("Blank screenshot on "+name);
+            File directory=activity.getExternalFilesDir(null);
+            if(directory==null)throw new AssertionError("Screenshot directory unavailable on "+name);
+            File evidence=new File(directory,name+".png");
+            try(FileOutputStream out=new FileOutputStream(evidence)){
+                if(!shot.compress(Bitmap.CompressFormat.PNG,100,out))
+                    throw new AssertionError("Could not write evidence on "+name);
+            }
+            if(evidence.length()<128)throw new AssertionError("Empty screenshot evidence on "+name);
+            android.util.Log.i("POSTLAIN-Journey",name+": raster "+raster+", screenshot "+w+"x"+h);
         }finally{shot.recycle();}
     }
     private android.content.IntentFilter appFilter(){
