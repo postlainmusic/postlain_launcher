@@ -239,6 +239,11 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
                 try{surface.dispatchTouchEvent(event);}finally{event.recycle();}
             }
         });
+        odyssey.options=slot->{
+            if(handle==0||!identityUnlocked||nativeCurrentRoute(handle)!=1)return;
+            java.util.List<InstalledAppStore.Entry> games=InstalledAppStore.load(this);
+            if(slot>=0&&slot<games.size())gameOptions(games.get(slot).pkg);
+        };
         root.addView(odyssey,new FrameLayout.LayoutParams(-1,-1));
         workspace=new android.widget.LinearLayout(this);
         workspace.setOrientation(android.widget.LinearLayout.VERTICAL);
@@ -620,12 +625,12 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         if(command==16){
             new AlertDialog.Builder(this).setTitle("POSTLAIN ID")
                 .setMessage((startupProfileName.isEmpty()?"":"@"+startupProfileName+"\n\n")+startupProfileId)
-                .setPositiveButton(odyssey.tr("Close"),null).setNeutralButton("Refresh profile",(d,w)->refreshProfile()).show();
+                .setPositiveButton(odyssey.tr("Close"),null).setNegativeButton(l("Friends","Bạn bè"),(d,w)->friends()).setNeutralButton(l("Refresh","Làm mới"),(d,w)->refreshProfile()).show();
             return;
         }
         if(command==17){
             new AlertDialog.Builder(this).setTitle("POSTLAIN Launcher "+BuildConfig.VERSION_NAME)
-                .setItems(new String[]{"Check for updates","Check module updates","Default launcher","System settings"},(d,w)->{
+                .setItems(new String[]{l("Check for updates","Kiểm tra cập nhật"),l("Check module updates","Cập nhật mô-đun"),odyssey.tr("Default launcher"),l("System settings","Cài đặt hệ thống")},(d,w)->{
                     if(destroyed||handle==0)return;
                     if(w==0){checkForProductUpdate(false);return;}
                     if(w==1){
@@ -654,6 +659,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
                 return;
             }
             if(command==4){
+                if(nativeCurrentRoute(handle)!=2){discover(false);return;}
                 EditText input=new EditText(this);
                 input.setSingleLine(true);input.setHint("Search Library, settings and actions");
                 new AlertDialog.Builder(this).setTitle(odyssey.tr("Search POSTLAIN")).setView(input).setNeutralButton(odyssey.tr("Apps"),(d,w)->showApps(false))
@@ -688,7 +694,9 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
         if(request>=Studio.PICK&&request<=Studio.PICK+2){
-            if(identityUnlocked&&result==RESULT_OK&&data!=null)studio.result(request,data.getData());
+            if(identityUnlocked&&result==RESULT_OK&&data!=null){
+                if(request==Studio.PICK)studio.playlist(data);else studio.result(request,data.getData());
+            }
             return;
         }
         if(request==71||request==72){widgetResult(request,result);return;}
@@ -876,7 +884,27 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             lp.x=ribbonX<0?maxX:Math.min(maxX,ribbonX);
             lp.y=Math.min(maxY,ribbonY<0?dp(56):ribbonY);
             FrameLayout root=new FrameLayout(this){
-                @Override public boolean dispatchKeyEvent(KeyEvent event){
+                private int stickKey;
+    private long nextStick;
+    @Override public boolean dispatchGenericMotionEvent(MotionEvent e){
+        if(!e.isFromSource(InputDevice.SOURCE_JOYSTICK)||e.getActionMasked()!=MotionEvent.ACTION_MOVE||
+           !resumed||faulted||!attached||handle==0||!identityUnlocked)return super.dispatchGenericMotionEvent(e);
+        float x=e.getAxisValue(MotionEvent.AXIS_X),y=e.getAxisValue(MotionEvent.AXIS_Y);
+        float level=Math.max(Math.abs(x),Math.abs(y));
+        if(level<.33f){stickKey=0;return true;}
+        if(level<.62f)return true;
+        int key=Math.abs(x)>Math.abs(y)?(x>0?KeyEvent.KEYCODE_DPAD_RIGHT:KeyEvent.KEYCODE_DPAD_LEFT):
+            (y>0?KeyEvent.KEYCODE_DPAD_DOWN:KeyEvent.KEYCODE_DPAD_UP);
+        long event=e.getEventTime();
+        if(key==stickKey&&event<nextStick)return true;
+        nextStick=event+(stickKey==key?145:360);stickKey=key;
+        nativeInputSource(handle,1,null);
+        int status=nativeKey(handle,key,KeyEvent.ACTION_DOWN,event*1000000L);
+        if(status==0)status=nativeKey(handle,key,KeyEvent.ACTION_UP,event*1000000L+1);
+        if(status==0)handleProductAction();
+        return true;
+    }
+    @Override public boolean dispatchKeyEvent(KeyEvent event){
                     int key=event.getKeyCode();
                     if(key==KeyEvent.KEYCODE_BACK||key==KeyEvent.KEYCODE_BUTTON_B){
                         if(event.getAction()==KeyEvent.ACTION_UP)drawRibbon(false);
@@ -997,6 +1025,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     @Override protected void onNewIntent(Intent intent){
         super.onNewIntent(intent);
         if(!Intent.ACTION_MAIN.equals(intent.getAction())||!intent.hasCategory(Intent.CATEGORY_HOME))return;
+        closePanels();studio.close();
         ++pickerGeneration;
         if(drawer!=null)drawer.dismiss();
         if(identityUnlocked&&handle!=0&&!faulted&&nativeCurrentRoute(handle)!=0){
@@ -1006,7 +1035,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
 
     private void chooseContent(){
         new AlertDialog.Builder(this).setTitle(odyssey.tr("Add to Library"))
-            .setItems(new String[]{"File","Files in a folder"},(d,which)->{
+            .setItems(new String[]{l("File","Chọn tệp"),l("Files in a folder","Thêm thư mục")},(d,which)->{
                 Intent pick=new Intent(which==0?Intent.ACTION_OPEN_DOCUMENT:Intent.ACTION_OPEN_DOCUMENT_TREE);
                 if(which==0){pick.setType("*/*");pick.addCategory(Intent.CATEGORY_OPENABLE);}
                 pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
@@ -1064,16 +1093,168 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private boolean listening;
     private int dp(float value){return Math.round(value*getResources().getDisplayMetrics().density);}
     private native int nativeGameSearch(long handle,String query);
-    private void searchGames(){
-        EditText query=new EditText(this);
-        query.setSingleLine(true);
-        query.setHint("Game name or Android package");
-        new AlertDialog.Builder(this).setTitle(odyssey.tr("Search games")).setView(query)
-            .setPositiveButton(odyssey.tr("Search"),(d,w)->{
-                if(!identityUnlocked||handle==0)return;
-                if(nativeGameSearch(handle,query.getText().toString().trim())==0)handleProductAction();
-                else Toast.makeText(this,"Could not search. Try a shorter name.",Toast.LENGTH_SHORT).show();
-            }).setNeutralButton("Manage games",(d,w)->showApps(true)).setNegativeButton(odyssey.tr("Cancel"),null).show();
+    private native String[] nativeFileIndex(long h);
+    private native int nativeDestination(long h,int route);
+    private Discovery discovery;
+    private AlertDialog social;
+    private int socialGeneration;
+    private boolean vi(){return "vi".equals(getResources().getConfiguration().getLocales().get(0).getLanguage());}
+    private String l(String en,String vn){return vi()?vn:en;}
+    private void toastLocal(String en,String vn){Toast.makeText(this,l(en,vn),Toast.LENGTH_SHORT).show();}
+    private void closePanels(){
+        ++socialGeneration;
+        if(social!=null){social.dismiss();social=null;}
+        if(discovery!=null){discovery.close();discovery=null;}
+    }
+    private void destination(int route){
+        if(handle!=0&&identityUnlocked&&nativeDestination(handle,route)==0)handleProductAction();
+    }
+    private void searchGames(){discover(true);}
+    private void discover(boolean games){
+        if(!identityUnlocked||handle==0||destroyed)return;
+        closePanels();
+        final Discovery panel=new Discovery(this,vi(),games);
+        discovery=panel;
+        final String actions=l("Actions","Thao tác");
+        final java.util.HashSet<String> pinned=new java.util.HashSet<>();
+        for(InstalledAppStore.Entry app:InstalledAppStore.load(this)){
+            pinned.add(app.pkg);
+            panel.add(app.label,"Android",app.pkg,"games game trò chơi",()->openFavorite(app.pkg));
+        }
+        String[] files=nativeFileIndex(handle);
+        if(files!=null)for(int i=0;i+4<files.length;i+=5){
+            boolean game="game".equals(files[i+4]);
+            if(games&&!game)continue;
+            Uri uri=Uri.parse(files[i+1]);
+            String type=files[i+3],platform=files[i+2];
+            String kind=game?(platform.isEmpty()?l("Game files","Tệp game"):platform):
+                type.startsWith("video/")?"Video":type.startsWith("audio/")?l("Music","Nhạc"):
+                type.startsWith("image/")?l("Images","Ảnh"):l("Files","Tệp");
+            panel.add(files[i],kind,"",type,()->openContent(uri));
+        }
+        panel.add(l("Game library","Thư viện game"),actions,"","gaming library",()->destination(6));
+        panel.add(l("Add file or folder","Thêm tệp hoặc thư mục"),actions,"","import games",this::chooseContent);
+        panel.add(l("Manage games","Quản lý trò chơi"),actions,"","pin ghim",()->showApps(true));
+        panel.add(l("Friends","Bạn bè"),actions,"","community postlain id",this::friends);
+        panel.add(l("Gaming Overlay","Thanh công cụ trò chơi"),actions,"","ribbon",this::requestGamingOverlay);
+        if(games){
+            panel.add(l("Filter Game Hub","Lọc kho trò chơi"),actions,"","search",()->{
+                EditText q=new EditText(this);q.setSingleLine();q.setHint(l("Title or system","Tên hoặc hệ máy"));
+                new AlertDialog.Builder(this).setTitle(odyssey.tr("Search games")).setView(q)
+                    .setPositiveButton(odyssey.tr("Search"),(d,i)->{
+                        if(handle!=0&&identityUnlocked&&nativeGameSearch(handle,q.getText().toString().trim())==0)handleProductAction();
+                    }).setNegativeButton(odyssey.tr("Cancel"),null).show();
+            });
+        }
+        if(!games){
+            panel.add(l("Settings","Cài đặt"),actions,"","settings display mode",()->destination(5));
+            panel.add(l("File library","Thư viện tệp"),actions,"","files",()->destination(2));
+            panel.add(l("Device information","Thông tin thiết bị"),actions,"","technology",()->destination(3));
+            panel.add(l("Notifications","Thông báo"),actions,"","inbox",()->destination(8));
+            panel.add(l("Edit Home","Sửa màn hình chính"),actions,"","widget folder",this::editHome);
+            panel.add(l("Check for updates","Kiểm tra cập nhật"),actions,"","apk",()->checkForProductUpdate(false));
+            panel.add(l("All applications","Tất cả ứng dụng"),actions,"","apps",()->showApps(false));
+            studio.index(panel);
+        }
+        panel.show();
+        if(games)return;
+        pickerIo.execute(()->{
+            java.util.TreeMap<String,String> apps=new java.util.TreeMap<>();
+            try{
+                PackageManager pm=getPackageManager();
+                for(ResolveInfo ri:pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0)){
+                    if(ri.activityInfo==null||!ri.activityInfo.exported)continue;
+                    String pkg=ri.activityInfo.packageName;
+                    if(!pinned.contains(pkg)&&!getPackageName().equals(pkg))apps.put(pkg,String.valueOf(ri.loadLabel(pm)));
+                }
+            }catch(RuntimeException ignored){}
+            mainHandler.post(()->{
+                if(discovery!=panel||!panel.visible()||!identityUnlocked||destroyed)return;
+                java.util.ArrayList<String> keys=new java.util.ArrayList<>(apps.keySet());
+                java.text.Collator order=java.text.Collator.getInstance();
+                keys.sort((a,b)->order.compare(apps.get(a),apps.get(b)));
+                for(String pkg:keys)panel.add(apps.get(pkg),l("Apps","Ứng dụng"),pkg,"",()->openFavorite(pkg));
+                panel.update();
+            });
+        });
+    }
+    private void friends(){friendRequest("list","");}
+    private void friendRequest(String action,String value){
+        if(!identityUnlocked||identityClient==null||destroyed)return;
+        final String subject=startupProfileId;
+        final int generation=++socialGeneration;
+        if(social!=null)social.dismiss();
+        social=new AlertDialog.Builder(this).setTitle(l("Friends","Bạn bè"))
+            .setMessage(l("Connecting to POSTLAIN ID…","Đang kết nối POSTLAIN ID…"))
+            .setNegativeButton(odyssey.tr("Cancel"),(d,i)->++socialGeneration)
+            .setOnCancelListener(d->++socialGeneration).show();
+        identityClient.contacts(subject,action,value,new PostlainNativeIdentityClient.Result(){
+            private boolean ready(){
+                if(destroyed||!identityUnlocked||generation!=socialGeneration||!subject.equals(startupProfileId))return false;
+                if(social!=null)social.dismiss();
+                return true;
+            }
+            public void success(String response){
+                if(!ready())return;
+                try{
+                    org.json.JSONObject json=new org.json.JSONObject(response);
+                    if("invite".equals(action)){
+                        String code=json.getString("code");
+                        if(!code.matches("[a-zA-Z0-9_-]{43}"))throw new IllegalArgumentException();
+                        TextView text=new TextView(PostlainActivity.this);text.setTextIsSelectable(true);
+                        text.setPadding(dp(24),dp(16),dp(24),dp(10));text.setText(code);text.setTextColor(Color.WHITE);
+                        social=new AlertDialog.Builder(PostlainActivity.this).setTitle(l("Single-use code · 10 min","Mã dùng một lần · 10 phút"))
+                            .setView(text).setPositiveButton(l("Share","Chia sẻ"),(d,w)->studio.share(code))
+                            .setNegativeButton(odyssey.tr("Close"),null)
+                            .setNeutralButton(l("Revoke","Thu hồi"),(d,w)->friendRequest("cancel","")).show();
+                        return;
+                    }
+                    if(!"list".equals(action)){friends();return;}
+                    org.json.JSONArray names=json.getJSONArray("contacts");
+                    String[] rows=new String[3+names.length()];
+                    rows[0]=l("Create invitation","Tạo mã kết bạn");rows[1]=l("Enter code","Nhập mã kết bạn");
+                    rows[2]=l("Revoke active code","Thu hồi mã đang dùng");
+                    for(int i=0;i<names.length();i++)rows[3+i]="@"+names.getString(i);
+                    social=new AlertDialog.Builder(PostlainActivity.this).setTitle(l("Friends","Bạn bè")+"  ·  "+names.length())
+                        .setItems(rows,(d,i)->{
+                            if(i==0)friendRequest("invite","");
+                            else if(i==1)acceptFriend();
+                            else if(i==2)friendRequest("cancel","");
+                            else friendActions(rows[i].substring(1));
+                        }).setNegativeButton(odyssey.tr("Close"),null).show();
+                }catch(Exception ex){error("offline");}
+            }
+            public void error(String reason){
+                if(!ready())return;
+                toastLocal("unavailable".equals(reason)?"Code unavailable or already connected":"Friends unavailable. Check your connection and POSTLAIN ID.",
+                    "unavailable".equals(reason)?"Mã không còn hiệu lực hoặc đã kết bạn":"Chưa tải được bạn bè. Kiểm tra mạng và POSTLAIN ID.");
+            }
+        });
+    }
+    private void acceptFriend(){
+        EditText input=new EditText(this);input.setSingleLine();input.setHint(l("Paste code","Dán mã kết bạn"));
+        social=new AlertDialog.Builder(this).setTitle(l("Add friend","Thêm bạn")).setView(input)
+            .setNegativeButton(odyssey.tr("Cancel"),null).setPositiveButton(odyssey.tr("Add"),(d,w)->{
+                String code=input.getText().toString().trim();
+                if(code.matches("[a-zA-Z0-9_-]{43}"))friendRequest("accept",code);
+                else toastLocal("Invalid code","Mã không hợp lệ");
+            }).show();
+    }
+    private void friendActions(String username){
+        social=new AlertDialog.Builder(this).setTitle("@"+username).setItems(new String[]{
+            l("Share a game invitation","Chia sẻ lời mời chơi"),l("Remove friend","Hủy kết bạn")},(d,i)->{
+            if(i==1){
+                social=new AlertDialog.Builder(this).setTitle(l("Remove friend","Hủy kết bạn")+" @"+username+"?")
+                    .setNegativeButton(odyssey.tr("Cancel"),null).setPositiveButton(odyssey.tr("Remove"),(q,w)->friendRequest("remove",username)).show();
+                return;
+            }
+            java.util.List<InstalledAppStore.Entry> games=InstalledAppStore.load(this);
+            if(games.isEmpty()){showApps(true);return;}
+            String[] titles=new String[games.size()];
+            for(int j=0;j<games.size();j++)titles[j]=games.get(j).label;
+            social=new AlertDialog.Builder(this).setTitle(l("Select a game","Chọn trò chơi")).setItems(titles,(q,j)->
+                studio.share("@"+username+l(", join me in ",", chơi cùng mình nhé · ")+titles[j]+"\nhttps://play.google.com/store/apps/details?id="+Uri.encode(games.get(j).pkg))).show();
+        }).show();
     }
     private int scanGeneration;
     private void discoverGames(){
@@ -1152,8 +1333,9 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private void gameOptions(String pkg){
         if(pkg==null)return;
         new AlertDialog.Builder(this).setTitle(odyssey.tr("Game options"))
-            .setItems(new String[]{"Play","App info","Manage games","Invite a friend"},(dialog,which)->{
+            .setItems(new String[]{odyssey.tr("Play"),l("App info","Thông tin ứng dụng"),odyssey.tr("Manage games"),l("Invite a friend","Mời chơi cùng"),l("Friends","Bạn bè")},(dialog,which)->{
                 if(!identityUnlocked||handle==0)return;
+                if(which==4){friends();return;}
                 if(which==3){
                     studio.share("Join me in "+appTitle(pkg)+" · https://play.google.com/store/apps/details?id="+Uri.encode(pkg));return;
                 }
@@ -1165,6 +1347,38 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
                 }catch(RuntimeException ignored){}
                 Toast.makeText(this,"App unavailable",Toast.LENGTH_SHORT).show();
             }).show();
+    }
+    // Move an entire folder together. A short hold without a drag opens its editor.
+    private void draggable(TextView tile,java.util.List<String> members){
+        if(getPreferences(MODE_PRIVATE).getBoolean("home_locked",false))return;
+        tile.setOnLongClickListener(v->v.startDragAndDrop(android.content.ClipData.newPlainText("POSTLAIN",""),new View.DragShadowBuilder(v),members,0));
+        tile.setOnDragListener((v,event)->{
+            if(!(event.getLocalState() instanceof java.util.List))return false;
+            switch(event.getAction()){
+                case android.view.DragEvent.ACTION_DRAG_ENTERED:v.setAlpha(.5f);break;
+                case android.view.DragEvent.ACTION_DRAG_EXITED:
+                case android.view.DragEvent.ACTION_DRAG_ENDED:v.setAlpha(1);break;
+                case android.view.DragEvent.ACTION_DROP:
+                    v.setAlpha(1);
+                    if(!identityUnlocked||getPreferences(MODE_PRIVATE).getBoolean("home_locked",false))return false;
+                    java.util.ArrayList<String> order=favorites(),moving=new java.util.ArrayList<>();
+                    for(Object obj:(java.util.List<?>)event.getLocalState())if(obj instanceof String&&order.contains(obj))moving.add((String)obj);
+                    if(moving.isEmpty())return false;
+                    if(members.equals(moving)){
+                        editFavorite(moving.get(0),()->{hideWorkspace();syncWorkspace();});return true;
+                    }
+                    boolean after=order.indexOf(moving.get(0))<order.indexOf(members.get(0));
+                    order.removeAll(moving);
+                    int at=order.indexOf(members.get(0));
+                    if(at<0)return false;
+                    if(after)at=order.lastIndexOf(members.get(members.size()-1))+1;
+                    order.addAll(at,moving);
+                    getPreferences(MODE_PRIVATE).edit().putString(homeKey,android.text.TextUtils.join(",",order)).apply();
+                    workspace.post(()->{hideWorkspace();syncWorkspace();});break;
+                default:break;
+            }
+            return true;
+        });
     }
     private void hideWorkspace(){
         if(workspace!=null){
@@ -1253,7 +1467,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
                 new AlertDialog.Builder(this).setTitle(item.getKey()).setItems(labels,
                     (d,index)->openFavorite(members.get(index))).show();
             });
-            tile.setOnLongClickListener(v->{showApps(false,true);return true;});
+            draggable(tile,members);
         }
         if(!getPreferences(MODE_PRIVATE).getBoolean("home_locked",false))homeTile(grid,odyssey.tr("Add apps"),null,android.R.drawable.ic_input_add).setOnClickListener(v->showApps(false,true));
     }
@@ -1298,10 +1512,10 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         SharedPreferences prefs=getPreferences(MODE_PRIVATE);
         EditText group=new EditText(this);
         group.setSingleLine(true);
-        group.setHint("Folder name (optional)");
+        group.setHint(l("Folder name (optional)","Tên thư mục (tùy chọn)"));
         group.setText(prefs.getString("group."+pkg,""));
         AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle(appTitle(pkg)).setView(group)
-            .setNegativeButton(odyssey.tr("Cancel"),null).setPositiveButton("Pin first",(d,w)->{
+            .setNegativeButton(odyssey.tr("Cancel"),null).setPositiveButton(l("Pin first","Ghim lên đầu"),(d,w)->{
                 String name=group.getText().toString().trim();
                 list.remove(pkg);list.add(0,pkg);
                 prefs.edit().putString(homeKey,android.text.TextUtils.join(",",list))
@@ -1318,7 +1532,8 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private void editHome(){
         SharedPreferences prefs=getPreferences(MODE_PRIVATE);
         boolean locked=prefs.getBoolean("home_locked",false);
-        String[] choices={"Apps and folders","Choose widget","Restore clock","Default launcher",locked?"Unlock layout":"Lock layout"};
+        String[] choices={odyssey.tr("Apps and folders"),l("Choose widget","Chọn tiện ích"),l("Restore clock","Khôi phục đồng hồ"),
+            odyssey.tr("Default launcher"),locked?l("Unlock layout","Mở khóa bố cục"):l("Lock layout","Khóa bố cục")};
         new AlertDialog.Builder(this).setTitle("Personal").setItems(choices,(d,i)->{
             if(i==4){
                 prefs.edit().putBoolean("home_locked",!locked).apply();
@@ -1531,11 +1746,34 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         return "Untitled";
     }
 
+    private void gameFile(Uri uri,String mime,String title,String platform){
+        if(!"content".equals(uri.getScheme()))return;
+        new AlertDialog.Builder(this).setTitle(title)
+            .setMessage(platform+"\n"+l("Choose an installed player that supports this file. Only this file will be shared.",
+                "Chọn ứng dụng đã cài có hỗ trợ định dạng này. Chỉ tệp này được cấp quyền đọc."))
+            .setNegativeButton(odyssey.tr("Cancel"),null)
+            .setPositiveButton(l("Open with","Mở bằng"),(dialog,i)->{
+                if(!identityUnlocked||handle==0)return;
+                try{
+                    Intent intent=new Intent(Intent.ACTION_VIEW).setDataAndType(uri,mime==null||mime.isEmpty()?"application/octet-stream":mime)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    intent.setClipData(android.content.ClipData.newRawUri(title,uri));
+                    startActivity(intent);
+                    markOpened(uri);
+                }catch(RuntimeException ex){toastLocal("No compatible player available","Không tìm thấy ứng dụng tương thích");}
+            }).show();
+    }
     private void openContent(Uri uri){
         try{
             String type=getContentResolver().getType(uri);
             if(type!=null&&(type.startsWith("audio/")||type.startsWith("video/"))){
                 studio.play(uri,()->markOpened(uri));return;
+            }
+            String[] files=nativeFileIndex(handle);
+            if(files!=null)for(int i=0;i+4<files.length;i+=5){
+                if(files[i+1].equals(uri.toString())&&"game".equals(files[i+4])&&!files[i+2].isEmpty()){
+                    gameFile(uri,type,files[i],files[i+2]);return;
+                }
             }
             Intent open=new Intent(Intent.ACTION_VIEW).setDataAndType(uri,type)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
@@ -1590,6 +1828,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     }
     @Override protected void onResume(){
         super.onResume(); resumed=true;
+        if(studio!=null)studio.foreground();
         if(waitingInstallPermission){
             waitingInstallPermission=false;
             if(getPackageManager().canRequestPackageInstalls())installProductUpdate();
@@ -1610,7 +1849,8 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         wakeFrames();
     }
     @Override protected void onPause(){
-        if(studio!=null)studio.pause();
+        if(studio!=null)studio.background();
+        stickKey=0;
         hideWorkspace();
         resumed=false; stopFrames();
         if(handle!=0){
@@ -1625,6 +1865,26 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             return;
         }
         super.onBackPressed();
+    }
+    private int stickKey;
+    private long nextStick;
+    @Override public boolean dispatchGenericMotionEvent(MotionEvent e){
+        if(!e.isFromSource(InputDevice.SOURCE_JOYSTICK)||e.getActionMasked()!=MotionEvent.ACTION_MOVE||
+           !resumed||faulted||!attached||handle==0||!identityUnlocked)return super.dispatchGenericMotionEvent(e);
+        float x=e.getAxisValue(MotionEvent.AXIS_X),y=e.getAxisValue(MotionEvent.AXIS_Y);
+        float level=Math.max(Math.abs(x),Math.abs(y));
+        if(level<.33f){stickKey=0;return true;}
+        if(level<.62f)return true;
+        int key=Math.abs(x)>Math.abs(y)?(x>0?KeyEvent.KEYCODE_DPAD_RIGHT:KeyEvent.KEYCODE_DPAD_LEFT):
+            (y>0?KeyEvent.KEYCODE_DPAD_DOWN:KeyEvent.KEYCODE_DPAD_UP);
+        long event=e.getEventTime();
+        if(key==stickKey&&event<nextStick)return true;
+        nextStick=event+(stickKey==key?145:360);stickKey=key;
+        nativeInputSource(handle,1,null);
+        int status=nativeKey(handle,key,KeyEvent.ACTION_DOWN,event*1000000L);
+        if(status==0)status=nativeKey(handle,key,KeyEvent.ACTION_UP,event*1000000L+1);
+        if(status==0)handleProductAction();
+        return true;
     }
     @Override public boolean dispatchKeyEvent(KeyEvent e){
         if(!resumed||faulted||!attached||handle==0)return super.dispatchKeyEvent(e);
@@ -1646,6 +1906,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         return true;
     }
     @Override protected void onDestroy(){
+        closePanels();
         if(studio!=null)studio.close();
         stopOverlay();
         destroyed=true; updateIo.shutdownNow(); pickerIo.shutdownNow(); if(drawer!=null)drawer.dismiss(); stopFrames(); stopChime();
@@ -1954,6 +2215,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     }
 
     private void lockIdentity(String reason){
+        closePanels();
         resetDisplay();
         studio.close();
         stopOverlay();

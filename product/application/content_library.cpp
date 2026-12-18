@@ -15,6 +15,28 @@ std::string lower(std::string_view s) {
     return out;
 }
 
+// File extensions are hints for choosing a handler, never proof of playability.
+std::string_view game_platform(std::string_view name) {
+    const auto dot=name.find_last_of('.');
+    if(dot==std::string_view::npos)return {};
+    const auto ext=lower(name.substr(dot+1));
+    static constexpr std::pair<std::string_view,std::string_view> systems[]={
+        {"nes","NES"},{"fds","Famicom"},{"sfc","SNES"},{"smc","SNES"},
+        {"gb","Game Boy"},{"gbc","Game Boy Color"},{"gba","Game Boy Advance"},
+        {"nds","Nintendo DS"},{"3ds","Nintendo 3DS"},
+        {"n64","Nintendo 64"},{"z64","Nintendo 64"},{"v64","Nintendo 64"},
+        {"gcm","GameCube"},{"wbfs","Wii"},{"rvz","GameCube / Wii"},
+        {"wua","Wii U"},{"xci","Switch"},{"nsp","Switch"},
+        {"cso","Compressed disc"},{"pbp","PSP / PlayStation"},{"chd","CHD"},
+        {"iso","Disc image"},{"gdi","Dreamcast"},
+        {"sms","Master System"},{"gg","Game Gear"},{"gen","Mega Drive"},
+        {"32x","Sega 32X"},{"pce","PC Engine"},{"a78","Atari 7800"},
+        {"wad","WAD"},{"ws","WonderSwan"},{"wsc","WonderSwan Color"}
+    };
+    for(const auto& pair:systems)if(ext==pair.first)return pair.second;
+    return {};
+}
+
 bool printable(std::string_view s) {
     for (const unsigned char c : s)
         if (c < 0x20 || c == 0x7F) return false;
@@ -92,6 +114,10 @@ plf_status ContentLibrary::add(std::string_view uri, std::string_view title,
         entry.title.assign(title);
         entry.mime.assign(mime);
         entry.kind = classify(mime);
+        if(entry.kind==ContentKind::Other){
+            entry.platform=game_platform(title);
+            if(!entry.platform.empty())entry.kind=ContentKind::Game;
+        }
         entries_.push_back(std::move(entry));
     } catch (const std::bad_alloc&) {
         return PLF_OUT_OF_MEMORY;
@@ -214,7 +240,7 @@ plf_status ContentLibrary::deserialize(std::string_view data) noexcept {
             if(!legacy&&(!unescape(fields[4],platform)||!unescape(fields[5],collection)||!unescape(fields[6],artwork)||!unescape(fields[7],target)||!parse_u64(fields[8],resume)))return PLF_INVALID_ARGUMENT;
             const auto status=next.add(uri,title,mime);if(status!=PLF_OK)return PLF_INVALID_ARGUMENT;
             auto& e=next.entries_.back();e.opened_seq=seq;next.sequence_=std::max(next.sequence_,seq);
-            if(!legacy){const auto metadata=next.set_metadata(uri,platform,collection,artwork,target);if(metadata!=PLF_OK)return PLF_INVALID_ARGUMENT;e.resume_position_ms=resume;}
+            if(!legacy){if(platform.empty())platform=e.platform;const auto metadata=next.set_metadata(uri,platform,collection,artwork,target);if(metadata!=PLF_OK)return PLF_INVALID_ARGUMENT;e.resume_position_ms=resume;}
         }
         *this=std::move(next);return PLF_OK;
     } catch(const std::bad_alloc&){return PLF_OUT_OF_MEMORY;}

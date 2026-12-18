@@ -764,3 +764,44 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_com_postlain_launcher_PostlainActiv
         return out;
     }catch(...){return nullptr;}
 }
+
+// Owned by the foreground Activity. Use Java strings for the modified UTF-8
+// originally received from Android's document picker.
+extern "C" JNIEXPORT jobjectArray JNICALL Java_com_postlain_launcher_PostlainActivity_nativeFileIndex(
+    JNIEnv* env,jobject,jlong h){
+    auto* r=reinterpret_cast<R*>(h);
+    if(!r||r->first||!r->identity.authenticated())return nullptr;
+    auto stringClass=env->FindClass("java/lang/String");
+    if(!stringClass)return nullptr;
+    const auto& entries=r->lib.entries();
+    auto out=env->NewObjectArray(jsize(entries.size()*5),stringClass,nullptr);
+    if(!out)return nullptr;
+    jsize at=0;
+    for(auto it=entries.rbegin();it!=entries.rend();++it){
+        const char* fields[]={it->title.c_str(),it->uri.c_str(),it->platform.c_str(),
+            it->mime.c_str(),it->kind==postlain::product::ContentKind::Game?"game":"file"};
+        for(auto field:fields){
+            auto value=env->NewStringUTF(field);
+            if(!value)return nullptr;
+            env->SetObjectArrayElement(out,at++,value);
+            env->DeleteLocalRef(value);
+            if(env->ExceptionCheck())return nullptr;
+        }
+    }
+    return out;
+}
+
+extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeDestination(
+    JNIEnv*,jobject,jlong h,jint route){
+    auto* r=reinterpret_cast<R*>(h);
+    if(!r||r->first||!r->identity.authenticated()||route<2||route>8)return PLF_INVALID_ARGUMENT;
+    try{
+        pfn_snapshot current{};current.struct_size=sizeof(current);
+        auto st=r->napi->snapshot(r->nav,&current);
+        if(st!=PLF_OK)return st;
+        if(route==2){r->search_query.clear();r->page=0;r->library_kind=-1;}
+        if(route==6){r->game_query.clear();r->game_page=0;r->game_source=0;}
+        if(current.current_route!=uint64_t(route))st=r->napi->push(r->nav,uint64_t(route));
+        return st==PLF_OK?scene(*r):st;
+    }catch(...){return PLF_INTERNAL_ERROR;}
+}

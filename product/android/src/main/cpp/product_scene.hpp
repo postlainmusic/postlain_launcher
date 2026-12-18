@@ -450,6 +450,7 @@ void library_elements(R& r, std::vector<pfu_element>& e, std::vector<std::string
             : (all.empty() ? "No content yet. Add a file; nothing is scanned automatically."
                            : std::to_string(order.size()) + " / " + std::to_string(all.size()) + " items, page " +
                                  std::to_string(pg.page + 1) + "/" + std::to_string(pg.pages));
+    r.full_labels.emplace_back(61,status);
     e.push_back(el_s(61, 1, PXC_COMPONENT_LABEL, PXC_VISIBLE, l.margin, .103f * H, usable, .065f * H,
                      keep(text, ascii_label(status, label_chars(usable)))));
     e.back().style_id=homeCaption;
@@ -475,6 +476,7 @@ void library_elements(R& r, std::vector<pfu_element>& e, std::vector<std::string
             const char* prefix = result.kind == SearchKind::Content   ? "Content: "
                                  : result.kind == SearchKind::Setting ? "Setting: "
                                                                       : "Go: ";
+            r.full_labels.emplace_back(kKeySearchResultBase+i,std::string(prefix)+result.label);
             e.push_back(el_s(kKeySearchResultBase + i, 1, PXC_COMPONENT_BUTTON, kFocusable, x, y,
                              cell - 8.f, l.row_height - 6,
                              keep(text, ascii_label(std::string(prefix) + result.label,
@@ -563,14 +565,15 @@ std::vector<GameRow> visible_games(const R& r) {
             [&](unsigned char a,unsigned char b){return lower(a)==lower(b);})!=title.end();
     };
     const auto& apps=r.installed.entries();
-    if(r.game_source!=2){
+    if(r.game_source<2){
         for(size_t i=0;i<apps.size();++i){
             if(matches(apps[i].label)||matches(apps[i].package_name))rows.push_back({true,i});
         }
     }
     if(r.game_source!=1){
         for(auto i:r.games.games(r.lib)){
-            if(matches(r.lib.entries()[i].title))rows.push_back({false,i});
+            const auto& file=r.lib.entries()[i];
+            if(matches(file.title)||matches(file.platform)||matches(file.collection))rows.push_back({false,i});
         }
     }
     return rows;
@@ -588,6 +591,7 @@ void game_elements(R& r, std::vector<pfu_element>& e, std::vector<std::string>& 
     e.push_back(el(kAddApp,1,PXC_COMPONENT_BUTTON,kFocusable,.62f*W,.035f*H,.32f*W,.08f*H,"Manage games"));
     const char* sources[]={"All games","Android","Game files"};
     e.push_back(el(kGameSource,1,PXC_COMPONENT_BUTTON,kFocusable,.06f*W,.135f*H,.30f*W,.08f*H,sources[r.game_source]));
+    if(!r.game_query.empty())r.full_labels.emplace_back(kGameSearch,r.game_query);
     e.push_back(el_s(kGameSearch,1,PXC_COMPONENT_BUTTON,kFocusable,.38f*W,.135f*H,.36f*W,.08f*H,
                      keep(text,r.game_query.empty()?"Search":ascii_label(r.game_query,24))));
     e.push_back(el(kClearGames,1,PXC_COMPONENT_BUTTON,kFocusable,.76f*W,.135f*H,.18f*W,.08f*H,"Reset"));
@@ -603,7 +607,9 @@ void game_elements(R& r, std::vector<pfu_element>& e, std::vector<std::string>& 
             keep(text,ascii_label("Play  /  "+title(rows.front()),label_chars(.88f*W)))));
         for(size_t i=0;i<pg.count;++i){
             auto v=rows[pg.first+i];
-            auto label=std::string(v.installed?"Android   /   ":"File   /   ")+title(v);
+            auto system=v.installed?std::string("Android"):r.lib.entries()[v.index].platform;
+            if(system.empty())system="File";
+            auto label=system+"   /   "+title(v);
             r.full_labels.emplace_back(kKeyGameBase+i,label);
             e.push_back(el_s(kKeyGameBase+i,1,PXC_COMPONENT_BUTTON,kFocusable,.06f*W,
                 .35f*H+float(i)*.08f*H,.88f*W,.072f*H,keep(text,ascii_label(label,label_chars(.88f*W)))));

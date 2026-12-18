@@ -17,6 +17,8 @@ import java.util.Map;
 final class Odyssey extends FrameLayout {
     interface Activate {void at(float x,float y);}
     private final Activate activate;
+    java.util.function.IntConsumer options;
+    private final int[] glow=new int[4];
     private final Bitmap sky;
     private final Paint image=new Paint(Paint.FILTER_BITMAP_FLAG|Paint.DITHER_FLAG);
     private final Paint shade=new Paint();
@@ -41,6 +43,18 @@ final class Odyssey extends FrameLayout {
         icons.clear();
         for(int i=0;i<pixels.length;i++)if(pixels[i]!=null)
             icons.put(i,Bitmap.createBitmap(pixels[i],384,384,Bitmap.Config.ARGB_8888));
+        for(int i=0;i<4;i++){
+            glow[i]=0;
+            if(!icons.containsKey(i))continue;
+            int red=0,green=0,blue=0,count=0;
+            for(int y=24;y<384;y+=24)for(int x=24;x<384;x+=24){
+                int pixel=pixels[i][y*384+x],r=Color.red(pixel),g=Color.green(pixel),b=Color.blue(pixel);
+                if(Color.alpha(pixel)<192||Math.max(r,Math.max(g,b))-Math.min(r,Math.min(g,b))<45)continue;
+                red+=r;green+=g;blue+=b;++count;
+            }
+            if(count>0)glow[i]=Color.argb(66,red/count,green/count,blue/count);
+        }
+        invalidate();
         for(Tile t:nodes.values())if(t.key>=7300&&t.key<7304)t.invalidate();
     }
     void clearScene(){
@@ -127,8 +141,12 @@ final class Odyssey extends FrameLayout {
         while(it.hasNext()){Tile t=it.next();if(!t.keep){removeView(t);it.remove();}}
         setVisibility(VISIBLE);invalidate();
         if(enter&&!quiet){
-            for(Tile t:nodes.values()){t.setAlpha(.48f);t.animate().alpha(1).setDuration(180).start();}
-        }else if(quiet){animate().cancel();setAlpha(1);}
+            for(Tile t:nodes.values()){
+                t.setTranslationY(unit*.016f);t.animate().translationY(0).setDuration(155).start();
+            }
+        }else if(quiet){
+            for(Tile t:nodes.values()){t.animate().cancel();t.setTranslationY(0);t.setScaleX(1);t.setScaleY(1);}
+        }
     }
     private void veil(Canvas c,float x,float y,int[] colors,float[] stops){
         shade.setShader(new LinearGradient(0,0,x,y,colors,stops,Shader.TileMode.CLAMP));
@@ -148,6 +166,10 @@ final class Odyssey extends FrameLayout {
         if(home&&wide){
             veil(c,w,0,new int[]{0xb3050812,0x76050916,0x00050916},new float[]{0,.36f,.68f});
             veil(c,0,h,new int[]{0xc8070b18,0x10080712,0x00050912,0xe4060911,0xff060912},new float[]{0,.185f,.49f,.87f,1});
+            if(!contrast&&hero>=0&&hero<4&&glow[hero]!=0){
+                shade.setShader(new RadialGradient(w*.16f,h*.74f,h*.69f,glow[hero],Color.TRANSPARENT,Shader.TileMode.CLAMP));
+                c.drawRect(0,0,w,h,shade);shade.setShader(null);
+            }
         }else if(home){
             veil(c,w,0,new int[]{0xb2090e20,0x04060914},null);
             veil(c,0,h,new int[]{0xc0080c19,0x00070c15,0x23070b15,0xfa080d18,0xff080c16},new float[]{0,.16f,.32f,.59f,.615f});
@@ -167,6 +189,10 @@ final class Odyssey extends FrameLayout {
         float w,h;
         Tile(int id){
             super(Odyssey.this.getContext());key=id;
+            if(id>=7300&&id<7304)setOnLongClickListener(v->{
+                if(!active||!keep||page!=1||options==null)return false;
+                options.accept(key-7300);return true;
+            });
             setOnClickListener(v->{
                 if(active&&keep&&page!=0)activate.at(getLeft()+getWidth()*.5f,getTop()+getHeight()*.5f);
             });
@@ -176,6 +202,8 @@ final class Odyssey extends FrameLayout {
         }
         String description(){
             if(page==5&&key>=80&&key<=83){String[] a=label.split(": ",2);if(a.length==2)return tr(a[0])+", "+tr(a[1]);}
+            if(page==2&&key==61&&vi)return label.replace(" items, page "," mục, trang ").replace("No results for ","Không tìm thấy ").replace(" result(s) for "," kết quả cho ").replace("No content yet. Add a file; nothing is scanned automatically.","Chọn Thêm để mở tệp trên thiết bị");
+            if(page==2&&key>=1000&&key<2000)return label;
             if(key==70)return label;
             if(key==7411&&!label.equals("Your game library"))return label;
             if(key>=7300&&key<7304)return label;
@@ -345,6 +373,32 @@ final class Odyssey extends FrameLayout {
                     return;
                 }
             }
+            if(page==4&&key>=6000&&key<6006){
+                panel(c,2,r,bg,edge);
+                int code="Settings".equals(label)?73:"Search".equals(label)?7103:"Notifications".equals(label)?35:
+                    "Technology".equals(label)?22:"Switch mode".equals(label)?(wide?70:30):63;
+                icon(c,code,u*.066f,y,Math.min(.05f*u,h*.68f),accent);
+                text(c,title,u*.13f,y,w-u*.21f,s,WHITE,MEDIUM,false);
+                icon(c,95,w-.06f*u,y,.04f*u,muted());return;
+            }
+            if(page==2&&key>=1000&&key<2000){
+                panel(c,3,r,bg,edge);
+                icon(c,20,.06f*u,y,.047f*u,accent);
+                text(c,title,u*.11f,y,w-.13f*u,s,WHITE,MEDIUM,false);return;
+            }
+            if(page==2&&key>=2000&&key<3000){
+                panel(c,3,r,0x30ac506e,edge);
+                stroke(0xffffb8ba,.004f*u);float a=.012f*u;
+                line(c,x-a,y-a,x+a,y+a);line(c,x+a,y-a,x-a,y+a);return;
+            }
+            if(page==6&&key>=4000&&key<4005){
+                String[] parts=label.split("   /   ",2);
+                String system=parts.length==2?parts[0]:"";
+                panel(c,2,.017f*u,0x90212c43,contrast?WHITE:0);
+                icon(c,30,.056f*u,y,Math.min(.049f*u,h*.72f),accent);
+                text(c,parts.length==2?parts[1]:title,.105f*u,y,w*.69f-.105f*u,s,WHITE,MEDIUM,false);
+                text(c,system,w*.848f,y,.28f*w,Math.min(.029f*u*scale,h*.50f),accent,MEDIUM,true);return;
+            }
             if(!active){
                 boolean heading=key==90||key==60||key==160||key==180||key==190||key==200;
                 text(c,title,heading?0:x,y,w,heading?Math.min(.069f*u,h*.72f):s,heading?WHITE:muted(),heading?BOLD:REGULAR,!heading);
@@ -353,10 +407,7 @@ final class Odyssey extends FrameLayout {
             boolean main=key==32||key==63;
             panel(c,2,key==62?y:r,main?WHITE:bg,edge);
             if(key==62||key==89||main)pair(c,key,title,s,main?DARK:WHITE);
-            else if(key>=4000&&key<4005){
-                icon(c,30,.06f*u,y,.05f*u,accent);
-                text(c,title,.113f*u,y,w-.145f*u,s,WHITE,MEDIUM,false);
-            }else text(c,title,x,y,w*.94f,s,WHITE,MEDIUM,true);
+            else text(c,title,x,y,w*.94f,s,WHITE,MEDIUM,true);
         }
         @Override protected void onDraw(Canvas c){
             w=getWidth();h=getHeight();ink.setLetterSpacing(0);render(c);

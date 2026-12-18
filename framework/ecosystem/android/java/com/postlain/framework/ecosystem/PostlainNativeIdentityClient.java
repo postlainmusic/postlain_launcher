@@ -166,6 +166,26 @@ public final class PostlainNativeIdentityClient {
       callbackExecutor.execute(()->callback.complete(output));
     });
   }
+  public void contacts(String subject,String action,String value,Result callback) {
+    worker.execute(()->{
+      try {
+        if(!subject.equals(new String(store.read("postlain_native_subject"),StandardCharsets.UTF_8)))
+          throw new SecurityException("Account changed");
+        JSONObject data=null;
+        if(!"list".equals(action)){
+          data=new JSONObject().put("action",action);
+          if("accept".equals(action))data.put("code",value);
+          else if("remove".equals(action))data.put("username",value);
+          else if(!"invite".equals(action)&&!"cancel".equals(action))throw new IllegalArgumentException();
+        }
+        String response=call("contacts",data,currentBearer()).toString();
+        callbackExecutor.execute(()->callback.success(response));
+      } catch(Exception error) {
+        String reason="POSTLAIN HTTP 409".equals(error.getMessage())?"unavailable":"offline";
+        callbackExecutor.execute(()->callback.error(reason));
+      }
+    });
+  }
   public void profile(Result callback) {
     if(callback==null)throw new IllegalArgumentException();
     worker.execute(()->{
