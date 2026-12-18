@@ -359,3 +359,6 @@ Home invokes Studio in both modes. Android owns consent-based media, Notes and s
 
 ## Windows development targets
 Local Windows library, keyboard, XInput, search, explicitly confirmed launch and local management viewer. Not signed, not part of Android release acceptance. No commercial launch.
+
+## 2026-12-18 | Windows Creator
+Standalone non-destructive WAV diagnostics in tools/windows_creator. Audio processing is local. The Android 152 source remains 74de1c9. Product statuses separate partial capabilities from commercial sign-off.

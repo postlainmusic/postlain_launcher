@@ -65,9 +65,9 @@ Xem mục cuối file.
 | PT-15 | Update channels Stable/Beta/Experimental (MB 30.4) | IMPLEMENTED | PT-14 | update_policy.cpp | Local channel selection/filter + signed install planning; release backend remains external deployment dependency |
 | PT-16 | Offline entitlement lease (ECO 6) | IMPLEMENTED | PF-07 | entitlement.cpp, ecosystem_trust, PostlainSignedLease.java, PostlainSecureStore.java, PostlainNativeIdentityClient.java, native_identity.mjs, 0003_native_ecosystem.sql, 0004_native_device_transfer.sql, 0005_native_username.sql | Tier windows 7/15/30/60/365 are enforced independently of the 7-day online session; paid leases remain bounded by paid entitlement expiry. Signed Ed25519 JWS validation is device/platform/subject/revision bound; Android Keystore persistence now also keeps a monotonic trusted-clock watermark and per-subject revision watermark to reject cross-restart clock/revision rollback. Refresh/logout/transfer remain fail-closed. Production deployment/keys and fresh qualification remain external evidence. |
 | PT-17 | Continuity (phone-as-controller, handoff) (MB 25.9) | BLOCKED | PT-16 | - | Cần mạng/backend, thiết bị thứ hai |
-| PT-18 | Adaptive Sharing (MB 25.10) | BLOCKED | PT-16 | - | Cần backend identity |
-| PT-19 | Creator Intelligence add-on (MB 26.11) | BLOCKED | PT-07 | - | Add-on thương mại chưa định phạm vi |
-| PT-20 | Commerce/POSTCOIN/LOSTPAIN (ECO 7-8) | BLOCKED | PT-16 | - | Cấm giao dịch tài chính khi chưa cấp quyền |
+| PT-18 | Adaptive Sharing (MB 25.10) | PARTIAL | PT-16 | product/android/src/main/java/com/postlain/launcher/Studio.java | Android 152 shares selected files and text via system chooser. Revocable friend and guest capabilities remain outstanding. |
+| PT-19 | Creator Intelligence add-on (MB 26.11) | PARTIAL | PT-07 | tools/windows_creator | Local non-destructive PCM/float WAV analysis. Video, Android, commercial scope and native integration remain open. |
+| PT-20 | Commerce/POSTCOIN/LOSTPAIN (ECO 7-8) | PARTIAL | PT-16 | postlain_official_website/sandbox | Local journal and simulations cover subscriptions, lifetime, gifts, reversals and allocations. No live payments, disbursements or production reconciliation. |
 
 ## Checkpoint
 - Đã hoàn thành: truy xuất Blueprint, tracker, phân loại 3 lỗi engineering quality (môi trường: `commit.gpgsign` trong sandbox; 36/36 OK khi tắt ký), PF-06/PF-10/PF-12 source + host test, thư viện nội dung và layout.
