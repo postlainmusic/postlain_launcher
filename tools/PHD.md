@@ -8,5 +8,6 @@
 <!-- Generated file/directory names only; descriptions above are human-authored. -->
 - `automation/`
 - `release/`
+- `windows_creator/`
 - `windows_diagnostic/`
 <!-- POSTLAIN-INVENTORY:END -->
