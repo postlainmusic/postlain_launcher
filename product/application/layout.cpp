@@ -5,14 +5,14 @@ namespace postlain::product {
 HomeTiles home_tiles(Mode mode) noexcept {
     using A=HomeAction;
     static constexpr HomeTile console[]={
-        {A::Hub,.288f,.045f,.104f,.061f},{A::Search,.660f,.045f,.090f,.061f},
-        {A::Apps,.766f,.045f,.072f,.061f},{A::Settings,.85f,.045f,.102f,.061f},
-        {A::SwitchMode,.795f,.845f,.15f,.092f}};
+        {A::Hub,.257f,.026f,.139f,.108f},{A::Search,.676f,.026f,.086f,.108f},
+        {A::Apps,.766f,.026f,.086f,.108f},{A::Settings,.856f,.026f,.086f,.108f},
+        {A::SwitchMode,.782f,.838f,.166f,.112f}};
     static constexpr HomeTile personal[]={
-        {A::Inbox,.065f,.026f,.195f,.048f},{A::Organize,.74f,.026f,.195f,.048f},
-        {A::Search,.065f,.705f,.87f,.067f},{A::Library,.052f,.802f,.205f,.059f},
-        {A::Apps,.277f,.802f,.205f,.059f},{A::Gaming,.502f,.802f,.205f,.059f},
-        {A::Settings,.727f,.802f,.216f,.059f},{A::SwitchMode,.28f,.893f,.44f,.076f}};
+        {A::Inbox,.05f,.015f,.21f,.064f},{A::Organize,.74f,.015f,.21f,.064f},
+        {A::Search,.06f,.697f,.88f,.063f},{A::Library,.052f,.779f,.205f,.09f},
+        {A::Apps,.277f,.779f,.205f,.09f},{A::Gaming,.502f,.779f,.205f,.09f},
+        {A::Settings,.727f,.779f,.216f,.09f},{A::SwitchMode,.245f,.894f,.51f,.067f}};
     return mode==Mode::Console?HomeTiles(console):HomeTiles(personal);
 }
 

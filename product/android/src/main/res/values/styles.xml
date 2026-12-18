@@ -1,5 +1,11 @@
 <resources>
+ <style name="OdysseyDialog" parent="android:style/Theme.Material.Dialog.Alert">
+  <item name="android:windowBackground">@drawable/odyssey_dialog</item>
+  <item name="android:colorAccent">#B8C7FF</item>
+  <item name="android:textColorPrimary">#FAFBFF</item>
+ </style>
  <style name="PostlainTheme" parent="android:style/Theme.Material.NoActionBar">
+  <item name="android:alertDialogTheme">@style/OdysseyDialog</item>
   <item name="android:fontFamily">sans</item>
   <item name="android:windowFullscreen">true</item>
   <item name="android:windowActionModeOverlay">true</item>

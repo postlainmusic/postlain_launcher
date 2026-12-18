@@ -1,3 +1,4 @@
+#include <cstdlib>
 #include <jni.h>
 #include <android/native_window_jni.h>
 #include <android/native_window.h>
@@ -726,4 +727,40 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
     r->wave_uploaded=false;
     if(r->first||!r->ui)return PLF_OK;
     try{return scene(*r);}catch(...){return PLF_INTERNAL_ERROR;}
+}
+
+// Presentation consumers read only authenticated, reconciled UI, never an identity action.
+extern "C" JNIEXPORT jlong JNICALL Java_com_postlain_launcher_PostlainActivity_nativeDisplayRevision(
+    JNIEnv*,jobject,jlong h){
+    auto* r=reinterpret_cast<R*>(h);
+    return !r||r->first||!r->identity.authenticated()?0:jlong(r->display_revision);
+}
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_postlain_launcher_PostlainActivity_nativeDisplayNodes(
+    JNIEnv* env,jobject,jlong h){
+    auto* r=reinterpret_cast<R*>(h);
+    if(!r||r->first||!r->ui||!r->identity.authenticated())return nullptr;
+    try{
+        uint64_t focus=0;
+        if(r->input.mode()!=postlain::product::InputMode::Touch){
+            const auto* api=pxc_get_api(PXC_ABI_MAJOR,PXC_ABI_MINOR);
+            size_t at=0;
+            while(at<r->display_nodes.size()){
+                const auto key=std::strtoull(r->display_nodes.c_str()+at,nullptr,10);
+                uint64_t id=0;
+                pxc_accessibility info{};info.struct_size=sizeof(info);
+                if(r->uapi->node_for_key(r->ui,key,&id)==PLF_OK&&api->accessibility_get(r->comp,id,&info)==PLF_OK&&info.focused){
+                    focus=key;break;
+                }
+                auto next=r->display_nodes.find('\n',at);
+                if(next==std::string::npos)break;
+                at=next+1;
+            }
+        }
+        auto data=std::to_string(focus)+" "+std::to_string(r->hero_slot)+" "+
+            std::to_string(r->a11y.ui_scale)+" "+(r->a11y.reduced_motion?"1 ":"0 ")+
+            (r->high_contrast?"1 ":"0 ")+std::to_string(r->palette)+"\n"+r->display_nodes;
+        auto out=env->NewByteArray(jsize(data.size()));
+        if(out)env->SetByteArrayRegion(out,0,jsize(data.size()),reinterpret_cast<const jbyte*>(data.data()));
+        return out;
+    }catch(...){return nullptr;}
 }

@@ -147,7 +147,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          prev=0ff3a97d572b726007faa991151ee5348c849858a9ba2880f216bebeaa133430
+          prev=4eab462e9cab93546f3ac596d4f2bb18e0a64c001d1b3889f2545da429c0e1f4
           curl --fail --retry 3 --silent --show-error "https://launcher.postlain.com/download/android/$prev.apk" -o /tmp/previous.apk
           echo "$prev  /tmp/previous.apk" | sha256sum -c -
           version="$(sed -n "s/.*postlainVersionCode') ?: '\([0-9][0-9]*\)'.*/\1/p" product/android/build.gradle | head -1)"
@@ -347,7 +347,7 @@ jobs:
           adb install -t /tmp/journey.apk
           timeout 150 adb shell am instrument -w com.postlain.qualification/.LauncherJourney | tee "$E/journey.txt"
           adb logcat -d -v brief > "$E/journey-log.txt"
-          for view in console personal library overlay; do
+          for view in console personal library overlay settings portrait-settings; do
             adb pull "/sdcard/Android/data/$PKG/files/$view.png" "$E/$view.png" || true
           done
           grep -Fq 'journey=PASS' "$E/journey.txt" || { grep -A 25 'POSTLAIN-Journey' "$E/journey-log.txt" || true; fail "Launcher journey"; }

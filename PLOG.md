@@ -362,3 +362,6 @@ Local Windows library, keyboard, XInput, search, explicitly confirmed launch and
 
 ## 2026-12-18 | Windows Creator
 Standalone non-destructive WAV diagnostics in tools/windows_creator. Audio processing is local. The Android 152 source remains 74de1c9. Product statuses separate partial capabilities from commercial sign-off.
+
+## Android 153 · Odyssey
+The authenticated Android UI reads the reconciled native bounds and focus. Android draws full-resolution text, the landscape, application icons and adaptive controls above the startup surface. Console and Personal share navigation and grouped settings. The release journey captures both settings orientations and upgrades from signed 152. Live account and physical device behavior remain separate from emulator evidence.

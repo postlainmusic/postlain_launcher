@@ -74,6 +74,10 @@ struct R {
     bool recent_file = false;
     unsigned palette=0;
     size_t hero_slot=0;
+    // Immutable text and pixel bounds for Android's hardware-accelerated presentation.
+    std::string display_nodes;
+    std::vector<std::pair<uint64_t,std::string>> full_labels;
+    uint64_t display_revision=0;
     std::array<std::string,4> shelf_icons{};
     bool entry_down = false;
     std::string open_uri{};
@@ -477,6 +481,7 @@ void library_elements(R& r, std::vector<pfu_element>& e, std::vector<std::string
                                                     label_chars(cell - 8.f)))));
         } else {
             const auto& entry = all[order[pg.first + i]];
+            r.full_labels.emplace_back(kKeyOpen+i,entry.title);
             const float ow = cell * .78f - 4.f, rw = cell * .22f - 4.f;
             e.push_back(el_s(kKeyOpen + i, 1, PXC_COMPONENT_BUTTON, kFocusable, x, y, ow,
                              l.row_height - 6,
@@ -593,11 +598,13 @@ void game_elements(R& r, std::vector<pfu_element>& e, std::vector<std::string>& 
         auto title=[&](GameRow v)->const std::string& {
             return v.installed?apps[v.index].label:r.lib.entries()[v.index].title;
         };
+        r.full_labels.emplace_back(kKeyQuickPlay,"Play  /  "+title(rows.front()));
         e.push_back(el_s(kKeyQuickPlay,1,PXC_COMPONENT_BUTTON,kFocusable,.06f*W,.235f*H,.88f*W,.09f*H,
             keep(text,ascii_label("Play  /  "+title(rows.front()),label_chars(.88f*W)))));
         for(size_t i=0;i<pg.count;++i){
             auto v=rows[pg.first+i];
             auto label=std::string(v.installed?"Android   /   ":"File   /   ")+title(v);
+            r.full_labels.emplace_back(kKeyGameBase+i,label);
             e.push_back(el_s(kKeyGameBase+i,1,PXC_COMPONENT_BUTTON,kFocusable,.06f*W,
                 .35f*H+float(i)*.08f*H,.88f*W,.072f*H,keep(text,ascii_label(label,label_chars(.88f*W)))));
         }
@@ -614,18 +621,18 @@ void technology_elements(R& r, std::vector<pfu_element>& e, std::vector<std::str
     postlain::product::TechnologySnapshot snap{};
     if (r.host.context().device_info(d) == PLF_OK)
         snap = postlain::product::technology_from(d, nullptr, false);
-    e.push_back(el(200, 1, PXC_COMPONENT_LABEL, PXC_VISIBLE, .06f * W, .06f * H, .88f * W, std::min(52.f, .105f * H),
+    e.push_back(el(200, 1, PXC_COMPONENT_LABEL, PXC_VISIBLE, .06f * W, .06f * H, .88f * W, .094f * H,
                    "Technology Center"));
     const auto avail = [](postlain::product::MetricAvailability a) {
         return a == postlain::product::MetricAvailability::Available ? "Available" : "Unknown";
     };
-    e.push_back(el_s(201, 1, PXC_COMPONENT_LABEL, PXC_VISIBLE, .06f * W, .20f * H, .88f * W, std::min(40.f, .09f * H),
+    e.push_back(el_s(201, 1, PXC_COMPONENT_LABEL, PXC_VISIBLE, .06f * W, .20f * H, .88f * W, .074f * H,
                      keep(text, std::string("CPU: ") + avail(snap.cpu))));
-    e.push_back(el_s(202, 1, PXC_COMPONENT_LABEL, PXC_VISIBLE, .06f * W, .30f * H, .88f * W, std::min(40.f, .09f * H),
+    e.push_back(el_s(202, 1, PXC_COMPONENT_LABEL, PXC_VISIBLE, .06f * W, .30f * H, .88f * W, .074f * H,
                      keep(text, std::string("Memory: ") + avail(snap.memory))));
-    e.push_back(el_s(203, 1, PXC_COMPONENT_LABEL, PXC_VISIBLE, .06f * W, .40f * H, .88f * W, std::min(40.f, .09f * H),
+    e.push_back(el_s(203, 1, PXC_COMPONENT_LABEL, PXC_VISIBLE, .06f * W, .40f * H, .88f * W, .074f * H,
                      keep(text, std::string("GPU API: ") + avail(snap.gpu))));
-    e.push_back(el(204, 1, PXC_COMPONENT_LABEL, PXC_VISIBLE, .06f * W, .50f * H, .88f * W, std::min(40.f, .09f * H),
+    e.push_back(el(204, 1, PXC_COMPONENT_LABEL, PXC_VISIBLE, .06f * W, .50f * H, .88f * W, .074f * H,
                    "GPU utilization: Unknown"));
     e.push_back(el(62, 1, PXC_COMPONENT_BUTTON, kFocusable, .06f * W, .82f * H, .88f * W, .08f * H,
                    "Back"));
@@ -633,11 +640,11 @@ void technology_elements(R& r, std::vector<pfu_element>& e, std::vector<std::str
 void notification_elements(R& r, std::vector<pfu_element>& e, std::vector<std::string>& text) {
     const float W = float(r.w), H = float(r.h);
     const auto& items = r.notices.items();
-    e.push_back(el(190, 1, PXC_COMPONENT_LABEL, PXC_VISIBLE, .06f * W, .06f * H, .88f * W, std::min(52.f, .105f * H),
+    e.push_back(el(190, 1, PXC_COMPONENT_LABEL, PXC_VISIBLE, .06f * W, .06f * H, .88f * W, .094f * H,
                    "Notifications"));
     const size_t count = std::min<size_t>(items.size(), 6);
     if (!count)
-        e.push_back(el(191, 1, PXC_COMPONENT_LABEL, PXC_VISIBLE, .06f * W, .20f * H, .88f * W, std::min(40.f, .09f * H),
+        e.push_back(el(191, 1, PXC_COMPONENT_LABEL, PXC_VISIBLE, .06f * W, .20f * H, .88f * W, .074f * H,
                        "No notifications"));
     for (size_t i = 0; i < count; ++i) {
         const auto& n = items[items.size() - 1 - i];
@@ -660,7 +667,7 @@ void hub_elements(R& r, std::vector<pfu_element>& e, std::vector<std::string>&) 
     const auto actions = hub_actions(ctx);
     const char* names[] = {"Settings",   "Search",      "Notifications",
                            "Technology", "Switch mode", "Add to Library"};
-    e.push_back(el(180, 1, PXC_COMPONENT_LABEL, PXC_VISIBLE, .06f * W, .06f * H, .88f * W, std::min(52.f, .105f * H),
+    e.push_back(el(180, 1, PXC_COMPONENT_LABEL, PXC_VISIBLE, .06f * W, .06f * H, .88f * W, .094f * H,
                    "Universal Hub"));
     for (size_t i = 0; i < actions.size(); ++i)
         e.push_back(el(kKeyHubBase + i, 1, PXC_COMPONENT_BUTTON, kFocusable, .06f * W,
@@ -672,51 +679,36 @@ void hub_elements(R& r, std::vector<pfu_element>& e, std::vector<std::string>&) 
 void settings_elements(R& r, std::vector<pfu_element>& e, std::vector<std::string>& text) {
     using namespace postlain::product;
     const bool console = r.mode == ModePreference::Console;
-    const Layout l = current_layout(r);
     const float W = float(r.w), H = float(r.h);
-    const float usable = W - 2 * l.margin;
-    SettingsState state{r.mode, r.a11y};
-    state.prefs.high_contrast = r.high_contrast;
+    SettingsState state{r.mode,r.a11y};
+    state.prefs.high_contrast=r.high_contrast;
     SettingsEntry entries[4]{};
-    if (settings_entries(console ? Mode::Console : Mode::Personal, entries) != 4u)
-        return;
-    e.push_back(
-        el(90, 1, PXC_COMPONENT_LABEL, PXC_VISIBLE, l.margin, .05f * H, usable*.34f, .10f*H, "Settings"));
-    e.push_back(el(kAccount,1,PXC_COMPONENT_BUTTON,kFocusable,l.margin+usable*.37f,.05f*H,
-                   usable*.30f,.10f*H,"POSTLAIN ID"));
-    e.push_back(el(kUpdate,1,PXC_COMPONENT_BUTTON,kFocusable,l.margin+usable*.70f,.05f*H,
-                   usable*.30f,.10f*H,"Updates"));
-    for (uint32_t i = 0; i < 4; ++i) {
-        const char* names[] = {"Mode", "UI scale", "High contrast", "Reduced motion"};
-        const float y = .20f * H + i * .14f * H;
-        if (console) {
-            e.push_back(el(100 + i, 1, PXC_COMPONENT_LABEL, PXC_VISIBLE, .06f * W, y, .30f * W,
-                           .09f * H, entries[i].category));
-            e.push_back(el_s(kKeySettingBase + i, 1, PXC_COMPONENT_BUTTON, kFocusable, .40f * W, y,
-                             .54f * W, .09f * H,
-                             keep(text, std::string(i == r.settings_focus ? "> " : "") + names[i] +
-                                            ": " + setting_value_text(entries[i].id, state))));
-        } else {
-            e.push_back(el_s(kKeySettingBase + i, 1, PXC_COMPONENT_BUTTON, kFocusable, .08f * W, y,
-                             .84f * W, .09f * H,
-                             keep(text, std::string(names[i]) + ": " +
-                                            setting_value_text(entries[i].id, state))));
-        }
+    if(settings_entries(console?Mode::Console:Mode::Personal,entries)!=4u)return;
+    auto item=[&](uint64_t key,float x,float y,float w,float h,const char* label,bool active=true){
+        e.push_back(el(key,1,active?PXC_COMPONENT_BUTTON:PXC_COMPONENT_LABEL,
+            active?kFocusable:uint32_t(PXC_VISIBLE),W*x,H*y,W*w,H*h,label));
+    };
+    item(90,.06f,.035f,.54f,.092f,"Settings",false);
+    if(r.settings_undo.valid)item(kKeyUndo,.68f,.042f,.26f,.075f,"Undo last change");
+    const float x=console?.06f:.055f,w=console?.48f:.89f;
+    item(100,x,.155f,w,.053f,"Display",false);
+    item(101,x,console?.536f:.391f,w,.052f,"Accessibility",false);
+    const char* names[]={"Mode","UI scale","High contrast","Reduced motion"};
+    for(unsigned i=0;i<4;i++){
+        const float y=console?(.218f+(i/2)*.38f+(i%2)*.135f):(.21f+(i/2)*.24f+(i%2)*.085f);
+        keep(text,std::string(names[i])+": "+setting_value_text(entries[i].id,state));
+        item(kKeySettingBase+i,x,y,w,console?.121f:.078f,text.back().c_str());
     }
-    if (r.settings_undo.valid)
-        e.push_back(el(kKeyUndo, 1, PXC_COMPONENT_BUTTON, kFocusable, .08f * W, .74f * H, .40f * W,
-                       .07f * H, "Undo last change"));
-    const float iy = r.settings_undo.valid ? .82f * H : .74f * H;
-    e.push_back(el(kKeyIdentityRefresh, 1, PXC_COMPONENT_BUTTON, kFocusable, .08f * W, iy, .20f * W,
-                   .07f * H, "Refresh ID"));
-    e.push_back(el(kKeyIdentityTransfer, 1, PXC_COMPONENT_BUTTON, kFocusable, .30f * W, iy,
-                   .20f * W, .07f * H, "Move device"));
-    e.push_back(el(kKeyIdentityReceive, 1, PXC_COMPONENT_BUTTON, kFocusable, .52f * W, iy, .20f * W,
-                   .07f * H, "Receive ID"));
-    e.push_back(el(kKeyIdentitySignOut, 1, PXC_COMPONENT_BUTTON, kFocusable, .74f * W, iy, .18f * W,
-                   .07f * H, "Sign out"));
-    e.push_back(el(62, 1, PXC_COMPONENT_BUTTON, kFocusable, .08f * W, .91f * H, .84f * W, .06f * H,
-                   "Back"));
+    const float right=console?.582f:x,span=console?.358f:w;
+    item(102,right,console?.155f:.634f,span,.052f,"Account & system",false);
+    const uint64_t keys[]={kAccount,kUpdate,kKeyIdentityRefresh,kKeyIdentityTransfer,kKeyIdentityReceive,kKeyIdentitySignOut};
+    const char* labels[]={"POSTLAIN ID","Updates","Refresh ID","Move device","Receive ID","Sign out"};
+    for(unsigned i=0;i<6;i++){
+        const float cx=right+(i%2)*span*.513f;
+        item(keys[i],cx,console?.218f+.219f*(i/2):.69f+.069f*(i/2),
+            span*.487f,console?.201f:.062f,labels[i]);
+    }
+    item(62,.35f,.903f,.30f,.073f,"Back");
 }
 
 // Applies one Settings item to the native state. Mode persists via the Java orientation path;
@@ -876,7 +868,7 @@ void home_elements(R& r, std::vector<pfu_element>& e, std::vector<std::string>& 
         put(keys[i],t.x,t.y,t.w,t.h,names[i],t.action==HomeAction::SwitchMode?(console?homeTile:homePlay):
             (!console&&t.action==HomeAction::Search?homeTile:homeLink));
     }
-    if(console)put(kStudio,.412f,.045f,.12f,.061f,"Studio",homeLink);
+    if(console)put(kStudio,.403f,.026f,.132f,.108f,"Studio",homeLink);
     else put(kStudio,.33f,.026f,.34f,.048f,"Studio",homeLink);
     if(!console)return; // Personal workspace is occupied by the Android widget host.
     const auto& entries=r.installed.entries();
@@ -884,12 +876,13 @@ void home_elements(R& r, std::vector<pfu_element>& e, std::vector<std::string>& 
     if(r.hero_slot>=count)r.hero_slot=0;
     const auto index=r.hero_slot;
     const bool canPlay=count!=0;
-    put(10,.055f,.046f,.19f,.061f,"P O S T L A I N",homeTitle,false);
-    put(7410,.056f,.211f,.43f,.057f,canPlay?(entries[index].opened_seq?"RECENTLY PLAYED":"PINNED GAME"):"POSTLAIN  /  ANDROID",homeCaption,false);
+    put(10,.052f,.026f,.19f,.108f,"P O S T L A I N",homeTitle,false);
+    put(7410,.056f,.217f,.43f,.052f,canPlay?(entries[index].opened_seq?"RECENTLY PLAYED":"PINNED GAME"):"POSTLAIN  /  ANDROID",homeCaption,false);
     const std::string title=canPlay?entries[index].label:"Your game library";
-    put(7411,.053f,.277f,.535f,.162f,keep(text,ascii_label(title,38)).c_str(),homeTitle,false);
-    put(kPlay,.056f,.475f,.184f,.108f,canPlay?"Play":"Add games",homePlay);
-    put(kOptions,.253f,.475f,.155f,.108f,canPlay?"Options":"Browse",homeTile);
+    r.full_labels.emplace_back(7411,title);
+    put(7411,.053f,.277f,.518f,.166f,keep(text,ascii_label(title,38)).c_str(),homeTitle,false);
+    put(kPlay,.056f,.474f,.181f,.112f,canPlay?"Play":"Add games",homePlay);
+    put(kOptions,.249f,.474f,.144f,.112f,canPlay?"Options":"Browse",homeTile);
     const float side=std::min(.295f*H,.224f*W);
     if((canPlay&&r.shelf_icons[index]==entries[index].package_name)||r.resources.resolve_image("system://app-icon")){
         auto art=el(kHero,1,PXC_COMPONENT_IMAGE,PXC_VISIBLE,.77f*W-side*.5f,.395f*H-side*.5f,side,side,"");
@@ -911,8 +904,8 @@ void home_elements(R& r, std::vector<pfu_element>& e, std::vector<std::string>& 
         put(20,.056f,.741f,.16f,.10f,"Files",homeTile);
         cursor=.236f*W;
     }
-    put(kKeyGameHub,cursor/W,.793f-.5f*size/H,.143f,size/H,"Library",homeTile);
-    put(7412,.056f,.911f,.55f,.042f,r.input.mode()==InputMode::Gamepad?
+    put(kKeyGameHub,cursor/W,.793f-.5f*size/H,.148f,size/H,"Library",homeTile);
+    put(7412,.056f,.91f,.60f,.055f,r.input.mode()==InputMode::Gamepad?
         "X  Play       Square  Options       Triangle  Search":
         (canPlay?"Tap a game to play":"Add installed games or open a game file"),homeCaption,false);
 }
@@ -1060,6 +1053,7 @@ plf_status scene(R& r) {
     std::vector<pfu_element> e;
     std::vector<std::string> text;
     text.reserve(192);
+    r.full_labels.clear();
     if ((s = build_elements(r, e, text)) != PLF_OK)
         return s;
     const auto* startup_state = r.first ? postlain::product::find_presentation_state(
@@ -1195,6 +1189,25 @@ plf_status scene(R& r) {
                 (void)api->motion_start(r.comp, &m);
             }
         }
+    }
+    if(s==PLF_OK){
+        r.display_nodes.clear();
+        if(!r.first){
+            for(const auto& item:e){
+                if(item.key==1||item.key==kHero)continue;
+                auto& packet=r.display_nodes;
+                packet+=std::to_string(item.key)+" "+std::to_string(int(item.x))+" "+
+                    std::to_string(int(item.y))+" "+std::to_string(int(item.width))+" "+
+                    std::to_string(int(item.height))+" "+((item.flags&PXC_FOCUSABLE)?"1 ":"0 ");
+                std::string label(item.label.data?item.label.data:"",item.label.size);
+                if(item.key>=kShelf&&item.key<kShelf+4&&item.key-kShelf<r.installed.entries().size())
+                    label=r.installed.entries()[item.key-kShelf].label;
+                for(const auto& full:r.full_labels)if(full.first==item.key)label=full.second;
+                for(char c:label)packet+=static_cast<unsigned char>(c)<32?' ':c;
+                packet+='\n';
+            }
+        }
+        ++r.display_revision;
     }
     r.scene = s == PLF_OK;
     if (s == PLF_OK) {

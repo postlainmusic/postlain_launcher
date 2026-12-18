@@ -35,7 +35,7 @@ final class Studio {
     int palette(){return prefs.getInt("palette",0);}
     private void message(String text){Toast.makeText(host,text,Toast.LENGTH_SHORT).show();}
     private void choose(String title,String[] rows,IntConsumer action){
-        menu=new AlertDialog.Builder(host,android.R.style.Theme_Material_Dialog_Alert)
+        menu=new AlertDialog.Builder(host)
             .setTitle(title).setItems(rows,(d,i)->action.accept(i)).setNegativeButton("Close",null).show();
     }
     void show(){

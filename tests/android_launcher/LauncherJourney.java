@@ -167,6 +167,7 @@ public final class LauncherJourney extends Instrumentation {
             tap(.84f,.22f);expect(6);
             tap(.76f,.82f);expect(1);
             tap(.90f,.075f);expect(5);
+            capture("settings");
             tap(.5f,.94f);expect(1);
             tap(.80f,.075f);
             until("app list",()->field("drawer")!=null&&((AlertDialog)field("drawer")).isShowing());
@@ -187,6 +188,8 @@ public final class LauncherJourney extends Instrumentation {
             waitForIdleSync();
             SystemClock.sleep(2400);
             capture("personal");
+            tap(.83f,.82f);expect(5);capture("portrait-settings");
+            tap(.50f,.94f);expect(1);
             tap(.155f,.83f);expect(2);
             tap(.84f,.22f);expect(1);
             tap(.5f,.93f);

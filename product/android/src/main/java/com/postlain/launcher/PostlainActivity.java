@@ -93,6 +93,23 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private native int nativeContentOpened(long h,String uri);
     private native void nativeRecentFile(long h,boolean file);
 
+    private Odyssey odyssey;
+    private long displayed=-1;
+    private native long nativeDisplayRevision(long h);
+    private native byte[] nativeDisplayNodes(long h);
+    private void syncDisplay(){
+        if(odyssey==null)return;
+        long revision=identityUnlocked&&handle!=0&&attached&&!faulted?nativeDisplayRevision(handle):0;
+        if(revision==displayed)return;
+        displayed=revision;
+        if(revision==0){odyssey.clearScene();return;}
+        odyssey.present(nativeDisplayNodes(handle),nativeCurrentRoute(handle),surfaceW,surfaceH,renderW,renderH);
+    }
+    private void resetDisplay(){
+        displayed=-1;
+        if(odyssey!=null)odyssey.clearScene();
+    }
+
     private void refreshShelf(){
         final int revision=++shelfRevision;
         final long session=handle;
@@ -115,6 +132,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             }
             mainHandler.post(()->{
                 if(destroyed||handle==0||handle!=session||revision!=shelfRevision)return;
+                odyssey.shelf(pixels);
                 boolean changed=false;
                 for(int i=0;i<count;i++)if(pixels[i]!=null)
                     changed|=nativeShelfIcon(handle,i,pins.get(i).pkg,pixels[i])==0;
@@ -213,6 +231,15 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         surface.setFocusable(true);
         surface.setFocusableInTouchMode(true);
         root.addView(surface,new FrameLayout.LayoutParams(-1,-1));
+        odyssey=new Odyssey(this,(x,y)->{
+            if(!resumed||faulted||!attached||handle==0||!identityUnlocked)return;
+            long now=android.os.SystemClock.uptimeMillis();
+            for(int action:new int[]{MotionEvent.ACTION_DOWN,MotionEvent.ACTION_UP}){
+                MotionEvent event=MotionEvent.obtain(now,now,action,x,y,0);
+                try{surface.dispatchTouchEvent(event);}finally{event.recycle();}
+            }
+        });
+        root.addView(odyssey,new FrameLayout.LayoutParams(-1,-1));
         workspace=new android.widget.LinearLayout(this);
         workspace.setOrientation(android.widget.LinearLayout.VERTICAL);
         workspace.setVisibility(View.GONE);
@@ -346,7 +373,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
                 return;
             }
             if(!resumed)return;
-            new AlertDialog.Builder(this).setTitle("POSTLAIN update")
+            new AlertDialog.Builder(this).setTitle(odyssey.tr("POSTLAIN update"))
                     .setMessage("A verified POSTLAIN update is ready.")
                     .setPositiveButton("Update",(d,w)->installProductUpdate())
                     .setNegativeButton("Later",null).show();
@@ -399,6 +426,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         boolean first=!identityUnlocked;
         int[] error=new int[2];
         String startupModule=bundledStartup();
+        resetDisplay();
         handle=nativeCreate(renderW,renderH,first,getPreferences(MODE_PRIVATE).getBoolean("high_contrast",false),
                 getPreferences(MODE_PRIVATE).getString("library",null),startupModule,error);
         if(handle==0){fail("bootstrap stage "+error[0],error[1]);return;}
@@ -535,6 +563,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     }
     // Bounded recovery policy lives in native RecoveryManager; Java only executes its decision.
     private void fail(String where,int status){
+        resetDisplay();
         faulted=true;
         hasPresentedFrame=false;
         healthyFrames=0;
@@ -550,6 +579,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         Log.e(TAG,"runtime stopped component="+component+" action="+action);
     }
     private void handleProductAction(){
+        displayed=-1;
         if(handle==0)return;
         wakeFrames();
         int mode=nativeMode(handle);
@@ -590,7 +620,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         if(command==16){
             new AlertDialog.Builder(this).setTitle("POSTLAIN ID")
                 .setMessage((startupProfileName.isEmpty()?"":"@"+startupProfileName+"\n\n")+startupProfileId)
-                .setPositiveButton("Close",null).setNeutralButton("Refresh profile",(d,w)->refreshProfile()).show();
+                .setPositiveButton(odyssey.tr("Close"),null).setNeutralButton("Refresh profile",(d,w)->refreshProfile()).show();
             return;
         }
         if(command==17){
@@ -605,7 +635,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
                     }
                     try{startActivity(new Intent(w==2?Settings.ACTION_HOME_SETTINGS:Settings.ACTION_SETTINGS));}
                     catch(RuntimeException missing){Toast.makeText(this,"Settings unavailable",Toast.LENGTH_SHORT).show();}
-                }).setNegativeButton("Close",null).show();
+                }).setNegativeButton(odyssey.tr("Close"),null).show();
             return;
         }
         if(command==14){requestGamingOverlay();return;}
@@ -626,12 +656,12 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             if(command==4){
                 EditText input=new EditText(this);
                 input.setSingleLine(true);input.setHint("Search Library, settings and actions");
-                new AlertDialog.Builder(this).setTitle("Search POSTLAIN").setView(input).setNeutralButton("Apps",(d,w)->showApps(false))
-                    .setPositiveButton("Search",(d,w)->{
+                new AlertDialog.Builder(this).setTitle(odyssey.tr("Search POSTLAIN")).setView(input).setNeutralButton(odyssey.tr("Apps"),(d,w)->showApps(false))
+                    .setPositiveButton(odyssey.tr("Search"),(d,w)->{
                         if(handle==0)return;
                         int st=nativeSearch(handle,input.getText().toString());
                         if(st!=0)Toast.makeText(this,"Shorten your search",Toast.LENGTH_SHORT).show();else handleProductAction();
-                    }).setNegativeButton("Cancel",null).show();
+                    }).setNegativeButton(odyssey.tr("Cancel"),null).show();
                 return;
             }
             if(command==6){
@@ -725,6 +755,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         if(handle==0)return;
         final boolean console=nativeMode(handle)==1;
         setRequestedOrientation(console?ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE:ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        getWindow().setStatusBarColor(console?Color.TRANSPARENT:0xff090f1d);
         if(!console)getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN);
         if(console)applyFullscreen();
         else if(Build.VERSION.SDK_INT>=30){
@@ -756,7 +787,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private boolean canGamingOverlay(){return Settings.canDrawOverlays(this);}
     private void requestGamingOverlay(){
         if(canGamingOverlay()){showGamingOverlay();return;}
-        new AlertDialog.Builder(this).setTitle("Gaming Overlay")
+        new AlertDialog.Builder(this).setTitle(odyssey.tr("Gaming Overlay"))
             .setMessage("Allow POSTLAIN to show a movable control over your game. Tap it for volume, device status or Console. Close it to end the session.")
             .setPositiveButton("Open settings",(d,w)->{
                 try{
@@ -766,7 +797,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
                     pendingOverlayPermission=false;
                     Toast.makeText(this,"Overlay settings unavailable",Toast.LENGTH_LONG).show();
                 }
-            }).setNegativeButton("Cancel",null).show();
+            }).setNegativeButton(odyssey.tr("Cancel"),null).show();
     }
     private void closeRibbon(){
         FrameLayout old=gameRibbon;
@@ -974,7 +1005,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     }
 
     private void chooseContent(){
-        new AlertDialog.Builder(this).setTitle("Add to Library")
+        new AlertDialog.Builder(this).setTitle(odyssey.tr("Add to Library"))
             .setItems(new String[]{"File","Files in a folder"},(d,which)->{
                 Intent pick=new Intent(which==0?Intent.ACTION_OPEN_DOCUMENT:Intent.ACTION_OPEN_DOCUMENT_TREE);
                 if(which==0){pick.setType("*/*");pick.addCategory(Intent.CATEGORY_OPENABLE);}
@@ -1037,12 +1068,12 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         EditText query=new EditText(this);
         query.setSingleLine(true);
         query.setHint("Game name or Android package");
-        new AlertDialog.Builder(this).setTitle("Search games").setView(query)
-            .setPositiveButton("Search",(d,w)->{
+        new AlertDialog.Builder(this).setTitle(odyssey.tr("Search games")).setView(query)
+            .setPositiveButton(odyssey.tr("Search"),(d,w)->{
                 if(!identityUnlocked||handle==0)return;
                 if(nativeGameSearch(handle,query.getText().toString().trim())==0)handleProductAction();
                 else Toast.makeText(this,"Could not search. Try a shorter name.",Toast.LENGTH_SHORT).show();
-            }).setNeutralButton("Manage games",(d,w)->showApps(true)).setNegativeButton("Cancel",null).show();
+            }).setNeutralButton("Manage games",(d,w)->showApps(true)).setNegativeButton(odyssey.tr("Cancel"),null).show();
     }
     private int scanGeneration;
     private void discoverGames(){
@@ -1120,7 +1151,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     }
     private void gameOptions(String pkg){
         if(pkg==null)return;
-        new AlertDialog.Builder(this).setTitle("Game options")
+        new AlertDialog.Builder(this).setTitle(odyssey.tr("Game options"))
             .setItems(new String[]{"Play","App info","Manage games","Invite a friend"},(dialog,which)->{
                 if(!identityUnlocked||handle==0)return;
                 if(which==3){
@@ -1183,10 +1214,10 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
                 clock.setFormat12Hour(format.equals("HH:mm")?"h:mm a":format);
                 clock.setFormat24Hour(format);
                 clock.setTextColor(format.equals("HH:mm")?Color.WHITE:0xffc8d8f4);
-                clock.setTextSize(format.equals("HH:mm")?62:16);
-                clock.setTypeface(Typeface.create(format.equals("HH:mm")?"sans-serif-light":"sans-serif-medium",0));
+                clock.setTextSize(format.equals("HH:mm")?56:14);
+                clock.setTypeface(Typeface.create(format.equals("HH:mm")?"sans-serif":"sans-serif-medium",0));
                 clock.setSingleLine(true);
-                clock.setAutoSizeTextTypeUniformWithConfiguration(13,format.equals("HH:mm")?62:16,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+                clock.setAutoSizeTextTypeUniformWithConfiguration(13,format.equals("HH:mm")?56:14,1,android.util.TypedValue.COMPLEX_UNIT_SP);
                 clock.setShadowLayer(dp(6),0,dp(2),0x80000000);
                 clock.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1,-2));
                 time.addView(clock);
@@ -1198,12 +1229,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         android.widget.ScrollView scroll=new android.widget.ScrollView(this);
         android.widget.GridLayout grid=new android.widget.GridLayout(this);
         grid.setColumnCount(4);
-        android.graphics.drawable.GradientDrawable tray=new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{0x60304068,0x90101730});
-        tray.setCornerRadius(dp(26));
-        tray.setStroke(dp(1),0x30caddff);
-        scroll.setBackground(tray);
-        scroll.setPadding(0,dp(12),0,dp(8));
+        scroll.setPadding(0,dp(5),0,0);
         scroll.setVerticalScrollBarEnabled(false);
         scroll.addView(grid);
         workspace.addView(scroll,new android.widget.LinearLayout.LayoutParams(-1,0,54));
@@ -1229,7 +1255,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             });
             tile.setOnLongClickListener(v->{showApps(false,true);return true;});
         }
-        if(!getPreferences(MODE_PRIVATE).getBoolean("home_locked",false))homeTile(grid,"Add apps",null,android.R.drawable.ic_input_add).setOnClickListener(v->showApps(false,true));
+        if(!getPreferences(MODE_PRIVATE).getBoolean("home_locked",false))homeTile(grid,odyssey.tr("Add apps"),null,android.R.drawable.ic_input_add).setOnClickListener(v->showApps(false,true));
     }
     private android.widget.TextView homeTile(android.widget.GridLayout grid,String label,android.graphics.drawable.Drawable icon,int fallback){
         android.widget.TextView tile=new android.widget.TextView(this);
@@ -1242,13 +1268,13 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         tile.setEllipsize(android.text.TextUtils.TruncateAt.END);
         if(icon==null)icon=getDrawable(fallback);
         if(icon!=null){
-            icon.setBounds(0,0,dp(48),dp(48));
+            icon=odyssey.mask(icon,Math.min(dp(49),Math.round(surfaceH*.083f)),fallback==android.R.drawable.ic_input_add);
             tile.setCompoundDrawables(null,icon,null,null);
             tile.setCompoundDrawablePadding(dp(7));
         }
         android.widget.GridLayout.LayoutParams p=new android.widget.GridLayout.LayoutParams();
         p.width=(surfaceW-2*Math.round(surfaceW*.05f))/4;
-        p.height=dp(92);
+        p.height=Math.min(dp(96),Math.round(surfaceH*.147f));
         grid.addView(tile,p);
         return tile;
     }
@@ -1275,14 +1301,14 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         group.setHint("Folder name (optional)");
         group.setText(prefs.getString("group."+pkg,""));
         AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle(appTitle(pkg)).setView(group)
-            .setNegativeButton("Cancel",null).setPositiveButton("Pin first",(d,w)->{
+            .setNegativeButton(odyssey.tr("Cancel"),null).setPositiveButton("Pin first",(d,w)->{
                 String name=group.getText().toString().trim();
                 list.remove(pkg);list.add(0,pkg);
                 prefs.edit().putString(homeKey,android.text.TextUtils.join(",",list))
                     .putString("group."+pkg,name.startsWith(".")?"":name).apply();
                 updated.run();
             });
-        if(list.contains(pkg))b.setNeutralButton("Remove",(d,w)->{
+        if(list.contains(pkg))b.setNeutralButton(odyssey.tr("Remove"),(d,w)->{
             list.remove(pkg);
             prefs.edit().putString(homeKey,android.text.TextUtils.join(",",list)).remove("group."+pkg).apply();
             updated.run();
@@ -1392,7 +1418,8 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         int dp=(int)getResources().getDisplayMetrics().density;
         panel.setPadding(16*dp,4*dp,16*dp,0);
         EditText filter=new EditText(this);
-        filter.setHint("Search apps");
+        filter.setHint(odyssey.tr("Search apps"));
+        filter.setTextSize(16);
         filter.setSingleLine(true);
         panel.addView(filter);
         android.widget.ListView list=new android.widget.ListView(this);
@@ -1409,7 +1436,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
                     label.setCompoundDrawablePadding(12*dp);
                     try{
                         android.graphics.drawable.Drawable icon=getPackageManager().getApplicationIcon(item.pkg);
-                        icon.setBounds(0,0,32*dp,32*dp);
+                        icon=odyssey.mask(icon,dp(36),false);
                         label.setCompoundDrawablesRelative(icon,null,null,null);
                     }catch(PackageManager.NameNotFoundException|RuntimeException ex){
                         label.setCompoundDrawablesRelative(null,null,null,null);
@@ -1418,6 +1445,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
                 }
             };
         rows.addAll(all);
+        list.setDivider(null);
         list.setAdapter(adapter);
         filter.addTextChangedListener(new android.text.TextWatcher(){
             public void beforeTextChanged(CharSequence s,int a,int b,int c){}
@@ -1431,9 +1459,9 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             }
         });
         AlertDialog.Builder builder=new AlertDialog.Builder(this).setView(panel)
-            .setTitle(organize?"Apps and folders":manage?"Library · Tap to pin or unpin":"Apps")
-            .setNegativeButton("Close",null);
-        if(!manage&&!organize)builder.setNeutralButton("Default launcher",(d,w)->{
+            .setTitle(odyssey.tr(organize?"Apps and folders":manage?"Library · Tap to pin or unpin":"Apps"))
+            .setNegativeButton(odyssey.tr("Close"),null);
+        if(!manage&&!organize)builder.setNeutralButton(odyssey.tr("Default launcher"),(d,w)->{
             try{startActivity(new Intent(Settings.ACTION_HOME_SETTINGS));}
             catch(RuntimeException ex){Toast.makeText(this,"Home settings unavailable",Toast.LENGTH_SHORT).show();}
         });
@@ -1531,6 +1559,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         lastFrameTime=Math.max(t,lastFrameTime+1);
         int st=nativeFrame(handle,lastFrameTime);
         if(st!=0){fail("frame",st);return;}
+        syncDisplay();
         if(identityUnlocked&&surfaceH>surfaceW)syncWorkspace();
         if(++healthyFrames==60){nativeRecovered(2);nativeRecovered(3);}
         // Startup owns a continuous timeline. A settled Product scene sleeps until invalidated.
@@ -1547,6 +1576,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         else startForSurfaceIfReady();
     }
     @Override public void surfaceDestroyed(SurfaceHolder h){
+        resetDisplay();
         surfaceReady=false;
         hasPresentedFrame=false;
         stopFrames();
@@ -1832,12 +1862,12 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     }
     private void showTargetFallback(){
         EditText target=new EditText(this);target.setSingleLine(true);target.setHint("64-character target device code");
-        new AlertDialog.Builder(this).setTitle("Enter new device code").setView(target)
+        new AlertDialog.Builder(this).setTitle(odyssey.tr("Enter new device code")).setView(target)
           .setPositiveButton("Create transfer",(d,w)->{
             String hash=target.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
             if(hash.matches("[a-f0-9]{64}"))createTransferFor(hash);
             else Toast.makeText(this,"Invalid target device code",Toast.LENGTH_LONG).show();
-          }).setNegativeButton("Cancel",null).show();
+          }).setNegativeButton(odyssey.tr("Cancel"),null).show();
     }
 
     private void receiveIdentityTransfer(){
@@ -1860,9 +1890,9 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     }
     private void showTransferFallback(String deviceCode){
         EditText payload=new EditText(this);payload.setSingleLine(false);payload.setHint("Paste transfer payload");
-        new AlertDialog.Builder(this).setTitle("Paste transfer payload").setView(payload)
+        new AlertDialog.Builder(this).setTitle(odyssey.tr("Paste transfer payload")).setView(payload)
           .setPositiveButton("Transfer",(d,w)->completeIdentityTransfer(payload.getText().toString().trim(),deviceCode))
-          .setNegativeButton("Cancel",null).show();
+          .setNegativeButton(odyssey.tr("Cancel"),null).show();
     }
     private void completeIdentityTransfer(String payload,String expectedDevice){
         String[] parts=payload.split(":",5);
@@ -1890,7 +1920,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             EditText text=new EditText(this);text.setText(payload);text.setSelectAllOnFocus(true);
             LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.addView(image);box.addView(text);
             AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle(title).setMessage(message).setView(box)
-              .setNeutralButton("Copy",(d,w)->copyTransfer(payload)).setNegativeButton("Close",null);
+              .setNeutralButton("Copy",(d,w)->copyTransfer(payload)).setNegativeButton(odyssey.tr("Close"),null);
             if(action!=null)b.setPositiveButton("Scan transfer QR",(d,w)->action.run());
             b.show();
         }catch(Exception ex){showCopyableTransferPayload(payload);}
@@ -1902,14 +1932,14 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private void showCopyableTransferPayload(String payload){
         EditText value=new EditText(this);value.setText(payload);value.setSelectAllOnFocus(true);value.setSingleLine(false);
         new AlertDialog.Builder(this).setTitle("POSTLAIN ID payload").setView(value)
-          .setPositiveButton("Copy",(d,w)->copyTransfer(payload)).setNegativeButton("Close",null).show();
+          .setPositiveButton("Copy",(d,w)->copyTransfer(payload)).setNegativeButton(odyssey.tr("Close"),null).show();
     }
 
     private void signOutIdentity(){
         if(identityBusy)return;
-        new AlertDialog.Builder(this).setTitle("Sign out of POSTLAIN ID?")
+        new AlertDialog.Builder(this).setTitle(odyssey.tr("Sign out of POSTLAIN ID?"))
             .setMessage("Local session and offline entitlement will be removed from this device.")
-            .setPositiveButton("Sign out",(d,w)->{
+            .setPositiveButton(odyssey.tr("Sign out"),(d,w)->{
                 identityBusy=true;
                 identityClient.signOut(new PostlainNativeIdentityClient.Result(){
                     @Override public void success(String result){
@@ -1920,10 +1950,11 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
                         identityBusy=false;identityClient.clearLocalIdentity();lockIdentity("local_logout");
                     }
                 });
-            }).setNegativeButton("Cancel",null).show();
+            }).setNegativeButton(odyssey.tr("Cancel"),null).show();
     }
 
     private void lockIdentity(String reason){
+        resetDisplay();
         studio.close();
         stopOverlay();
         ++folderGeneration; ++pickerGeneration; if(drawer!=null)drawer.dismiss();
