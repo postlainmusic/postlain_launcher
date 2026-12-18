@@ -25,3 +25,5 @@ The authenticated Android UI reads the reconciled native bounds and focus. Andro
 
 ## Android 154 · Discovery and continuity
 Android now searches the authenticated library, local apps, system actions and account notes, with a games-only scope in Console. Imported game formats carry platform hints. Opening them requires a compatible installed handler and a user-granted URI. No emulator or firmware is bundled. Home supports moving groups while unlocked. Studio restores the local media queue. The friends client uses the online POSTLAIN session and one-use invitation codes. Sharing uses Android's explicit chooser. Physical controller, provider, friend and codec compatibility are separate from the signed 153 upgrade journey.
+
+The emulator input sequence waits for a posted identity frame after the latest startup handoff. A second surface can otherwise reset the warning timeline while the process stays alive. Both offline sign-in attempts, process continuity and signed upgrades remain required.

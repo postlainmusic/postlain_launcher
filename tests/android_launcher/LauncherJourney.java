@@ -116,7 +116,7 @@ public final class LauncherJourney extends Instrumentation {
                 .edit().putString("entries","[{\"package\":\"com.android.settings\",\"label\":\"Settings\"}]").commit();
             activity=startActivitySync(launch);
             until("surface",this::ready);
-            SystemClock.sleep(6700);
+            until("identity frame",()->ready()&&(boolean)call("nativeIdentityPresented",new Class<?>[]{long.class},field("handle")));
             expect(0);
             // Supply only the post-auth callback in this isolated, offline test process.
             ui(()->{call("unlockVerifiedIdentity",new Class<?>[]{String.class},"instrumentation");return true;});

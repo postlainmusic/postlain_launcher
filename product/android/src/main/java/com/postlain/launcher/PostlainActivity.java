@@ -165,6 +165,7 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private native int nativeUnicodeFont(long h,int[] codepoints,byte[] atlas,int glyphWidth,int glyphHeight,int columns);
     private native int nativeSurface(long h,Surface s,int w,int he,long generation);
     private native int nativeSurfaceLost(long h);
+    private native boolean nativeIdentityPresented(long h);
     private native int nativeFrame(long h,long now);
     private native int nativeKey(long h,int code,int action,long now);
     private native int nativeTouch(long h,int action,float x,float y,long now);

@@ -231,7 +231,16 @@ jobs:
           fatal_check fresh
           # Tap the actual Google button with networking disabled. Require the
           # challenge failure, a second accepted tap and the same process.
-          sleep 7
+          # A resize can restart Startup after the first handoff. Wait for the current
+          # surface to post the identity scene instead of assuming an elapsed duration.
+          for poll in $(seq 1 45); do
+            adb logcat -d -v brief -s POSTLAIN-STARTUP:I POSTLAIN-Product:I > "$E/startup-state.txt"
+            last="$(grep -E 'FOUNDATION_STARTUP_HANDOFF|POSTLAIN_IDENTITY_PRESENTED' "$E/startup-state.txt" | tail -1 || true)"
+            if [[ "$last" == *POSTLAIN_IDENTITY_PRESENTED* ]]; then break; fi
+            alive || fail "process died before identity"
+            sleep 1
+          done
+          [[ "$last" == *POSTLAIN_IDENTITY_PRESENTED* ]] || fail "identity scene was not presented"
           # The emulator system launcher can show its own ANR during first boot.
           # Never dismiss a POSTLAIN failure. Save the focused window before input.
           for poll in $(seq 1 15); do

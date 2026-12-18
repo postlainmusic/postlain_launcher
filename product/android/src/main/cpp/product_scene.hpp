@@ -99,7 +99,7 @@ struct R {
     postlain::product::ResourceResolver resources{16u * 1024u * 1024u};
     postlain::product::TextureCache textures{64};
     bool startup_machine_ready = false;
-    bool startup_started = false;
+    bool startup_started = false, identity_presented = false;
     postlain::product::WaveAppearance wave{};
     postlain::product::StartupSonic sonic{};
     std::array<uint8_t, postlain::product::kWaveBytes> wave_pixels{};

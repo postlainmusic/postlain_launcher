@@ -227,6 +227,10 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
         std::memcpy(dst+size_t(y)*pitch,
                     f.rgba8+size_t(y)*f.stride_bytes,size_t(f.width)*4u);
     const int posted=ANativeWindow_unlockAndPost(r->window);
+    if(posted==0&&r->first&&!r->identity_presented&&r->startup_machine.state()=="identity"){
+        r->identity_presented=true;
+        __android_log_print(ANDROID_LOG_INFO,"POSTLAIN-STARTUP","POSTLAIN_IDENTITY_PRESENTED");
+    }
     if(posted==0){r->posted_frame=true;r->last_post_revision=f.scene_revision;r->last_post_quality=f.quality_level;}
     return posted==0?static_cast<jint>(PLF_OK):static_cast<jint>(PLF_INVALID_STATE);
 }
@@ -804,4 +808,10 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
         if(current.current_route!=uint64_t(route))st=r->napi->push(r->nav,uint64_t(route));
         return st==PLF_OK?scene(*r):st;
     }catch(...){return PLF_INTERNAL_ERROR;}
+}
+
+extern "C" JNIEXPORT jboolean JNICALL Java_com_postlain_launcher_PostlainActivity_nativeIdentityPresented(
+    JNIEnv*,jobject,jlong h){
+    auto* r=reinterpret_cast<R*>(h);
+    return r&&r->identity_presented&&r->first&&r->startup_machine.state()=="identity"?JNI_TRUE:JNI_FALSE;
 }
