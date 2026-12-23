@@ -132,7 +132,7 @@ public final class LauncherJourney extends Instrumentation {
                 menu.setAccessible(true);
                 AlertDialog dialog=(AlertDialog)menu.get(studio);
                 if(dialog==null||!dialog.isShowing())return false;
-                if(dialog.getListView().getCount()!=4)throw new AssertionError("studio actions");
+                if(dialog.getListView().getCount()!=5)throw new AssertionError("studio actions");
                 dialog.dismiss();return true;
             });
             ActivityMonitor opened=addMonitor(appFilter(),new ActivityResult(Activity.RESULT_OK,null),true);
@@ -142,17 +142,10 @@ public final class LauncherJourney extends Instrumentation {
             expect(1);
             tap(.21f,.795f);expect(6);
             tap(.24f,.82f);
-            until("overlay expanded",()->field("gameRibbon")!=null&&(boolean)field("ribbonOpen"));
+            until("overlay running",()->(boolean)field("overlayEnabled")&&overlayServiceRunning());
             capture("overlay");
-            ui(()->{
-                View root=(View)field("gameRibbon");
-                if(!root.isAttachedToWindow())throw new AssertionError("missing overlay window");
-                call("drawRibbon",new Class<?>[]{boolean.class},false);
-                return true;
-            });
-            until("movable overlay",()->field("gameRibbon")!=null&&!(boolean)field("ribbonOpen"));
             ui(()->{call("stopOverlay",new Class<?>[0]);return true;});
-            until("overlay dismissed",()->field("gameRibbon")==null);
+            until("overlay dismissed",()->!(boolean)field("overlayEnabled")&&!overlayServiceRunning());
             tap(.51f,.095f);expect(2);
             ui(()->{
                 int status=(int)call("nativeLibraryAdd",new Class<?>[]{long.class,String.class,String.class,String.class,boolean.class},
@@ -201,5 +194,9 @@ public final class LauncherJourney extends Instrumentation {
             report.putString("journey","FAIL "+failure.toString());
             finish(Activity.RESULT_CANCELED,report);
         }
+    }
+    private boolean overlayServiceRunning() throws Exception{
+        Class<?> cls=Class.forName("com.postlain.launcher.OverlayWindowService",true,activity.getClassLoader());
+        return (boolean)cls.getMethod("isRunning").invoke(null);
     }
 }

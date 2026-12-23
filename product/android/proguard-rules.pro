@@ -21,3 +21,8 @@
 -keepclassmembers class com.postlain.launcher.Studio {
     android.app.AlertDialog menu;
 }
+-keep class com.postlain.launcher.OverlayWindowService {
+    public static boolean isRunning();
+}
+-keep class com.postlain.launcher.OverlayCaptureService { *; }
+-keep class com.postlain.launcher.PostlainNotificationListener { *; }
