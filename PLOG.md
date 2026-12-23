@@ -368,3 +368,21 @@ The authenticated Android UI reads the reconciled native bounds and focus. Andro
 
 ## Android 154 · Discovery and continuity
 Android now searches the authenticated library, local apps, system actions and account notes, with a games-only scope in Console. Imported game formats carry platform hints. Opening them requires a compatible installed handler and a user-granted URI. No emulator or firmware is bundled. Home supports moving groups while unlocked. Studio restores the local media queue. The friends client uses the online POSTLAIN session and one-use invitation codes. Sharing uses Android's explicit chooser. Physical controller, provider, friend and codec compatibility are separate from the signed 153 upgrade journey.
+
+## 2026-12-23 | Android V1 Foundation Execution (Phases 0–6)
+- Synced docs to `POSTLAIN_UX_UI_FOUNDATION.md` (Console/Personal + Studio) and reconciled `IMPLEMENTATION_TRACKER.md` with Android 1.0.153/1.0.154.
+- Added V1 Default Theme token contract (`PostlainThemeTokens.java`) and wired into `Odyssey.java`.
+- Added deep legal Android Gaming Overlay components (`OverlayRibbonView.java`, `PostlainNotificationListener.java`, `OverlayCaptureService.java`), updated `AndroidManifest.xml` and `PostlainPermissionCenter.java` (`VIBRATE`, `ACCESS_NOTIFICATION_POLICY`, `WRITE_SETTINGS`, `FOREGROUND_SERVICE_MEDIA_PROJECTION`).
+- Added minimal AndroidX Media3 dependencies (`1.5.1`) and `StudioMediaPlayer.java` (local SAF playback, queue, resume, audio/subtitle track selection).
+- Added backend D1 migrations `0006`–`0008` and pure logic libraries (`native_social.mjs`, `native_shares.mjs`, `native_continuity.mjs`) + tests (`native_ecosystem_v1_test.mjs`: 5/5 PASS; `native_identity_adversarial_test.mjs`: PASS).
+- Added Android `SharingManager.java` (`PT-18`), `ContinuityLanClient.java` (`PT-17` LAN-first HMAC-SHA256 UDP), and `CreatorAnalyzer.java` + `creator_android.cpp` (`PT-19` reusing `tools/windows_creator/wave.hpp`).
+- Verification: `dependency_guard.py` 0 issues; `tests/engineering_quality` 44/44 OK; `native_ecosystem_v1_test.mjs` 5/5 PASS; `native_identity_adversarial_test.mjs` PASS.
+- Pending: Android Gradle/NDK compile & emulator journey CI run, production D1/Pages/R2 deployment (owner-gated), and TECNO KL7 physical acceptance.
+
+## 2026-12-23 | POSTLAIN V1 Complete Swarm Execution
+- `ui-motion`: upgraded `PostlainThemeTokens.java`, `Odyssey.java`, and `product_scene.hpp` with PS5-grade outer focus ring + bloom, `220ms` cubic-bezier enter/hero crossfade, editorial letter-spacing, white-icon preservation, and Library button gap. (`javac` + `g++ -std=c++20 -Wall -Wextra -Wpedantic -Werror` exit 0.)
+- `deep-overlay`: created `OverlayWindowService.java` (`TYPE_APPLICATION_OVERLAY`, draggable edge handle, live telemetry HUD, battery/thermal/RAM/FPS, legal Audio/Brightness/DND controls), upgraded `OverlayRibbonView.java`, `OverlayCaptureService.java` (API 34+ callback), `PostlainNotificationListener.java`, and registered in `AndroidManifest.xml`. (`javac` + XML check OK.)
+- `backend-flagship`: created 14 Pages Functions routes under `functions/api/native/{social,shares,continuity}/`, added `GET /v1/flags` Cloudflare Flagship binding with safe defaults in `product/cloudflare/worker.js` and commented `[[flagship]]` template in `wrangler.toml`, and expanded `native_ecosystem_v1_test.mjs` (9/9 PASS).
+- `studio-continuity`: upgraded `Studio.java` + `StudioMediaPlayer.java` (Media3 fullscreen dark console player, track selector, resume persistence, Creator Analyzer UI, `PT-18` Adaptive Sharing UI), `CreatorAnalyzer.java` (`nativeAnalyzeWavBytes` JNI bridge), and `product/windows/main.cpp` (`continuity::parse_packet` v1 UDP parser + `--self-test`).
+- Coordinator: wired `OverlayWindowService`, `PostlainNotificationListener.clearAll()`, and `REQUEST_MEDIA_PROJECTION` into `PostlainActivity.java`.
+- Verified: Node tests **10/10 PASS**, `tests/engineering_quality` **44/44 PASS**, `dependency_guard.py` **0 issues**. `android` CLI not in PATH in this VM; full Gradle APK compile, Cloudflare deploy/migrations, and TECNO KL7 device acceptance remain pending.

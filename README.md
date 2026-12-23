@@ -1,6 +1,6 @@
-# POSTLAIN | Foundation Core + Core Controllers + Platform Runtime
+# POSTLAIN | Core + Platform + Experience + Framework + Product
 
-Current scope: three independent C++20 static libraries (Foundation, Controllers, Platform Runtime), no Launcher, APK, EXE, Experience, GPU driver or distribution.
+Current scope: Core static libraries (`Foundation`, `Controller`, `Platform Runtime`), Experience Engine (`Kernel`, `Technology Bridge`, `Composition Runtime`), 33 Framework domains, **Android Product (`product/android/`, 1.0.154)**, **Windows dev target (`product/windows/`)**, and **Windows Creator diagnostic (`tools/windows_creator/`)**. Canonical UX/UI source of truth: [POSTLAIN_UX_UI_FOUNDATION.md](docs/ux/POSTLAIN_UX_UI_FOUNDATION.md). See [IMPLEMENTATION_TRACKER.md](product/IMPLEMENTATION_TRACKER.md) for current verification status.
 
 ## Platform Runtime 1.0 (Android-first)
 

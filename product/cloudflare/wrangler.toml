@@ -5,3 +5,9 @@ compatibility_date = "2026-12-07"
 [[r2_buckets]]
 binding = "POSTLAIN_DOWNLOADS"
 bucket_name = "postlain-official-downloads"
+
+# Optional Cloudflare Flagship binding for GET /v1/flags.
+# Leave commented until a Flagship app ID is provisioned; the worker safely falls back to defaults.
+# [[flagship]]
+# binding = "FLAGSHIP"
+# app_id = "<YOUR_FLAGSHIP_APP_ID>"

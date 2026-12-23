@@ -10,6 +10,8 @@
 #include <filesystem>
 #include <fstream>
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <vector>
 #include <string>
 #include "product/application/startup_visual.hpp"
@@ -21,6 +23,83 @@
 #pragma comment(lib,"Xinput.lib")
 namespace fs=std::filesystem;
 namespace {
+namespace continuity {
+constexpr uint16_t kDefaultPort=47800;
+constexpr uint8_t kVersion=1;
+constexpr uint8_t kTypeInput=1;
+constexpr uint8_t kTypeHandoff=2;
+constexpr size_t kTagSize=16;
+constexpr size_t kInputPayloadSize=18;
+constexpr size_t kMaxTypeLen=32;
+constexpr size_t kMaxIdLen=160;
+
+struct InputPacket {
+  uint32_t sequence=0;
+  uint32_t buttonsMask=0;
+  int16_t lx=0,ly=0,rx=0,ry=0;
+};
+struct HandoffPacket {
+  uint32_t sequence=0;
+  std::string targetType;
+  std::string targetId;
+};
+struct ParsedPacket {
+  uint8_t type=0;
+  InputPacket input{};
+  HandoffPacket handoff{};
+  const uint8_t* payload=nullptr;
+  size_t payloadSize=0;
+  const uint8_t* tag=nullptr;
+};
+
+inline uint16_t read_u16_be(const uint8_t* p){
+  return static_cast<uint16_t>((static_cast<uint16_t>(p[0])<<8)|static_cast<uint16_t>(p[1]));
+}
+inline int16_t read_i16_be(const uint8_t* p){
+  return static_cast<int16_t>(read_u16_be(p));
+}
+inline uint32_t read_u32_be(const uint8_t* p){
+  return (static_cast<uint32_t>(p[0])<<24)|(static_cast<uint32_t>(p[1])<<16)|
+         (static_cast<uint32_t>(p[2])<<8)|static_cast<uint32_t>(p[3]);
+}
+
+// Parses a ContinuityLanClient v1 UDP packet and splits payload/HMAC-SHA256(16) tag.
+// Callers must authenticate [payload, payload + payloadSize) against tag before dispatching.
+inline bool parse_packet(const uint8_t* data,size_t len,ParsedPacket& out){
+  if(!data||len<6+kTagSize)return false;
+  const size_t bodyLen=len-kTagSize;
+  if(data[0]!=kVersion)return false;
+  const uint8_t type=data[1];
+  out={};
+  out.type=type;
+  out.payload=data;
+  out.payloadSize=bodyLen;
+  out.tag=data+bodyLen;
+  if(type==kTypeInput){
+    if(bodyLen!=kInputPayloadSize)return false;
+    out.input.sequence=read_u32_be(data+2);
+    out.input.buttonsMask=read_u32_be(data+6);
+    out.input.lx=read_i16_be(data+10);
+    out.input.ly=read_i16_be(data+12);
+    out.input.rx=read_i16_be(data+14);
+    out.input.ry=read_i16_be(data+16);
+    return true;
+  }
+  if(type==kTypeHandoff){
+    if(bodyLen<9)return false;
+    out.handoff.sequence=read_u32_be(data+2);
+    const size_t typeLen=data[6];
+    if(typeLen>kMaxTypeLen||7+typeLen+2>bodyLen)return false;
+    const size_t idLenOffset=7+typeLen;
+    const size_t idLen=read_u16_be(data+idLenOffset);
+    if(idLen>kMaxIdLen||idLenOffset+2+idLen!=bodyLen)return false;
+    out.handoff.targetType.assign(reinterpret_cast<const char*>(data+7),typeLen);
+    out.handoff.targetId.assign(reinterpret_cast<const char*>(data+idLenOffset+2),idLen);
+    return true;
+  }
+  return false;
+}
+} // namespace continuity
 struct Launcher {
  HWND window{};
  std::vector<fs::path> games;
@@ -215,7 +294,20 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int show){
  if(std::wstring(args)==L"--self-test"){
    app.games={L"C:\\Games\\Alpha.exe",L"C:\\Games\\Beta.exe"};
    app.query=L"alp";app.filter();
-   return app.filtered.size()==1&&Launcher::supported(app.games[0])&&!Launcher::supported(L"C:\\x.cmd")?0:1;
+   uint8_t inputPkt[34]{1,1,0,0,0,7,0,0,0,5,0x7f,0xff,0x80,0x01,0,0,0,0};
+   continuity::ParsedPacket parsedInput{};
+   uint8_t handoffPkt[34]{1,2,0,0,0,9,4,'g','a','m','e',0,5,'h','a','l','o','1'};
+   continuity::ParsedPacket parsedHandoff{};
+   uint8_t badVersion[34]{2,1,0,0,0,1};
+   continuity::ParsedPacket parsedBad{};
+   bool continuityOk=continuity::parse_packet(inputPkt,sizeof inputPkt,parsedInput)
+     &&parsedInput.type==continuity::kTypeInput&&parsedInput.input.sequence==7
+     &&parsedInput.input.buttonsMask==5&&parsedInput.input.lx==32767&&parsedInput.input.ly==-32767
+     &&continuity::parse_packet(handoffPkt,sizeof handoffPkt,parsedHandoff)
+     &&parsedHandoff.type==continuity::kTypeHandoff&&parsedHandoff.handoff.sequence==9
+     &&parsedHandoff.handoff.targetType=="game"&&parsedHandoff.handoff.targetId=="halo1"
+     &&!continuity::parse_packet(badVersion,sizeof badVersion,parsedBad);
+   return continuityOk&&app.filtered.size()==1&&Launcher::supported(app.games[0])&&!Launcher::supported(L"C:\\x.cmd")?0:1;
  }
  SetProcessDPIAware();
  WNDCLASSW cls{};cls.hInstance=instance;cls.lpfnWndProc=route;cls.lpszClassName=L"PostlainLocal";

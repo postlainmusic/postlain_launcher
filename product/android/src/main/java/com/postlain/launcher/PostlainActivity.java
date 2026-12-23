@@ -700,6 +700,10 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
             }
             return;
         }
+        if(request==REQUEST_MEDIA_PROJECTION){
+            if(result==RESULT_OK&&data!=null){OverlayCaptureService.startSingleShot(this,result,data);}
+            return;
+        }
         if(request==71||request==72){widgetResult(request,result);return;}
         if(request==PostlainPermissionCenter.SPECIAL_REQUEST){advancePermissionHostAction();return;}
         if(request==REQUEST_LAUNCHERDATA_TREE){
@@ -793,11 +797,12 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
     private boolean overlayEnabled;
     private boolean ribbonOpen;
     private int ribbonX=-1,ribbonY=-1;
+    private static final int REQUEST_MEDIA_PROJECTION=0x5061;
     private boolean canGamingOverlay(){return Settings.canDrawOverlays(this);}
     private void requestGamingOverlay(){
         if(canGamingOverlay()){showGamingOverlay();return;}
-        new AlertDialog.Builder(this).setTitle(odyssey.tr("Gaming Overlay"))
-            .setMessage("Allow POSTLAIN to show a movable control over your game. Tap it for volume, device status or Console. Close it to end the session.")
+        new AlertDialog.Builder(this,R.style.OdysseyDialog).setTitle(odyssey.tr("Gaming Overlay"))
+            .setMessage("Allow POSTLAIN to show a movable control over your game. Tap it for volume, brightness, DND, capture, live telemetry or Console. Close it to end the session.")
             .setPositiveButton("Open settings",(d,w)->{
                 try{
                     pendingOverlayPermission=true;
@@ -818,11 +823,13 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
         overlayEnabled=false;
         pendingOverlayPermission=false;
         closeRibbon();
+        OverlayWindowService.stop(this);
+        PostlainNotificationListener.clearAll();
     }
     private void showGamingOverlay(){
         if(!canGamingOverlay()){requestGamingOverlay();return;}
         overlayEnabled=true;
-        drawRibbon(true);
+        OverlayWindowService.start(this);
     }
     private String gameStatus(){
         StringBuilder label=new StringBuilder("POSTLAIN");

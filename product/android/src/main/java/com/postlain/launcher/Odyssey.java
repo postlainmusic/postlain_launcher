@@ -22,6 +22,8 @@ final class Odyssey extends FrameLayout {
     private final Bitmap sky;
     private final Paint image=new Paint(Paint.FILTER_BITMAP_FLAG|Paint.DITHER_FLAG);
     private final Paint shade=new Paint();
+    private final Paint focusPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF focusRect=new RectF();
     private final Map<Integer,Bitmap> icons=new HashMap<>();
     private final HashMap<Integer,Tile> nodes=new HashMap<>();
     private final boolean vi;
@@ -29,15 +31,17 @@ final class Odyssey extends FrameLayout {
     private boolean wide,contrast,quiet;
     private float unit,scale=1;
     private int accent;
-    private static final int WHITE=0xfffafbff,SOFT=0xffc4cde2,DARK=0xff0b1020;
+    private static final int WHITE=PostlainThemeTokens.TEXT_PRIMARY,
+        SOFT=PostlainThemeTokens.TEXT_SECONDARY,
+        DARK=PostlainThemeTokens.TEXT_DARK;
     private static final Typeface REGULAR=Typeface.create("sans-serif",0),
         MEDIUM=Typeface.create("sans-serif-medium",0),BOLD=Typeface.create("sans-serif",Typeface.BOLD);
-    private int muted(){return contrast?WHITE:SOFT;}
+    private int muted(){return PostlainThemeTokens.mutedText(contrast);}
     Odyssey(Context c,Activate listener){
         super(c);activate=listener;
         vi="vi".equals(c.getResources().getConfiguration().getLocales().get(0).getLanguage());
         sky=BitmapFactory.decodeResource(c.getResources(),R.drawable.odyssey);
-        setWillNotDraw(false);setClipChildren(false);setVisibility(GONE);
+        setWillNotDraw(false);setClipChildren(false);setClipToPadding(false);setVisibility(GONE);
     }
     void shelf(int[][] pixels){
         icons.clear();
@@ -52,18 +56,22 @@ final class Odyssey extends FrameLayout {
                 if(Color.alpha(pixel)<192||Math.max(r,Math.max(g,b))-Math.min(r,Math.min(g,b))<45)continue;
                 red+=r;green+=g;blue+=b;++count;
             }
-            if(count>0)glow[i]=Color.argb(66,red/count,green/count,blue/count);
+            if(count>0)glow[i]=PostlainThemeTokens.withAlpha(
+                Color.rgb(red/count,green/count,blue/count),
+                PostlainThemeTokens.BLOOM_ALPHA_FOCUS);
         }
         invalidate();
         for(Tile t:nodes.values())if(t.key>=7300&&t.key<7304)t.invalidate();
     }
     void clearScene(){
-        animate().cancel();setVisibility(GONE);setAlpha(1);page=0;removeAllViews();nodes.clear();
+        animate().cancel();
+        for(Tile t:nodes.values())t.animate().cancel();
+        setVisibility(GONE);setAlpha(1);page=0;removeAllViews();nodes.clear();
     }
     private void colors(int p){
         if(palette==p)return;
         palette=p;
-        accent=new int[]{0xffb8c7ff,0xff89f3dc,0xffffc191,0xffeef2ff}[p];
+        accent=PostlainThemeTokens.accentForPalette(p);
         ColorMatrix m=new ColorMatrix();
         if(p==1)m.set(new float[]{.5f,0,.12f,0,0, .08f,.4f,.6f,0,0, 0,.24f,.74f,0,0, 0,0,0,1,0});
         if(p==2)m.set(new float[]{.95f,0,.27f,0,0, .14f,.8f,0,0,0, .13f,0,.54f,0,0, 0,0,0,1,0});
@@ -121,6 +129,7 @@ final class Odyssey extends FrameLayout {
         quiet=header[3].equals("1");contrast=header[4].equals("1");colors(Integer.parseInt(header[5])&3);
         if(enter){removeAllViews();nodes.clear();}
         for(Tile t:nodes.values())t.keep=false;
+        PostlainThemeTokens.MotionQuality mq=PostlainThemeTokens.resolveMotionQuality(quiet,0);
         for(int n=1;n<rows.length;n++){
             String[] row=rows[n].split(" ",7);
             int k=Integer.parseInt(row[0]);
@@ -135,26 +144,77 @@ final class Odyssey extends FrameLayout {
             t.setContentDescription(t.description());
             t.setImportantForAccessibility(t.active||!t.label.isEmpty()?IMPORTANT_FOR_ACCESSIBILITY_YES:IMPORTANT_FOR_ACCESSIBILITY_NO);
             t.invalidate();
-            if(!quiet&&oldHero!=hero&&k==7411){t.setTranslationY(unit*.022f);t.animate().translationY(0).setDuration(180).start();}
+            if(!quiet&&!enter&&oldHero!=hero&&(k==7411||k==7410||k==7412)){
+                t.animate().cancel();
+                t.setAlpha(k==7411?.35f:.55f);
+                t.setTranslationY(unit*(k==7411?.018f:.010f));
+                t.animate().alpha(1f).translationY(0f)
+                    .setDuration(PostlainThemeTokens.heroDurationMs(mq))
+                    .setInterpolator(PostlainThemeTokens.heroCrossfadeInterpolator())
+                    .start();
+            }
         }
         java.util.Iterator<Tile> it=nodes.values().iterator();
-        while(it.hasNext()){Tile t=it.next();if(!t.keep){removeView(t);it.remove();}}
+        while(it.hasNext()){Tile t=it.next();if(!t.keep){t.animate().cancel();removeView(t);it.remove();}}
         setVisibility(VISIBLE);invalidate();
         if(enter&&!quiet){
+            long dur=PostlainThemeTokens.enterDurationMs(mq);
             for(Tile t:nodes.values()){
-                t.setTranslationY(unit*.016f);t.animate().translationY(0).setDuration(155).start();
+                t.animate().cancel();
+                t.setAlpha(0f);
+                t.setTranslationY(unit*.016f);
+                t.animate().alpha(1f).translationY(0f)
+                    .setDuration(dur)
+                    .setInterpolator(PostlainThemeTokens.easeOutInterpolator())
+                    .start();
             }
         }else if(quiet){
-            for(Tile t:nodes.values()){t.animate().cancel();t.setTranslationY(0);t.setScaleX(1);t.setScaleY(1);}
+            for(Tile t:nodes.values()){
+                t.animate().cancel();
+                t.setAlpha(1f);t.setTranslationY(0f);t.setScaleX(1f);t.setScaleY(1f);
+            }
         }
     }
     private void veil(Canvas c,float x,float y,int[] colors,float[] stops){
         shade.setShader(new LinearGradient(0,0,x,y,colors,stops,Shader.TileMode.CLAMP));
         c.drawRect(0,0,getWidth(),getHeight(),shade);shade.setShader(null);
     }
+    private float focusRadiusFor(Tile t,float th,float outset){
+        if(t.key>=7300&&t.key<7304)return th*.23f+outset;
+        if(t.key==7400||t.key==7401||(t.key==70&&!wide)||t.key==62||t.key==32||t.key==63)return th*.5f+outset;
+        if(wide&&(t.key==7103||t.key==7105||t.key==73))return th*.5f+outset;
+        return Math.min(th*.36f,.04f*unit)+outset;
+    }
+    @Override protected void dispatchDraw(Canvas c){
+        super.dispatchDraw(c);
+        Tile focused=nodes.get(focus);
+        if(focused==null||!focused.active||!focused.keep||focused.getVisibility()!=VISIBLE)return;
+        float tw=focused.getWidth(),th=focused.getHeight();
+        if(tw<=0||th<=0)return;
+        float cx=focused.getLeft()+tw*.5f+focused.getTranslationX();
+        float cy=focused.getTop()+th*.5f+focused.getTranslationY();
+        float sw=tw*focused.getScaleX(),sh=th*focused.getScaleY();
+        float outset=unit*PostlainThemeTokens.FOCUS_RING_OUTSET_FACTOR;
+        focusRect.set(cx-sw*.5f-outset,cy-sh*.5f-outset,cx+sw*.5f+outset,cy+sh*.5f+outset);
+        float rad=focusRadiusFor(focused,sh,outset);
+        focusPaint.setStyle(Paint.Style.STROKE);
+        focusPaint.setStrokeCap(Paint.Cap.ROUND);
+        focusPaint.setStrokeJoin(Paint.Join.ROUND);
+        int glowColor=PostlainThemeTokens.focusGlowColor(contrast,accent);
+        if(glowColor!=0){
+            focusPaint.setColor(PostlainThemeTokens.withAlpha(glowColor,
+                Math.round(PostlainThemeTokens.BLOOM_ALPHA_FOCUS*focused.getAlpha())));
+            focusPaint.setStrokeWidth(Math.max(2f,unit*PostlainThemeTokens.FOCUS_RING_GLOW_WIDTH_FACTOR));
+            c.drawRoundRect(focusRect,rad,rad,focusPaint);
+        }
+        int ringColor=PostlainThemeTokens.focusRingColor(contrast,accent);
+        focusPaint.setColor(PostlainThemeTokens.withAlpha(ringColor,Math.round(255f*focused.getAlpha())));
+        focusPaint.setStrokeWidth(Math.max(1.5f,unit*PostlainThemeTokens.FOCUS_RING_WIDTH_FACTOR));
+        c.drawRoundRect(focusRect,rad,rad,focusPaint);
+    }
     @Override protected void onDraw(Canvas c){
         float w=getWidth(),h=getHeight();
-        c.drawColor(0xff070b14);
+        c.drawColor(PostlainThemeTokens.SURFACE_BASE);
         boolean home=page==1;
         if(sky!=null){
             float factor=Math.max(w/sky.getWidth(),(wide?h:h*.62f)/sky.getHeight());
@@ -164,8 +224,14 @@ final class Odyssey extends FrameLayout {
             c.drawBitmap(sky,null,new RectF(x,y,x+bw,y+bh),image);
         }
         if(home&&wide){
-            veil(c,w,0,new int[]{0xb3050812,0x76050916,0x00050916},new float[]{0,.36f,.68f});
-            veil(c,0,h,new int[]{0xc8070b18,0x10080712,0x00050912,0xe4060911,0xff060912},new float[]{0,.185f,.49f,.87f,1});
+            veil(c,w,0,new int[]{
+                PostlainThemeTokens.heroScrimColor(0x050812,PostlainThemeTokens.HERO_SCRIM_ALPHA),
+                PostlainThemeTokens.heroScrimColor(0x050916,PostlainThemeTokens.HERO_SCRIM_MID_ALPHA),
+                0x00050916},new float[]{0,.36f,.68f});
+            veil(c,0,h,new int[]{
+                0xc8070b18,0x10080712,0x00050912,
+                PostlainThemeTokens.heroScrimColor(0x060911,PostlainThemeTokens.HERO_SCRIM_BOTTOM_ALPHA),
+                0xff060912},new float[]{0,.185f,.49f,.87f,1});
             if(!contrast&&hero>=0&&hero<4&&glow[hero]!=0){
                 shade.setShader(new RadialGradient(w*.16f,h*.74f,h*.69f,glow[hero],Color.TRANSPARENT,Shader.TileMode.CLAMP));
                 c.drawRect(0,0,w,h,shade);shade.setShader(null);
@@ -175,7 +241,7 @@ final class Odyssey extends FrameLayout {
             veil(c,0,h,new int[]{0xc0080c19,0x00070c15,0x23070b15,0xfa080d18,0xff080c16},new float[]{0,.16f,.32f,.59f,.615f});
         }else{
             c.drawColor(contrast?0xf5070a11:0xd9080d1b);
-            veil(c,0,h,new int[]{0x34070b18,0xff070b14},null);
+            veil(c,0,h,new int[]{0x34070b18,PostlainThemeTokens.SURFACE_BASE},null);
         }
         if(contrast)c.drawColor(0x88000000);
     }
@@ -214,7 +280,16 @@ final class Odyssey extends FrameLayout {
         }
         @Override public void setPressed(boolean pressed){
             super.setPressed(pressed);
-            if(!quiet&&active)animate().scaleX(pressed?.957f:1).scaleY(pressed?.957f:1).setDuration(pressed?65:125).start();
+            if(!active)return;
+            if(quiet){setScaleX(1f);setScaleY(1f);return;}
+            PostlainThemeTokens.MotionQuality mq=PostlainThemeTokens.resolveMotionQuality(false,0);
+            long dur=pressed?PostlainThemeTokens.pressDownDurationMs(mq):PostlainThemeTokens.pressUpDurationMs(mq);
+            animate().cancel();
+            animate().scaleX(pressed?.957f:1f).scaleY(pressed?.957f:1f)
+                .setDuration(dur)
+                .setInterpolator(PostlainThemeTokens.pressInterpolator())
+                .setUpdateListener(a->Odyssey.this.invalidate())
+                .start();
         }
         void fill(int color){p.setStyle(Paint.Style.FILL);p.setColor(color);}
         void stroke(int color,float width){p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);p.setStrokeWidth(width);p.setColor(color);}
@@ -297,8 +372,9 @@ final class Odyssey extends FrameLayout {
         void app(Canvas c){
             boolean chosen=hero==key-7300;
             float inset=h*(chosen?.066f:.018f),rad=h*.23f;
-            if(chosen)panel(c,h*.021f,rad+h*.042f,0x22ffffff,WHITE);
-            panel(c,inset,rad,0xff1f2c45,0);
+            if(chosen)panel(c,h*.021f,rad+h*.042f,
+                PostlainThemeTokens.withAlpha(WHITE,PostlainThemeTokens.BLOOM_ALPHA_SUBTLE),WHITE);
+            panel(c,inset,rad,PostlainThemeTokens.SURFACE_TILE_FILL,0);
             Bitmap art=icons.get(key-7300);
             if(art==null){text(c,label,w/2,h/2,w*.79f,h*.17f,WHITE,MEDIUM,true);return;}
             Path path=new Path();path.addRoundRect(box,rad,rad,Path.Direction.CW);
@@ -308,20 +384,27 @@ final class Odyssey extends FrameLayout {
             float u=unit,x=w/2,y=h/2;
             float s=Math.min(.038f*u*scale,h*.62f),r=Math.min(.035f*u,h*.31f);
             String title=description();
-            int edge=contrast?0xffbac7dd:0x24dce7ff,bg=contrast?0xff000000:0xb6253048;
+            int edge=contrast?PostlainThemeTokens.SURFACE_GLASS_EDGE_CONTRAST:PostlainThemeTokens.SURFACE_GLASS_EDGE;
+            int bg=contrast?0xff000000:PostlainThemeTokens.SURFACE_PANEL_FILL;
             if(page==1){
                 if(key>=7300&&key<7304){app(c);return;}
                 switch(key){
                 case 10:
-                    ink.setLetterSpacing(.24f);text(c,"POSTLAIN",0,y,w,.041f*u,WHITE,BOLD,false);return;
+                    ink.setLetterSpacing(PostlainThemeTokens.LETTER_SPACING_BRAND);
+                    text(c,"POSTLAIN",0,y,w,.041f*u,WHITE,BOLD,false);return;
                 case 7410:case 7413:
                     fill(accent);c.drawRoundRect(0,y-u*.002f,u*.046f,y+u*.002f,2,2,p);
-                    ink.setLetterSpacing(.14f);text(c,title,u*.065f,y,w-u*.065f,.027f*u*scale,accent,MEDIUM,false);return;
-                case 7411:text(c,title,0,y,w,Math.min(.119f,.109f*scale)*u,WHITE,BOLD,false);return;
-                case 7412:text(c,title,0,y,w,.026f*u*scale,muted(),REGULAR,false);return;
+                    ink.setLetterSpacing(PostlainThemeTokens.LETTER_SPACING_KICKER);
+                    text(c,title,u*.065f,y,w-u*.065f,.027f*u*scale,accent,MEDIUM,false);return;
+                case 7411:
+                    ink.setLetterSpacing(PostlainThemeTokens.LETTER_SPACING_HEADLINE);
+                    text(c,title,0,y,w,Math.min(.119f,.109f*scale)*u,WHITE,BOLD,false);return;
+                case 7412:
+                    ink.setLetterSpacing(PostlainThemeTokens.LETTER_SPACING_BODY);
+                    text(c,title,0,y,w,.026f*u*scale,muted(),REGULAR,false);return;
                 case 7103:case 7105:case 73:case 20:case 31:
                     if(wide&&key!=20&&key!=31){
-                        fill(0x72111a2b);c.drawCircle(x,y,h*.484f,p);
+                        fill(PostlainThemeTokens.SURFACE_ICON_CIRCLE);c.drawCircle(x,y,h*.484f,p);
                         icon(c,key,x,y,u*.053f,WHITE);return;
                     }
                     if(!wide&&key!=7103){
@@ -340,7 +423,7 @@ final class Odyssey extends FrameLayout {
             }
             if(page==5){
                 if(key>=100&&key<=102){
-                    ink.setLetterSpacing(.12f);
+                    ink.setLetterSpacing(PostlainThemeTokens.LETTER_SPACING_SECTION);
                     text(c,title.toUpperCase(Locale.getDefault()),0,y,w,.028f*u*scale,accent,MEDIUM,false);return;
                 }
                 if(key>=80&&key<=83){
@@ -401,6 +484,7 @@ final class Odyssey extends FrameLayout {
             }
             if(!active){
                 boolean heading=key==90||key==60||key==160||key==180||key==190||key==200;
+                if(heading)ink.setLetterSpacing(PostlainThemeTokens.LETTER_SPACING_HEADLINE);
                 text(c,title,heading?0:x,y,w,heading?Math.min(.069f*u,h*.72f):s,heading?WHITE:muted(),heading?BOLD:REGULAR,!heading);
                 return;
             }
@@ -410,12 +494,7 @@ final class Odyssey extends FrameLayout {
             else text(c,title,x,y,w*.94f,s,WHITE,MEDIUM,true);
         }
         @Override protected void onDraw(Canvas c){
-            w=getWidth();h=getHeight();ink.setLetterSpacing(0);render(c);
-            if(active&&focus==key){
-                float rad=Math.min(h*.36f,.04f*unit);
-                stroke(WHITE,unit*.004f);float g=unit*.003f;
-                c.drawRoundRect(g,g,w-g,h-g,rad,rad,p);
-            }
+            w=getWidth();h=getHeight();ink.setLetterSpacing(PostlainThemeTokens.LETTER_SPACING_BODY);render(c);
         }
     }
     Drawable mask(Drawable source,int side,boolean add){

@@ -1,9 +1,11 @@
 # POSTLAIN LAUNCHER Product & Engineering Contract
 
+> **Trạng thái hiện hành (2026-12-23):** Blueprint này được giữ để tham khảo lịch sử về quy tắc quyền sở hữu nội dung, controller contract và chất lượng hình ảnh. Nguồn sự thật điều hướng hiện hành là [POSTLAIN_UX_UI_FOUNDATION.md](../ux/POSTLAIN_UX_UI_FOUNDATION.md) (hai mode bền vững **Console** và **Personal**; Cinema/Music nằm trong **Studio**).
+
 ## Product goal
 A durable Android console experience for TECNO KL7. This is a product foundation, not a visual prototype. Features must be real, persisted where appropriate, accessible by touch and controller, and tested on the target device.
 
-## Primary information architecture
+## Primary information architecture *(lịch sử 4 tab)*
 Exactly four primary destinations, in this order:
 1. **HOME** — cinematic game showcase and recently played/favorites.
 2. **CINEMA** — local movies, series and anime, with a dedicated playback experience.

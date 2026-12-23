@@ -14,11 +14,12 @@
 
 ## 1. Tổng quan và trạng thái hiện hành
 
-POSTLAIN là hệ sinh thái launcher native, Android-first, C++20 là lõi chung, giao diện bằng Experience Engine tự phát triển. Trạng thái (theo `PHD.md`, `docs/CHATGPT_CONTEXT_INDEX.md`):
+POSTLAIN là hệ sinh thái launcher native, Android-first, C++20 là lõi chung, giao diện kết hợp Experience Engine tự phát triển với lớp Android Odyssey độ phân giải cao (hybrid). Trạng thái (theo `PHD.md`, `product/IMPLEMENTATION_TRACKER.md`, `PLOG.md`):
 
-- Có 6 thư viện native độc lập: Foundation, Controller, Platform Runtime, Experience Kernel, Technology Bridge, Composition Runtime; cùng các Framework group (Group 1 và 2) theo `CMakeLists.txt`.
-- Product Layer hiện chỉ là **Android Developer Preview** (`product/android/`), không phải Launcher phát hành. Chưa có sản phẩm release hoặc xác nhận trên thiết bị đầy đủ.
-- Chưa có bằng chứng kiểm thử trên thiết bị vật lý cho các phần mới; không khẳng định đã chạy trên thiết bị nếu không có log.
+- Có các thư viện native độc lập: Foundation, Controller, Platform Runtime, Experience Kernel, Technology Bridge, Composition Runtime; cùng 33 Framework domain theo `CMakeLists.txt`.
+- Product Layer Android đang ở **1.0.154** (`product/android/`: Odyssey Home, Discovery, Studio, Friends client, sign-in surface sync); Windows đang ở mức target phát triển cục bộ (`product/windows/`, `tools/windows_creator/`).
+- Chuẩn UX/UI tối cao hiện hành: `docs/ux/POSTLAIN_UX_UI_FOUNDATION.md` và `docs/ux/UI_SEMANTIC_CONTRACT.md` (hai mode bền vững **Console** và **Personal**; Cinema/Music gom vào **Studio**).
+- Chưa có bằng chứng kiểm thử đầy đủ trên thiết bị vật lý TECNO KL7 cho các bản mới; không khẳng định đã nghiệm thu thiết bị nếu không có log/ảnh thực tế.
 
 ## 2. Tech stack và thư viện
 

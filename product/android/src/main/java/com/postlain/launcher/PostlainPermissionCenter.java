@@ -90,11 +90,23 @@ final class PostlainPermissionCenter {
     PowerManager pm=(PowerManager)activity.getSystemService(Context.POWER_SERVICE);
     return pm!=null&&pm.isIgnoringBatteryOptimizations(activity.getPackageName());
   }
+  boolean writeSettings(){
+    return Build.VERSION.SDK_INT<23||Settings.System.canWrite(activity);
+  }
+  boolean dndAccess(){
+    if(Build.VERSION.SDK_INT<23)return true;
+    android.app.NotificationManager nm=(android.app.NotificationManager)activity.getSystemService(Context.NOTIFICATION_SERVICE);
+    return nm!=null&&nm.isNotificationPolicyAccessGranted();
+  }
+  boolean notificationAccess(){
+    String enabled=Settings.Secure.getString(activity.getContentResolver(),"enabled_notification_listeners");
+    return enabled!=null&&enabled.contains(activity.getPackageName());
+  }
 
   /** Opens at most one special-access system surface. Call again after onResume. */
   boolean requestNextSpecial(){
-    for(int n=0;n<6;n++){
-      int which=(specialCursor++)%6;
+    for(int n=0;n<9;n++){
+      int which=(specialCursor++)%9;
       if(policy.specialAttempted(which))continue;
       Intent i=null;
       if(which==0&&!allFiles()&&Build.VERSION.SDK_INT>=30)
@@ -109,6 +121,12 @@ final class PostlainPermissionCenter {
         i=new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS);
       else if(which==5&&!exactAlarms()&&Build.VERSION.SDK_INT>=31)
         i=new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,packageUri());
+      else if(which==6&&!writeSettings()&&Build.VERSION.SDK_INT>=23)
+        i=new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS,packageUri());
+      else if(which==7&&!dndAccess()&&Build.VERSION.SDK_INT>=23)
+        i=new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS);
+      else if(which==8&&!notificationAccess())
+        i=new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
       if(i!=null){
         policy.markSpecialAttempted(which);
         try{activity.startActivityForResult(i,SPECIAL_REQUEST);return true;}
@@ -119,13 +137,17 @@ final class PostlainPermissionCenter {
   }
 
   boolean complete(){
-    return missingRuntime().length==0&&allFiles()&&overlay()&&installPackages()&&batteryUnrestricted()&&usageAccess()&&exactAlarms();
+    return missingRuntime().length==0&&allFiles()&&overlay()&&installPackages()
+      &&batteryUnrestricted()&&usageAccess()&&exactAlarms()
+      &&writeSettings()&&dndAccess()&&notificationAccess();
   }
   String status(){
     return "runtime="+(missingRuntime().length==0?"GRANTED":"MISSING("+missingRuntime().length+")")+
       ", all_files="+state(allFiles())+", overlay="+state(overlay())+
       ", install_packages="+state(installPackages())+", battery_unrestricted="+state(batteryUnrestricted())+
       ", usage_access="+state(usageAccess())+", exact_alarms="+state(exactAlarms())+
+      ", write_settings="+state(writeSettings())+", dnd="+state(dndAccess())+
+      ", notification_listener="+state(notificationAccess())+
       ", system_privileged=UNAVAILABLE_TO_NORMAL_APK";
   }
   private Uri packageUri(){return Uri.parse("package:"+activity.getPackageName());}

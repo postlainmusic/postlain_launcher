@@ -455,7 +455,8 @@ void library_elements(R& r, std::vector<pfu_element>& e, std::vector<std::string
                      keep(text, ascii_label(status, label_chars(usable)))));
     e.back().style_id=homeCaption;
     const float step = usable / (searching ? 3.f : 5.f);
-    const float bw = step - 4.f, by = .18f * H, bh = .085f * H;
+    const float gap = std::max(8.f, .012f * std::min(W, H));
+    const float bw = std::max(1.f, step - gap), by = .18f * H, bh = .085f * H;
     if (!searching) {
         constexpr const char* kinds[] = {"All", "Other", "Video", "Music", "Images", "Games", "Docs"};
         constexpr const char* sorts[] = {"Newest", "A-Z", "Recent"};
@@ -478,18 +479,18 @@ void library_elements(R& r, std::vector<pfu_element>& e, std::vector<std::string
                                                                       : "Go: ";
             r.full_labels.emplace_back(kKeySearchResultBase+i,std::string(prefix)+result.label);
             e.push_back(el_s(kKeySearchResultBase + i, 1, PXC_COMPONENT_BUTTON, kFocusable, x, y,
-                             cell - 8.f, l.row_height - 6,
+                             std::max(1.f, cell - gap), std::max(1.f, l.row_height - gap * .75f),
                              keep(text, ascii_label(std::string(prefix) + result.label,
-                                                    label_chars(cell - 8.f)))));
+                                                    label_chars(cell - gap)))));
         } else {
             const auto& entry = all[order[pg.first + i]];
             r.full_labels.emplace_back(kKeyOpen+i,entry.title);
-            const float ow = cell * .78f - 4.f, rw = cell * .22f - 4.f;
-            e.push_back(el_s(kKeyOpen + i, 1, PXC_COMPONENT_BUTTON, kFocusable, x, y, ow,
-                             l.row_height - 6,
+            const float ow = std::max(1.f, cell * .78f - gap), rw = std::max(1.f, cell * .22f - gap);
+            const float rh = std::max(1.f, l.row_height - gap * .75f);
+            e.push_back(el_s(kKeyOpen + i, 1, PXC_COMPONENT_BUTTON, kFocusable, x, y, ow, rh,
                              keep(text, ascii_label(entry.title, label_chars(ow)))));
             e.push_back(el(kKeyRemove + i, 1, PXC_COMPONENT_BUTTON, kFocusable, x + cell * .78f, y,
-                           rw, l.row_height - 6, "Remove"));
+                           rw, rh, "Remove"));
         }
     }
 }

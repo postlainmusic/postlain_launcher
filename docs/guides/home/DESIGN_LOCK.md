@@ -1,11 +1,13 @@
 # POSTLAIN HOME REBORN: APPROVED DESIGN LOCK
 Date: 2026-11-29 | Source: user's third reference screenshot (Honkai: Star Rail cinematic console composition).
 
+> **Trạng thái hiện hành (2026-12-23):** Cấu trúc điều hướng 4 tab (`HOME / CINEMA / LIBRARY / SYSTEM`) trong tài liệu này là tham chiếu lịch sử. Nguồn sự thật điều hướng hiện hành là [POSTLAIN_UX_UI_FOUNDATION.md](../../ux/POSTLAIN_UX_UI_FOUNDATION.md) (**Console**: rail game + Library cuối rail + nút sang Personal; **Personal**: daily launcher; Cinema/Music gom vào **Studio**). Các quy tắc chất lượng hình ảnh (card không label, không phóng to/blur icon giả làm key art, focus ring ngoài clipping, không dùng AlertDialog mặc định) vẫn giữ nguyên hiệu lực.
+
 ## Non-negotiable visual reference
 The **third screenshot** in the user review is the target composition, not an inspirational mood board. The first screenshot (flat Android app cards) and second screenshot (grey Android update box) are specifically rejected.
 
-### HOME
-- Fixed navigation: **HOME / CINEMA / LIBRARY / SYSTEM**. Cinema must never be removed or hidden.
+### HOME (lịch sử 4 tab; áp dụng chuẩn hình ảnh cho Console Home)
+- *(Lịch sử)* Fixed navigation: **HOME / CINEMA / LIBRARY / SYSTEM**. Hiện hành: Cinema/Music được gom vào Studio trên mô hình hai mode Console/Personal.
 - Preserve the unique metallic POSTLAIN P emblem. Game artwork occupies the whole scene when a verified, real game image is supplied or available from an Android application banner.
 - Top-left editorial hero: selected game, spacious letter-spacing, short metadata, prominent Play and adjacent More action. The game's genuine promotional art or user-selected image gets priority; never invent promotional imagery from an icon or misidentify a game.
 - Horizontal cinematic carousel: actual icon takes approximately one third of the tile. Rounded icon; tile background samples the outer icon edge when no banner is available. A WHITE Play Store icon must retain a white/near-white tile, never grey. Genuine banners and SAF-picked art can cover the tile under a legible title veil.
