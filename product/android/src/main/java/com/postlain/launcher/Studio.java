@@ -261,9 +261,10 @@ final class Studio {
             try{
                 JSONObject report=CreatorAnalyzer.analyzeUri(host.getApplicationContext(),uri);
                 String formatted=formatCreatorReport(title(uri),report);
+                String rawJson=report.toString(2);
                 host.runOnUiThread(()->{
                     if(host.isFinishing()||host.isDestroyed())return;
-                    showCreatorReportDialog(title(uri),formatted,report.toString(2));
+                    showCreatorReportDialog(title(uri),formatted,rawJson);
                 });
             }catch(Exception e){
                 String err=e.getMessage()==null?l("Analysis failed","Phân tích thất bại"):e.getMessage();
