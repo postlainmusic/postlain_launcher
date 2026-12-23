@@ -10,6 +10,7 @@
 - Chỉ build/test thành phần bị ảnh hưởng và tận dụng cache (ccache, CMake build dir). Không chạy full build khi không cần.
 - Chỉ tạo APK khi người dùng yêu cầu rõ ràng (xem mục 5).
 - Không dùng placeholder, không tuyên bố "hoàn thành", "đạt", "pass" hoặc "tương thích thiết bị" khi chưa có bằng chứng (lệnh đã chạy, kết quả CTest/CI, log thiết bị). Ghi rõ phần nào chưa kiểm chứng.
+- **Định nghĩa hoàn thành (Owner override 2026-12-23):** Khi hoàn thành thay đổi code ảnh hưởng APK/Product/Core, **luôn chủ động bump version (khi cần), commit và push lên `main` kèm `[official-android]`** để kích hoạt CI/CD mà không hỏi lại. **Không kết thúc công việc** cho đến khi APK đã build thành công, vượt qua qualification và được `release_cd.yml` xuất bản lên web tải về (hoặc gặp blocker bên ngoài đã xác minh như approval gate/missing secret).
 - Khi kiến trúc, ABI, quy ước hoặc quy trình build thay đổi, cập nhật file này và PHD/rules liên quan trong cùng PR.
 
 ## 1. Tổng quan và trạng thái hiện hành
