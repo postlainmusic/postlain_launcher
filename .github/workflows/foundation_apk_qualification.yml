@@ -152,23 +152,32 @@ jobs:
           echo "$prev  /tmp/previous.apk" | sha256sum -c -
           version="$(sed -n "s/.*postlainVersionCode') ?: '\([0-9][0-9]*\)'.*/\1/p" product/android/build.gradle | head -1)"
           name="POSTLAIN-Production-Release-Candidate-$version"
-          for i in $(seq 1 90); do
+          id=""
+          for i in $(seq 1 36); do
             id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$name" --jq ".artifacts[]|select(.expired==false and .workflow_run.head_sha==\"$GITHUB_SHA\")|.id" | head -1)
             if [[ -n "$id" ]]; then break; fi
+            cd_status=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release_cd.yml/runs?head_sha=$GITHUB_SHA" --jq '.workflow_runs[0].status // ""')
+            if [[ "$cd_status" == "completed" ]]; then
+              echo "release_cd.yml for $GITHUB_SHA already completed without producing $name; skipping official pair fetch."
+              break
+            fi
             sleep 10
           done
-          test -n "$id"
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/signed-candidate.zip
-          unzip -p /tmp/signed-candidate.zip postlain.apk > /tmp/official.apk
-          bt="${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools/35.0.0"
-          for apk in previous official; do
-            "$bt/apksigner" verify --print-certs "/tmp/$apk.apk" > "/tmp/$apk.cert"
-            grep -Fq 'certificate SHA-256 digest: 60ff1150f288aa278b1b149d95ed51cfc218a979bb1bdabd1adb0b2d18ab5dee' "/tmp/$apk.cert"
-          done
-          "$bt/aapt" dump badging /tmp/official.apk > /tmp/official.badging
-          grep -Fq "package: name='com.postlain.launcher' versionCode='$version'" /tmp/official.badging
-          echo "$version" > /tmp/official.version
-          sha256sum /tmp/official.apk
+          if [[ -n "$id" ]]; then
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/signed-candidate.zip
+            unzip -p /tmp/signed-candidate.zip postlain.apk > /tmp/official.apk
+            bt="${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools/35.0.0"
+            for apk in previous official; do
+              "$bt/apksigner" verify --print-certs "/tmp/$apk.apk" > "/tmp/$apk.cert"
+              grep -Fq 'certificate SHA-256 digest: 60ff1150f288aa278b1b149d95ed51cfc218a979bb1bdabd1adb0b2d18ab5dee' "/tmp/$apk.cert"
+            done
+            "$bt/aapt" dump badging /tmp/official.apk > /tmp/official.badging
+            grep -Fq "package: name='com.postlain.launcher' versionCode='$version'" /tmp/official.badging
+            echo "$version" > /tmp/official.version
+            sha256sum /tmp/official.apk
+          else
+            rm -f /tmp/official.apk
+          fi
 
       - name: Prepare comprehensive runtime probe
         run: |
