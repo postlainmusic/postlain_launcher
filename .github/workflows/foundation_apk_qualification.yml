@@ -142,7 +142,7 @@ jobs:
           bash tests/android_launcher/build.sh "$SDK"
 
       - name: Fetch signed Android pair for in-place upgrade qualification
-        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[official-android]')
+        if: github.event_name == 'push' && !contains(github.event.head_commit.message, '[apk-only]')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
