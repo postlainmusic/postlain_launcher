@@ -136,7 +136,7 @@ final class Studio {
         choose("POSTLAIN   /   Studio",new String[]{
             l("Cinema & Music","Phim và nhạc"),
             l("Creator Analyzer (WAV/Video)","Phân tích WAV / Video"),
-            l("Adaptive Sharing (PT-18)","Chia sẻ thích ứng (PT-18)"),
+            l("Adaptive Sharing","Chia sẻ thích ứng"),
             l("Notes","Ghi chú"),
             l("Appearance","Giao diện")+"   ·   "+styles[palette()]
         },i->{
@@ -393,7 +393,7 @@ final class Studio {
         rows.add(l("Share a local file","Chia sẻ tệp cục bộ"));
         actions.add(()->pick(true));
 
-        choose(l("Adaptive Sharing · PT-18","Chia sẻ thích ứng · PT-18"),rows.toArray(new String[0]),i->actions.get(i).run());
+        choose(l("Adaptive Sharing","Chia sẻ thích ứng"),rows.toArray(new String[0]),i->actions.get(i).run());
     }
 
     private void createShare(SharingManager.Audience audience,long ttlSec){

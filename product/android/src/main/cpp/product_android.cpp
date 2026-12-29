@@ -348,7 +348,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
     if(auth!=PLF_OK){r->identity_provider.set_verified(false);return auth;}
     r->identity_attempted=true;
     r->startup_machine.identity_verified(r->last_frame_ns);
-    if(!r->profile_name.empty())r->notices.push({1,"POSTLAIN ID connected","",postlain::product::NoticePriority::Normal,false});
+    if(!r->profile_name.empty())r->notices.push({1,"notice.identity.connected","",postlain::product::NoticePriority::Normal,false});
     return scene(*r);
 }
 extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_nativeIdentityAvatar(JNIEnv* env,jobject,jlong h,jintArray argb,jint w,jint he){
@@ -563,7 +563,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_postlain_launcher_PostlainActivit
 
 extern "C" JNIEXPORT jshortArray JNICALL Java_com_postlain_launcher_PostlainActivity_nativeStartupChime(JNIEnv* env,jobject,jlong h){
     auto* r=reinterpret_cast<R*>(h);
-    if(!r)return nullptr;
+    if(!r||!r->sonic.enabled||r->a11y.reduced_motion)return nullptr;
     std::vector<int16_t> pcm(postlain::product::startup_chime_frames(postlain::product::kChimeSampleRate,r->sonic));
     const size_t written=postlain::product::render_startup_chime(pcm.data(),pcm.size(),postlain::product::kChimeSampleRate,r->sonic);
     jshortArray out=env->NewShortArray(jsize(written));

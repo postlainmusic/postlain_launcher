@@ -273,8 +273,8 @@
           "align": "center",
           "material": "quiet",
           "action": "host.navigation.enter",
-          "text_touch": "Chạm bất kỳ để vào",
-          "text_controller": "Nhấn nút xác nhận để vào"
+          "text_touch": "entry.prompt.touch",
+          "text_controller": "entry.prompt.controller"
         }
       ]
     }
