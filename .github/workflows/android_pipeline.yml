@@ -324,6 +324,7 @@ jobs:
           keytool -genkeypair -noprompt -keystore /tmp/wrong-signer.jks -storepass postlain -keypass postlain -alias wrong -keyalg RSA -keysize 2048 -validity 2 -dname "CN=POSTLAIN Wrong Signer,O=POSTLAIN,C=VN"
           cp /tmp/official.apk /tmp/wrong-unsigned.apk
           "$BT/apksigner" sign --ks /tmp/wrong-signer.jks --ks-key-alias wrong --ks-pass pass:postlain --key-pass pass:postlain --out /tmp/wrong.apk /tmp/wrong-unsigned.apk
+          keytool -genkeypair -noprompt -keystore /tmp/foundation-test.jks -storepass postlain -keypass postlain -alias foundation -keyalg RSA -keysize 2048 -validity 2 -dname "CN=POSTLAIN Foundation Qualification,O=POSTLAIN,C=VN"
           bash tests/android_launcher/build.sh "$SDK"
 
       - name: Prepare runtime probe
@@ -338,7 +339,7 @@ jobs:
           adb wait-for-device
           adb shell input keyevent 82 || true
           adb install -r /tmp/official.apk
-          adb install -r -t /tmp/launcher-journey.apk 2>/dev/null || adb install -r -t "$(find tests/android_launcher -name '*.apk' | head -1)"
+          adb install -r -t /tmp/journey.apk
           adb logcat -c
           timeout 150 adb shell am instrument -w com.postlain.qualification/.LauncherJourney | tee "$E/journey.txt"
           adb logcat -d > "$E/journey-log.txt"
