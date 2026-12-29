@@ -273,12 +273,12 @@ plf_status wave_upload(R& r, uint64_t now) {
         return PLF_OK;
     if (now && !r.wave_start_ns)
         r.wave_start_ns = now;
-    if (r.wave_uploaded && r.home_backdrop==!r.first && (!r.first || r.a11y.reduced_motion || !now ||
+    if (r.wave_uploaded && r.home_backdrop==!r.first && (r.a11y.reduced_motion || !now ||
                             (now >= r.wave_tick_ns && now - r.wave_tick_ns < 15000000ull)))
         return PLF_OK;
     const double phase = now >= r.wave_start_ns ? double(now - r.wave_start_ns) * 1e-9 : 0.;
     r.home_backdrop=!r.first;
-    if(r.first)postlain::product::render_wave(r.wave, phase, r.wave_pixels.data());
+    postlain::product::render_wave(r.wave, phase, r.wave_pixels.data());
 
     pxc_texture t{};
     t.struct_size = sizeof(t);
@@ -655,10 +655,14 @@ void notification_elements(R& r, std::vector<pfu_element>& e, std::vector<std::s
                        "No notifications"));
     for (size_t i = 0; i < count; ++i) {
         const auto& n = items[items.size() - 1 - i];
+        const std::string notice_title =
+            n.title == "notice.identity.connected"
+                ? std::string("Đã kết nối tài khoản POSTLAIN")
+                : n.title;
         e.push_back(el_s(
             kKeyNoticeBase + i, 1, PXC_COMPONENT_BUTTON, kFocusable, .06f * W,
             .18f * H + float(i) * .10f * H, .88f * W, .075f * H,
-            keep(text, ascii_label((n.read ? "" : "New: ") + n.title, label_chars(.88f * W)))));
+            keep(text, ascii_label((n.read ? "" : "Mới: ") + notice_title, label_chars(.88f * W)))));
     }
     e.push_back(el(62, 1, PXC_COMPONENT_BUTTON, kFocusable, .06f * W, .86f * H, .88f * W, .08f * H,
                    "Back"));
@@ -1547,7 +1551,7 @@ plf_status drain_activation(R* r){
                 r->haptic_pending=true;
                 const auto action=postlain::product::host_action_from_name(d.action);if(static_cast<uint16_t>(action)==0)return PLF_NOT_FOUND;
                 const auto capability=postlain::product::host_action_capability(action);if(!postlain::product::HostCapabilityManifest::supports(capability))return PLF_INCOMPATIBLE_SERVICE;
-                if(action==postlain::product::HostAction::NavigationEnter){r->startup_machine.request_enter();return PLF_OK;}
+                if(action==postlain::product::HostAction::NavigationEnter){if(!r->gate.ready())return PLF_INVALID_STATE;r->startup_machine.request_enter();return PLF_OK;}
                 r->pending_host_action=action;r->pending_host_payload=d.payload;
                 if(action==postlain::product::HostAction::IdentityGoogleSignIn)r->identity_attempted=true;
                 return PLF_OK;

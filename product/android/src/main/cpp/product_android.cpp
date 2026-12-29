@@ -179,7 +179,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
     if(r->first){
     const auto boot_before=r->startup_machine.state();
     if(!r->startup_started){if(!r->startup_machine_ready)return PLF_INVALID_STATE;r->startup_machine.begin(uint64_t(now),r->identity.authenticated());r->startup_started=true;}
-    const bool boot_changed=r->startup_machine.update(uint64_t(now),true);
+    const bool boot_changed=r->startup_machine.update(uint64_t(now),r->gate.ready());
     if(r->startup_machine.complete()&&r->identity.authenticated())r->first=false;
     if(boot_changed||boot_before!=r->startup_machine.state()){const auto st=scene(*r);if(st!=PLF_OK)return st;}
     }
@@ -245,7 +245,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
     input.timestamp_ns=uint64_t(now);
     if(r->first&&r->startup_machine.state()=="entry"&&r->identity.authenticated()&&
        (key==97||key==96||key==23||key==66)){
-        if(action==0){r->startup_machine.request_enter();r->haptic_pending=true;}
+        if(action==0&&r->gate.ready()){r->startup_machine.request_enter();r->haptic_pending=true;}
         return PLF_OK;
     }
     if(action==0&&!r->first){
@@ -265,7 +265,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_postlain_launcher_PostlainActivity_na
     if(r->entry_down){
         if(action==1){
             r->entry_down=false;
-            if(r->first&&r->identity.authenticated()&&r->startup_machine.state()=="entry"){
+            if(r->first&&r->identity.authenticated()&&r->startup_machine.state()=="entry"&&r->gate.ready()){
                 r->startup_machine.request_enter();r->haptic_pending=true;
             }
         }
