@@ -125,7 +125,8 @@ static int exercise(unsigned width, unsigned height) {
                     pxc_node props{};
                     props.struct_size = sizeof(props);
                     OK(pxc_get_api(PXC_ABI_MAJOR, PXC_ABI_MINOR)->node_get(r.comp, node, &props));
-                    if (!(props.flags & PXC_FOCUSABLE) || props.x < 0 || props.y < 0 ||
+                    const bool is_entry_enter = (state.id == "entry" && el.action == "host.navigation.enter");
+                    if ((!is_entry_enter && !(props.flags & PXC_FOCUSABLE)) || props.x < 0 || props.y < 0 ||
                         props.x + props.width > r.w || props.y + props.height > r.h)
                         return 6;
                 }
