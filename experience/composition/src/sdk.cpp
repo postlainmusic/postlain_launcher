@@ -16,7 +16,7 @@ plf_status component_create(Runtime& r,const pxc_component* c,uint64_t* out){
   node.corner_radius=c->kind==PXC_COMPONENT_BUTTON?12.f:c->kind==PXC_COMPONENT_IMAGE?0.f:8.f;
   node.rgba=c->kind==PXC_COMPONENT_BUTTON?0x354b76ffu:
             c->kind==PXC_COMPONENT_LABEL?0xe7efffffu:
-            c->kind==PXC_COMPONENT_IMAGE?0xffffffffu:0x19253bffu;
+            c->kind==PXC_COMPONENT_IMAGE?0x00000000u:0x19253bffu;
   node.kind=c->kind==PXC_COMPONENT_BUTTON?PXC_NODE_BUTTON:
             c->kind==PXC_COMPONENT_LABEL?PXC_NODE_TEXT:
             c->kind==PXC_COMPONENT_IMAGE?PXC_NODE_IMAGE:PXC_NODE_PANEL;
