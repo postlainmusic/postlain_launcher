@@ -22,3 +22,9 @@ Repository architecture/rules remain authoritative. Preserve public ABI directio
 
 ## Execution quality
 Prefer complete root-cause solutions, reuse existing owners, remove obsolete paths when safe, and avoid patchwork or temporary shims. Verification must be proportional to risk and must follow repository gates.
+
+## V1 lock (2026-12-30)
+- Freeze horizontal expansion (advanced Social/Friends, Commerce/POSTCOIN, Creator video, new rules/governance).
+- Layers 1–4 (`foundation/`, `controllers/`, `platform/`, `experience/`, `framework/`) are **read-only** unless a bug reproduces on physical hardware.
+- `PX`/`PT` items count as done only when `VERIFIED` on **TECNO KL7**.
+- Phase 2 order: `Entry` (`c5dbfb8`) → `Console Home` → `Personal Home` → `Game Hub & Quick Play` → `Settings & Overlay`.

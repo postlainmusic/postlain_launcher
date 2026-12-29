@@ -1,10 +1,8 @@
 # Actions workflows map
 
-- `build_apk.yml`: owner-approved cache-first selective native qualification and manual-only diagnostic APK build. Its automatic push trigger is TEMPORARILY disabled during Group 1 + Group 2 framework source implementation under the 2026-12-05 owner directive; manual workflow_dispatch is reserved for later qualification after source-complete gate.
-- No active temporary verification YAML exists in this directory as of the 2026-12-05 source audit. Do not claim CI PASS on newly added Framework source.
-- `qualification.yml`: qualification dùng chung, chỉ `workflow_dispatch` (inputs `scope`: changed/governance/host/android/all, `base`). Tái sử dụng `ci_plan.py` và ccache; Android job chỉ biên dịch Java/JNI arm64, không upload APK; quyền `contents: read`.
-
-- `release_cd.yml` skips automatic production publishing for commits marked `[qualify-only]`. The normal push qualification workflows remain active. Other commits retain existing release behavior.
+- `android_pipeline.yml`: unified 4-job Android CI/CD pipeline (`host-and-governance` → `android-build-and-sign` → `emulator-qualify` → `publish-r2`), no cross-workflow polling. Replaces retired `build_apk.yml`, `foundation_apk_qualification.yml`, `release_cd.yml`, `android_runtime_qualification.yml`, and `qualification.yml`.
+- `windows_local_qualification.yml`: path-scoped Windows local qualification.
+- `module_publish.yml`: legacy module publisher referencing `modules/startup/postlain.startup*.json`.
 
 - A native push marked `[native-sanitize]` runs the host suite under ASan, LeakSanitizer and UBSan in a separate Debug directory in the existing job. Ordinary builds do not incur this step.
 - [apk-only] on a qualified main commit requests a signed APK artifact and suppresses production publication, retention and endpoint updates. [qualify-only] still skips CD entirely.
