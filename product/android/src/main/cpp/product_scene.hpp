@@ -343,7 +343,7 @@ void startup_elements(R& r, std::vector<pfu_element>& e, std::vector<std::string
                 continue;
             auto item = el(key, 1, PXC_COMPONENT_IMAGE, PXC_VISIBLE | PXC_ACCESSIBLE, x, y, w, h,
                            d.accessibility_label.c_str());
-            item.style_id = 4;
+            item.style_id = 0;
             e.push_back(item);
             continue;
         }
@@ -351,20 +351,24 @@ void startup_elements(R& r, std::vector<pfu_element>& e, std::vector<std::string
             !d.text.empty()
                 ? d.text
                 : (r.input.mode() == InputMode::Gamepad ? d.text_controller : d.text_touch);
+        if (label == "entry.prompt.touch")
+            label = "Chạm để vào";
+        else if (label == "entry.prompt.controller")
+            label = "Nhấn xác nhận để vào";
+        else if (label == "entry.prompt.keyboard")
+            label = "Nhấn Enter để vào";
         if (state->id == "entry" && d.kind == PresentationElementKind::Button) {
             if (r.input.mode() == InputMode::Keyboard)
-                label = "Press Enter to continue";
-            else if (r.input.mode() == InputMode::Gamepad) {
-                label = r.family == ControllerFamily::PlayStation
-                            ? "Press O or tap anywhere to enter"
-                            : enter_prompt(r.family);
-            }
+                label = "Nhấn Enter để vào";
+            else if (r.input.mode() == InputMode::Gamepad)
+                label = "Nhấn xác nhận để vào";
         }
         if (label == "{profile.username}")
             label = ascii_label(r.profile_name, 40);
         if (label == "{profile.id}")
             label = ascii_label(r.profile_id, 48);
-        const bool button = d.kind == PresentationElementKind::Button;
+        const bool is_entry_enter = (state->id == "entry" && d.action == "host.navigation.enter");
+        const bool button = d.kind == PresentationElementKind::Button && !is_entry_enter;
         const uint32_t kind = button ? PXC_COMPONENT_BUTTON : PXC_COMPONENT_LABEL;
         const uint32_t flags =
             button ? (PXC_VISIBLE | PXC_FOCUSABLE | PXC_ACCESSIBLE) : PXC_VISIBLE;

@@ -445,6 +445,25 @@ public final class PostlainActivity extends androidx.activity.ComponentActivity
                 int iw=startupIcon.getWidth(),ih=startupIcon.getHeight();
                 if(iw>0&&ih>0&&iw<=1024&&ih<=1024){
                     int[] pixels=new int[iw*ih];startupIcon.getPixels(pixels,0,iw,0,0,iw,ih);
+                    // Clear corner-connected near-white/opaque square background for clean alpha blending over the wave.
+                    boolean[] seen=new boolean[iw*ih];
+                    int[] q=new int[iw*ih];int qh=0,qt=0;
+                    int[] corners={0,iw-1,(ih-1)*iw,ih*iw-1};
+                    for(int c:corners){
+                        int p=pixels[c],a=(p>>>24)&255,r=(p>>>16)&255,g=(p>>>8)&255,b=p&255;
+                        if(a>240&&r>230&&g>230&&b>230&&!seen[c]){seen[c]=true;q[qt++]=c;}
+                    }
+                    while(qh<qt){
+                        int idx=q[qh++];pixels[idx]=0;
+                        int cx=idx%iw,cy=idx/iw;
+                        int[] nx={cx-1,cx+1,cx,cx};int[] ny={cy,cy,cy-1,cy+1};
+                        for(int k=0;k<4;k++){
+                            if(nx[k]<0||ny[k]<0||nx[k]>=iw||ny[k]>=ih)continue;
+                            int ni=ny[k]*iw+nx[k];if(seen[ni])continue;
+                            int p=pixels[ni],a=(p>>>24)&255,r=(p>>>16)&255,g=(p>>>8)&255,b=p&255;
+                            if(a>200&&r>225&&g>225&&b>225){seen[ni]=true;q[qt++]=ni;}
+                        }
+                    }
                     int iconStatus=nativeStartupIcon(handle,pixels,iw,ih);
                     if(iconStatus!=0){fail("startup icon",iconStatus);return;}
                 }
