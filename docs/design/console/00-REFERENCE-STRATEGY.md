@@ -141,6 +141,35 @@ Review states:
 
 No production Android implementation begins from a low-fidelity mockup. The Home artifact is reviewed first; once approved, its rules propagate to the remaining Console surfaces.
 
+## 5.1 Console Home composition contract
+
+The Home reference is the **PS5 Games Home**, not a generic launcher dashboard:
+
+1. **Top navigation:** quiet POSTLAIN identity and a compact Games / Library navigation layer. Account and system utilities remain secondary.
+2. **Game selection row:** a horizontal row in the upper portion of the screen. The focused game is unmistakable; adjacent games remain visible as context. Library is the terminal destination of this row, not a peer dashboard card.
+3. **Selected-game environment:** the selected game's genuine landscape artwork occupies the background. Its crop, contrast and tonal treatment must preserve the artwork's focal subject while keeping text readable. Artwork changes with the focused game.
+4. **Action zone:** selected-game title and one primary Play / Resume action sit in the lower-left area. Options is secondary and contextual. No mandatory Game Detail step before activation.
+5. **System chrome:** minimal and quiet. Do not put permanent telemetry, status widgets, or a dashboard of system shortcuts on Home. The separately governed Gaming Overlay remains a POSTLAIN spatial experience, not a copied PS5 panel.
+6. **Mode transition:** Personal Home itself is out of scope for this Console-first gate. The persistent mode contract remains authoritative; the deliberate mode transition must not become a prominent competing Home action.
+
+## 5.2 Interaction and state contract
+
+- Controller focus is the primary interaction model. Touch and keyboard are parallel input methods, not separate layouts.
+- Horizontal input moves through the game row. Focus is visible through shape, scale, position and contrast, not glow alone.
+- Confirm on a game tile updates the selected-game environment and action zone; confirm on Play activates the selected game directly.
+- Options opens a compact contextual surface attached to the selected game. Back closes it and restores focus to the invoking tile.
+- Library is reached from the terminal rail item and retains the prior Home selection for return.
+- Reduced motion preserves immediate state feedback and all navigation semantics.
+- Empty recent-games state must explain the next valid action without inventing installed or owned games.
+- Loading, unavailable artwork, unsupported launch, launch failure and unavailable management actions must be represented as real states. A visual prototype may simulate transitions only when the artifact is clearly identified as a design prototype.
+
+## 5.3 Reference viewport and validation
+
+- Primary review viewport: 16:9 landscape.
+- Phone review viewport: TECNO KL7 landscape, 2436×1080 effective pixels, with Android safe-area insets respected.
+- Validate compact landscape, long game titles, missing artwork, no recent games, controller focus movement, touch selection, Options open/close, Library entry focus and reduced-motion behavior.
+- Prototype fixtures must be explicitly marked as sample data. They must never imply a real installed, owned, recently played or launchable state.
+
 ## 6. Quality bar
 
 Reject:
