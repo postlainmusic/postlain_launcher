@@ -435,6 +435,19 @@ jobs:
           name: postlain-android-candidate
           path: /tmp/release
 
+      - name: Load release identifiers from candidate files
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Job outputs proved unreliable (object_key arrived empty); the candidate files are authoritative.
+          for f in object_key artifact_sha catalog_sha; do test -s "/tmp/release/$f.txt" || { echo "missing /tmp/release/$f.txt"; exit 1; }; done
+          {
+            echo "OBJECT_KEY=$(cat /tmp/release/object_key.txt)"
+            echo "ARTIFACT_SHA=$(cat /tmp/release/artifact_sha.txt)"
+            echo "CATALOG_SHA=$(cat /tmp/release/catalog_sha.txt)"
+          } >> "$GITHUB_ENV"
+          grep -q '^apk/' /tmp/release/object_key.txt
+
       - name: Reject downgrade or duplicate version
         shell: bash
         env:
@@ -460,8 +473,6 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          OBJECT_KEY: ${{ needs.android-build-and-sign.outputs.object_key }}
-          CATALOG_SHA: ${{ needs.android-build-and-sign.outputs.catalog_sha }}
         run: |
           set -euo pipefail
           test -n "$CLOUDFLARE_API_TOKEN" && test -n "$CLOUDFLARE_ACCOUNT_ID"
@@ -498,8 +509,6 @@ jobs:
         shell: bash
         env:
           ORIGIN: ${{ vars.POSTLAIN_DISTRIBUTION_ORIGIN }}
-          OBJECT_KEY: ${{ needs.android-build-and-sign.outputs.object_key }}
-          ARTIFACT_SHA: ${{ needs.android-build-and-sign.outputs.artifact_sha }}
         run: |
           set -euo pipefail
           curl --fail --silent --show-error --location --max-redirs 0 --header 'Accept: application/json' "$ORIGIN/v1/catalog" -o "$RUNNER_TEMP/published-catalog.json"
