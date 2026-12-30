@@ -3,186 +3,195 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#050608">
-<title>POSTLAIN · Console Home Design Gate</title>
+<meta name="theme-color" content="#07090d">
+<title>POSTLAIN | Console Home</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
-:root{color-scheme:dark;--white:#f4f5f7;--muted:#a9afb9;--ease:cubic-bezier(.2,.72,.16,1)}
+:root{color-scheme:dark;--ink:#f5f6f8;--muted:#b7bdc7;--line:#ffffff30;--ease:cubic-bezier(.2,.72,.16,1);font-family:Manrope,Arial,sans-serif}
 *{box-sizing:border-box}
-html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#050608;color:var(--white);font-family:Manrope,Arial,sans-serif}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07090d;color:var(--ink)}
 button{font:inherit;color:inherit;border:0;cursor:pointer}
 button:focus-visible{outline:2px solid #fff;outline-offset:5px}
-.app{position:relative;width:100%;height:100dvh;min-height:320px;overflow:hidden;isolation:isolate;background:#050608}
-.art,.art-next{position:absolute;z-index:-5;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 42%;transform:scale(1.035);transition:opacity .7s var(--ease),transform 1.2s var(--ease),filter .7s}
-.art-next{z-index:-4;opacity:0}.art-next.show{opacity:1}
-.shade{position:absolute;z-index:-3;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(3,5,8,.9) 0%,rgba(3,5,8,.68) 25%,rgba(3,5,8,.13) 64%,rgba(3,5,8,.16) 100%),linear-gradient(0deg,rgba(3,5,8,.88) 0%,rgba(3,5,8,.2) 34%,transparent 64%,rgba(3,5,8,.5) 100%)}
-.shade:after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 72% 42%,transparent 10%,rgba(0,0,0,.12) 80%)}
-.top{position:absolute;z-index:5;top:0;left:0;right:0;height:76px;padding:0 clamp(28px,5vw,84px);display:flex;align-items:center;gap:36px}
-.brand{font-size:16px;font-weight:800;letter-spacing:.27em;white-space:nowrap}
-.section{font-size:9px;font-weight:800;letter-spacing:.22em;color:#e6e8ec;border-left:1px solid #ffffff45;padding:5px 0 5px 22px}
-.system{margin-left:auto;display:flex;align-items:center;gap:24px}
-.system button{background:none;color:#e6e8ec;font-size:9px;font-weight:750;letter-spacing:.13em;padding:12px 0;opacity:.8;transition:opacity .2s}
+button:disabled{cursor:default}
+.app{position:relative;isolation:isolate;width:100%;height:100dvh;min-height:360px;overflow:hidden;background:#07090d}
+.backdrop,.backdrop-next{position:absolute;z-index:-5;inset:-2%;width:104%;height:104%;object-fit:cover;object-position:center 38%;opacity:1;filter:saturate(.88);transform:scale(1.025);transition:opacity .72s var(--ease),transform 1.2s var(--ease),filter .7s}
+.backdrop-next{z-index:-4;opacity:0}.backdrop-next.show{opacity:1}
+.scrim{position:absolute;z-index:-3;inset:0;pointer-events:none;background:linear-gradient(90deg,#05070bea 0%,#05070bbd 28%,#05070b35 68%,#05070b0a 100%),linear-gradient(0deg,#05070bf2 0%,#05070b9c 23%,transparent 58%,#05070b75 100%)}
+.scrim:after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 76% 34%,transparent 4%,#05070b25 72%)}
+.topbar{position:absolute;z-index:5;inset:0 0 auto;height:82px;padding:0 clamp(30px,5.4vw,92px);display:flex;align-items:center;gap:25px}
+.wordmark{font-size:16px;font-weight:800;letter-spacing:.28em}
+.divider{width:1px;height:19px;background:#ffffff42}
+.mode-label{font-size:9px;font-weight:800;letter-spacing:.23em;color:#e7e9ed}
+.system{margin-left:auto;display:flex;align-items:center;gap:25px}
+.system button{background:none;color:#e4e7ec;opacity:.82;font-size:9px;font-weight:750;letter-spacing:.12em;padding:10px 0;transition:opacity .2s}
 .system button:hover{opacity:1}
-.system .avatar{width:32px;height:32px;border:1px solid #ffffff75;border-radius:50%;display:grid;place-items:center;font-size:9px;letter-spacing:0}
-.sample{position:absolute;z-index:5;right:clamp(28px,5vw,84px);top:91px;color:#ffffffa0;font-size:8px;font-weight:700;letter-spacing:.16em;text-transform:uppercase}
-.rail-wrap{position:absolute;z-index:4;top:clamp(105px,15vh,145px);left:clamp(28px,5vw,84px);right:clamp(28px,5vw,84px)}
-.game-row{display:flex;align-items:center;gap:clamp(12px,1.4vw,22px);height:clamp(140px,16vw,184px)}
-.game-tile{position:relative;flex:0 0 clamp(96px,9.5vw,140px);height:clamp(110px,12vw,160px);padding:0;background:#11151b;border-radius:2px;overflow:visible;opacity:.64;transform:scale(.91);transition:transform .34s var(--ease),opacity .24s,filter .24s;filter:saturate(.72)}
-.game-tile img{width:100%;height:100%;display:block;object-fit:cover;object-position:center;border-radius:2px;box-shadow:0 12px 28px #0008}
-.game-tile:after{content:"";position:absolute;inset:0;border:1px solid #ffffff38;border-radius:2px;pointer-events:none}
-.game-tile.selected{opacity:1;transform:translateY(-7px) scale(1.12);z-index:2;filter:none}
-.game-tile.selected:after{border:2px solid #fff;box-shadow:0 0 0 1px #0008}
-.game-tile .tile-label{position:absolute;left:-8px;right:-8px;top:calc(100% + 14px);font-size:8px;font-weight:800;letter-spacing:.12em;text-align:center;white-space:nowrap;opacity:0;color:#fff;text-shadow:0 2px 10px #000;transition:opacity .2s}
-.game-tile.selected .tile-label{opacity:1}
-.game-tile.library{height:clamp(110px,12vw,160px);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;border:1px solid #ffffff45;opacity:.75;background:#0a0d12}
-.game-tile.library:after{display:none}
-.library-mark{font-size:31px;font-weight:300;line-height:1;color:#e8ebef}
-.game-tile.library .tile-label{position:static;opacity:1;font-size:8px;color:#d8dce3}
-.game-tile.library.selected{background:#252b35}
-.hero{position:absolute;z-index:3;left:clamp(28px,5vw,84px);bottom:clamp(56px,10vh,104px);width:min(670px,57vw);animation:arrive .55s var(--ease)}
-@keyframes arrive{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-
-.title{margin:0 0 15px;font-size:clamp(48px,6.2vw,88px);font-weight:800;letter-spacing:-.085em;line-height:.9;text-shadow:0 4px 32px #0009;max-width:100%;overflow-wrap:anywhere}
-.description{max-width:450px;margin:0;color:#d5d9df;font-size:12px;line-height:1.65;text-shadow:0 2px 14px #000c}
-.actions{display:flex;align-items:center;gap:12px;margin-top:25px}
-.action{height:46px;padding:0 24px;display:inline-flex;align-items:center;justify-content:center;gap:14px;border-radius:2px;font-size:9px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;transition:transform .18s,background .2s,border-color .2s}
+.profile{width:32px;height:32px;border:1px solid #ffffff80;border-radius:50%;display:grid;place-items:center;font-size:10px;letter-spacing:0}
+.eyebrow{position:absolute;z-index:2;top:clamp(118px,16vh,174px);left:clamp(30px,5.4vw,92px);font-size:9px;font-weight:800;letter-spacing:.24em;color:#ffffffb8}
+.hero{position:absolute;z-index:3;left:clamp(30px,5.4vw,92px);top:clamp(160px,22vh,235px);width:min(620px,47vw);animation:enter .48s var(--ease)}
+@keyframes enter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.game-title{margin:0 0 16px;max-width:100%;font-size:clamp(50px,6.2vw,94px);font-weight:800;letter-spacing:-.085em;line-height:.91;text-wrap:balance;text-shadow:0 4px 34px #0009}
+.description{max-width:430px;margin:0;color:#d9dde3;font-size:12px;line-height:1.7;text-shadow:0 2px 14px #000c}
+.hero-actions{display:flex;align-items:center;gap:11px;margin-top:28px}
+.action{height:46px;min-width:138px;padding:0 22px;display:inline-flex;align-items:center;justify-content:center;gap:12px;border-radius:3px;font-size:9px;font-weight:800;letter-spacing:.15em;text-transform:uppercase;transition:background .18s,border-color .18s,transform .18s}
 .action:active{transform:scale(.98)}
-.action.primary{min-width:152px;background:#f2f3f5;color:#0b0e12}
-.action.primary:hover{background:#fff}
-.action.secondary{min-width:112px;background:#080a0dc9;border:1px solid #ffffff55;color:#f4f5f7}
-.action.secondary:hover{background:#ffffff1b;border-color:#ffffffa0}
-.hint{display:flex;align-items:center;gap:18px;margin-top:20px;color:#c5cbd3;font-size:8px;font-weight:700;letter-spacing:.13em;text-transform:uppercase}
-.hint span{display:flex;align-items:center;gap:7px}
-.key{width:18px;height:18px;border:1px solid #ffffff75;border-radius:50%;display:grid;place-items:center;font-size:8px;letter-spacing:0;font-style:normal}
-.bottom-right{position:absolute;z-index:5;right:clamp(28px,5vw,84px);bottom:31px;color:#ffffffa5;font-size:8px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
-.bottom-right span{display:inline-grid;place-items:center;width:22px;height:22px;margin-right:8px;border:1px solid #ffffff45;border-radius:50%;font-size:10px}
-.overlay{position:absolute;z-index:12;inset:0;background:#030508c9;backdrop-filter:blur(18px);display:flex;align-items:center;justify-content:center;padding:24px;opacity:0;visibility:hidden;transition:opacity .22s,visibility .22s}
+.primary{background:#f1f3f6;color:#080b10}.primary:hover{background:#fff}
+.secondary{background:#080b10a8;border:1px solid #ffffff64;color:#f3f5f8}.secondary:hover{background:#ffffff18;border-color:#ffffffa0}
+.arrow{font-size:15px;line-height:0}
+.rail-area{position:absolute;z-index:4;left:clamp(30px,5.4vw,92px);right:clamp(30px,5.4vw,92px);bottom:clamp(72px,11vh,118px)}
+.rail-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.rail-title{font-size:9px;font-weight:800;letter-spacing:.22em;color:#e4e7eb}
+.rail-count{font-size:8px;letter-spacing:.15em;color:#ffffff88}
+.rail{display:flex;align-items:center;gap:clamp(11px,1.35vw,20px);min-height:clamp(104px,11vw,142px)}
+.tile{position:relative;flex:0 0 clamp(88px,8.6vw,132px);height:clamp(94px,10vw,132px);padding:0;background:#10141b;opacity:.65;transform:scale(.91);transition:transform .32s var(--ease),opacity .24s,filter .24s;filter:saturate(.72);outline:none}
+.tile img{display:block;width:100%;height:100%;object-fit:cover;box-shadow:0 10px 28px #0008}
+.tile:after{content:"";position:absolute;inset:0;border:1px solid #ffffff38;pointer-events:none}
+.tile[aria-current="true"]{opacity:1;transform:translateY(-7px) scale(1.09);filter:none;z-index:2}
+.tile[aria-current="true"]:after{border:2px solid #fff;box-shadow:0 0 0 1px #0009}
+.tile-name{position:absolute;left:-10px;right:-10px;top:calc(100% + 11px);font-size:8px;font-weight:800;letter-spacing:.08em;text-align:center;white-space:nowrap;text-shadow:0 2px 9px #000;opacity:0;transition:opacity .2s}
+.tile[aria-current="true"] .tile-name{opacity:1}
+.library-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;border:1px solid #ffffff48;background:#0b0e14;opacity:.8}
+.library-tile:after{display:none}
+.library-symbol{font-size:30px;font-weight:300;line-height:1}
+.library-label{font-size:8px;font-weight:800;letter-spacing:.1em}
+.library-tile[aria-current="true"]{background:#252b35}
+.mode-switch{position:absolute;z-index:6;right:clamp(30px,5.4vw,92px);bottom:25px;display:flex;align-items:center;gap:10px;background:none;color:#ffffffbd;font-size:8px;font-weight:800;letter-spacing:.16em;text-transform:uppercase}
+.mode-switch .glyph{width:26px;height:26px;border:1px solid #ffffff52;border-radius:50%;display:grid;place-items:center;font-size:12px}
+.mode-switch:hover{color:#fff}
+.context{position:absolute;z-index:6;left:clamp(30px,5.4vw,92px);bottom:30px;display:flex;align-items:center;gap:9px;color:#ffffff9a;font-size:8px;letter-spacing:.13em}
+.context-dot{width:5px;height:5px;border-radius:50%;background:#bfc8d4;box-shadow:0 0 10px #dce6f6}
+.overlay{position:absolute;z-index:20;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:#030509c9;backdrop-filter:blur(18px);opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s}
 .overlay.open{opacity:1;visibility:visible}
-.sheet{width:min(500px,90vw);padding:26px 28px 24px;background:linear-gradient(145deg,#20252d,#0c1016);border:1px solid #ffffff38;box-shadow:0 24px 80px #000c;transform:translateY(9px);transition:transform .25s var(--ease)}
+.sheet{width:min(510px,92vw);padding:27px 29px 24px;background:linear-gradient(145deg,#202630,#0b1017);border:1px solid #ffffff38;box-shadow:0 28px 90px #000d;transform:translateY(10px);transition:transform .24s var(--ease)}
 .overlay.open .sheet{transform:none}
 .sheet-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px}
-.sheet-kicker{font-size:8px;letter-spacing:.2em;font-weight:800;color:#aab2bd;margin-bottom:8px}
-.sheet h2{font-size:24px;letter-spacing:-.06em;margin:0}
-.close{background:none;color:#e4e7ed;font-size:22px;line-height:1;padding:0 4px}
-.option-list{display:grid;gap:5px}
-.option{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;padding:14px;background:#ffffff08;border:1px solid transparent}
-.option:hover,.option:focus-visible{background:#ffffff14;border-color:#ffffff50}
-.option strong{font-size:11px;display:block}
-.option small{display:block;color:#a6aebb;font-size:9px;margin-top:4px}
-.option em{font-style:normal;color:#b7c0cc}
-.note{font-size:9px;line-height:1.5;color:#8993a0;margin-top:16px}
-.notice-copy{font-size:11px;line-height:1.6;color:#cdd3dc}
-.empty-state .art,.empty-state .art-next{opacity:0}
-.empty-state .shade{background:linear-gradient(90deg,#05070ae8,#05070ac9),linear-gradient(0deg,#050608,#050608)}
-.empty-state .game-row{align-items:center}
-.rotate{display:none;position:absolute;z-index:30;inset:0;background:#080a0d;align-items:center;justify-content:center;text-align:center;padding:28px}
-.rotate strong{font-size:18px}.rotate p{max-width:260px;color:#aab1bc;font-size:11px;line-height:1.6}
-@media(max-width:760px){.top{height:58px;padding:0 22px;gap:20px}.brand{font-size:13px}.section{font-size:8px;padding-left:14px}.system{gap:14px}.system button{font-size:8px}.sample{top:69px;right:22px;font-size:7px}.rail-wrap{top:clamp(82px,15vh,110px);left:6vw;right:6vw}.game-row{height:clamp(112px,18vw,136px);gap:9px}.game-tile,.game-tile.library{flex-basis:clamp(66px,10vw,84px);height:clamp(82px,12vw,100px)}.hero{left:6vw;bottom:47px;width:70vw}.title{font-size:clamp(35px,6vw,52px);margin-bottom:9px}.description{font-size:10px;max-width:330px}.actions{margin-top:15px}.action{height:38px;padding:0 17px}.hint{margin-top:12px;gap:12px}.bottom-right{right:22px;bottom:17px;font-size:7px}}
-@media(max-height:500px){.top{height:48px}.brand{font-size:12px}.sample{top:54px}.rail-wrap{top:68px}.game-row{height:100px}.game-tile,.game-tile.library{flex-basis:clamp(68px,8vw,92px);height:82px}.game-tile .tile-label{top:calc(100% + 8px);font-size:6px}.hero{bottom:29px;width:60vw}.title{font-size:clamp(30px,4.6vw,44px);margin-bottom:6px}.description{font-size:8px;max-width:290px;line-height:1.4}.actions{margin-top:9px}.action{height:31px;font-size:7px}.hint{display:none}.bottom-right{bottom:12px}}
-@media(max-width:560px) and (orientation:portrait){.rotate{display:flex}}
-@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+.kicker{font-size:8px;font-weight:800;letter-spacing:.2em;color:#aab3c0;margin-bottom:8px}
+.sheet h2{font-size:25px;letter-spacing:-.06em;margin:0}
+.close{background:none;font-size:22px;line-height:1;color:#e5e9ef;padding:0 3px}
+.options{display:grid;gap:5px}
+.option{display:flex;align-items:center;justify-content:space-between;width:100%;padding:14px;text-align:left;background:#ffffff08;border:1px solid transparent}
+.option:hover,.option:focus-visible{background:#ffffff15;border-color:#ffffff55}
+.option strong{display:block;font-size:11px}.option small{display:block;margin-top:4px;color:#a8b0bc;font-size:9px}
+.option em{font-style:normal;color:#d2d7df;font-size:15px}
+.sheet-note{margin:16px 0 0;color:#929ba8;font-size:9px;line-height:1.6}
+.notice-copy{margin:0;color:#cbd1da;font-size:11px;line-height:1.7}
+.notice-actions{margin-top:22px}
+.empty .backdrop,.empty .backdrop-next{opacity:0}
+.empty .scrim{background:linear-gradient(90deg,#05070bf0,#05070bdc),linear-gradient(0deg,#05070b,#05070b)}
+.empty .hero{top:25vh}
+.empty .game-title{font-size:clamp(42px,5vw,70px)}
+.empty .rail{min-height:110px}
+.rotate{display:none;position:absolute;z-index:30;inset:0;background:#07090d;align-items:center;justify-content:center;text-align:center;padding:30px}
+.rotate strong{font-size:18px}.rotate p{max-width:290px;color:#aab2be;font-size:11px;line-height:1.7}
+@media(max-width:760px){.topbar{height:60px;padding:0 22px;gap:15px}.wordmark{font-size:13px}.mode-label{font-size:8px}.system{gap:14px}.system button{font-size:8px}.eyebrow{top:92px;left:22px;font-size:8px}.hero{left:22px;top:125px;width:68vw}.game-title{font-size:clamp(38px,7vw,56px);margin-bottom:10px}.description{font-size:10px;max-width:310px}.hero-actions{margin-top:16px}.action{height:38px;min-width:112px;padding:0 16px;font-size:8px}.rail-area{left:22px;right:22px;bottom:68px}.rail-head{margin-bottom:10px}.rail{gap:8px;min-height:90px}.tile{flex-basis:clamp(60px,10vw,78px);height:clamp(68px,11vw,86px)}.tile-name{font-size:6px;top:calc(100% + 7px)}.library-symbol{font-size:23px}.library-label{font-size:6px}.context{left:22px;bottom:18px;font-size:6px}.mode-switch{right:22px;bottom:14px;font-size:6px}.mode-switch .glyph{width:22px;height:22px}}
+@media(max-height:520px){.topbar{height:48px}.eyebrow{top:70px}.hero{top:105px;width:52vw}.game-title{font-size:clamp(34px,5.2vw,58px)}.description{font-size:9px}.hero-actions{margin-top:12px}.action{height:33px}.rail-area{bottom:58px}.rail{min-height:76px}.tile{height:70px;flex-basis:clamp(60px,7vw,90px)}.context{bottom:17px}.mode-switch{bottom:10px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
-<main class="app" aria-label="POSTLAIN Console Home design prototype">
-<img class="art" id="art" alt="" src="https://cdn.cloudflare.steamstatic.com/steam/apps/1091500/library_hero.jpg">
-<img class="art-next" id="artNext" alt="">
-<div class="shade"></div>
-<header class="top">
- <div class="brand">POSTLAIN</div>
- <div class="section">GAMES</div>
- <div class="system"><button type="button" data-action="search">SEARCH</button><button type="button" data-action="settings">SETTINGS</button><button class="avatar" type="button" data-action="profile" aria-label="Profile">PL</button></div>
+<main class="app" id="app">
+<img class="backdrop" id="backdrop" alt="" aria-hidden="true" src="https://cdn.cloudflare.steamstatic.com/steam/apps/1091500/library_hero.jpg">
+<img class="backdrop-next" id="backdropNext" alt="" aria-hidden="true">
+<div class="scrim"></div>
+<header class="topbar">
+<div class="wordmark">POSTLAIN</div><div class="divider"></div><div class="mode-label">CONSOLE</div>
+<nav class="system" aria-label="System">
+<button type="button" data-action="search">SEARCH</button>
+<button type="button" data-action="settings">SETTINGS</button>
+<button class="profile" type="button" data-action="profile" aria-label="Profile">PL</button>
+</nav>
 </header>
-<div class="sample">Sample library · design prototype</div>
-<section class="rail-wrap" aria-label="Games">
- <div class="game-row" id="gameRow">
-  <button class="game-tile selected" type="button" data-game="0" aria-label="Cyberpunk 2077"><img src="https://cdn.cloudflare.steamstatic.com/steam/apps/1091500/library_600x900.jpg" alt=""><span class="tile-label">CYBERPUNK 2077</span></button>
-  <button class="game-tile" type="button" data-game="1" aria-label="CONTROL Ultimate Edition"><img src="https://cdn.cloudflare.steamstatic.com/steam/apps/870780/library_600x900.jpg" alt=""><span class="tile-label">CONTROL</span></button>
-  <button class="game-tile" type="button" data-game="2" aria-label="ELDEN RING"><img src="https://cdn.cloudflare.steamstatic.com/steam/apps/1245620/library_600x900.jpg" alt=""><span class="tile-label">ELDEN RING</span></button>
-  <button class="game-tile" type="button" data-game="3" aria-label="Horizon Zero Dawn"><img src="https://cdn.cloudflare.steamstatic.com/steam/apps/1151640/library_600x900.jpg" alt=""><span class="tile-label">HORIZON ZERO DAWN</span></button>
-  <button class="game-tile" type="button" data-game="4" aria-label="God of War"><img src="https://cdn.cloudflare.steamstatic.com/steam/apps/1593500/library_600x900.jpg" alt=""><span class="tile-label">GOD OF WAR</span></button>
-  <button class="game-tile" type="button" data-game="5" aria-label="Ghost of Tsushima"><img src="https://cdn.cloudflare.steamstatic.com/steam/apps/2215430/library_600x900.jpg" alt=""><span class="tile-label">GHOST OF TSUSHIMA</span></button>
-  <button class="game-tile library" type="button" data-action="library" aria-label="Open Library"><span class="library-mark">+</span><span class="tile-label">GAME LIBRARY</span></button>
- </div>
-</section>
+<div class="eyebrow" id="eyebrow">RECENTLY PLAYED</div>
 <section class="hero" aria-live="polite">
- <h1 class="title" id="title">Cyberpunk 2077</h1>
- <p class="description" id="description">A story-driven, open-world action adventure set in Night City.</p>
- <div class="actions"><button class="action primary" type="button" data-action="play">PLAY <span aria-hidden="true">→</span></button><button class="action secondary" type="button" data-action="options">OPTIONS</button></div>
- <div class="hint"><span><i class="key">✕</i> Select</span><span><i class="key">□</i> Options</span><span><i class="key">○</i> Back</span></div>
+<h1 class="game-title" id="gameTitle">Cyberpunk 2077</h1>
+<p class="description" id="description">A story-driven, open-world action adventure set in Night City.</p>
+<div class="hero-actions">
+<button class="action primary" type="button" data-action="play"><span class="arrow">▶</span> PLAY</button>
+<button class="action secondary" type="button" data-action="options">OPTIONS <span class="arrow">⋯</span></button>
+</div>
 </section>
-<div class="bottom-right"><span>○</span>Back</div>
+<section class="rail-area" aria-label="Recently played">
+<div class="rail-head"><div class="rail-title">YOUR GAMES</div><div class="rail-count" id="railCount">01 / 06</div></div>
+<div class="rail" id="rail" role="toolbar" aria-label="Recently played games">
+<button class="tile" type="button" data-game="0" aria-label="Cyberpunk 2077" aria-current="true"><img src="https://cdn.cloudflare.steamstatic.com/steam/apps/1091500/library_600x900.jpg" alt=""><span class="tile-name">CYBERPUNK 2077</span></button>
+<button class="tile" type="button" data-game="1" aria-label="Control"><img src="https://cdn.cloudflare.steamstatic.com/steam/apps/870780/library_600x900.jpg" alt=""><span class="tile-name">CONTROL</span></button>
+<button class="tile" type="button" data-game="2" aria-label="Elden Ring"><img src="https://cdn.cloudflare.steamstatic.com/steam/apps/1245620/library_600x900.jpg" alt=""><span class="tile-name">ELDEN RING</span></button>
+<button class="tile" type="button" data-game="3" aria-label="Horizon Zero Dawn"><img src="https://cdn.cloudflare.steamstatic.com/steam/apps/1151640/library_600x900.jpg" alt=""><span class="tile-name">HORIZON</span></button>
+<button class="tile" type="button" data-game="4" aria-label="God of War"><img src="https://cdn.cloudflare.steamstatic.com/steam/apps/1593500/library_600x900.jpg" alt=""><span class="tile-name">GOD OF WAR</span></button>
+<button class="tile" type="button" data-game="5" aria-label="Ghost of Tsushima"><img src="https://cdn.cloudflare.steamstatic.com/steam/apps/2215430/library_600x900.jpg" alt=""><span class="tile-name">GHOST OF TSUSHIMA</span></button>
+<button class="tile library-tile" type="button" data-action="library" aria-label="Open Library"><span class="library-symbol">⌘</span><span class="library-label">LIBRARY</span></button>
+</div>
+</section>
+<div class="context" id="contextStatus"><span class="context-dot"></span><span>SAMPLE LIBRARY DATA</span></div>
+<button class="mode-switch" type="button" data-action="personal"><span class="glyph">↗</span> PERSONAL</button>
 <div class="overlay" id="optionsOverlay" role="dialog" aria-modal="true" aria-labelledby="optionsTitle">
- <div class="sheet"><div class="sheet-head"><div><div class="sheet-kicker">GAME OPTIONS</div><h2 id="optionsTitle">Cyberpunk 2077</h2></div><button class="close" type="button" data-action="close" aria-label="Close">×</button></div>
- <div class="option-list"><button class="option" type="button" data-action="details"><span><strong>Game details</strong><small>Overview and game information</small></span><em>›</em></button><button class="option" type="button" data-action="manage"><span><strong>Manage game</strong><small>Storage and installed content</small></span><em>›</em></button><button class="option" type="button" data-action="remove"><span><strong>Remove from recently played</strong><small>Change the Home rail</small></span><em>›</em></button></div>
- <div class="note">Sample interactions only. No installed, owned or launchable game state is asserted.</div></div>
-</div>
+<div class="sheet"><div class="sheet-head"><div><div class="kicker">GAME OPTIONS</div><h2 id="optionsTitle">Cyberpunk 2077</h2></div><button class="close" type="button" data-action="close" aria-label="Close">×</button></div>
+<div class="options">
+<button class="option" type="button" data-action="details"><span><strong>Game details</strong><small>Overview and information</small></span><em>›</em></button>
+<button class="option" type="button" data-action="manage"><span><strong>Manage game</strong><small>Storage and installed content</small></span><em>›</em></button>
+<button class="option" type="button" data-action="remove"><span><strong>Remove from recently played</strong><small>Change the Home rail</small></span><em>›</em></button>
+</div><p class="sheet-note">Design prototype. Game actions are not connected to the native host.</p></div></div>
 <div class="overlay" id="noticeOverlay" role="dialog" aria-modal="true" aria-labelledby="noticeTitle">
- <div class="sheet"><div class="sheet-head"><div><div class="sheet-kicker">DESIGN PROTOTYPE</div><h2 id="noticeTitle">Prototype destination</h2></div><button class="close" type="button" data-action="close" aria-label="Close">×</button></div><p class="notice-copy" id="noticeText">This destination is represented for design review only and is not connected to the native host.</p><div class="actions"><button class="action primary" type="button" data-action="close">BACK TO HOME</button></div></div>
-</div>
+<div class="sheet"><div class="sheet-head"><div><div class="kicker">DESIGN PROTOTYPE</div><h2 id="noticeTitle">Destination</h2></div><button class="close" type="button" data-action="close" aria-label="Close">×</button></div><p class="notice-copy" id="noticeText"></p><div class="notice-actions"><button class="action primary" type="button" data-action="close">BACK TO HOME</button></div></div></div>
 <div class="rotate"><div><strong>Rotate to landscape</strong><p>POSTLAIN Console is designed for a wide-screen, controller-first experience.</p></div></div>
 </main>
 <script>
 const games=[
- {name:"Cyberpunk 2077",art:"https://cdn.cloudflare.steamstatic.com/steam/apps/1091500/library_hero.jpg",description:"A story-driven, open-world action adventure set in Night City."},
- {name:"CONTROL",art:"https://cdn.cloudflare.steamstatic.com/steam/apps/870780/library_hero.jpg",description:"A supernatural third-person action adventure inside the Oldest House."},
- {name:"ELDEN RING",art:"https://cdn.cloudflare.steamstatic.com/steam/apps/1245620/library_hero.jpg",description:"An action RPG set in a vast world shaped by myth and discovery."},
- {name:"Horizon Zero Dawn",art:"https://cdn.cloudflare.steamstatic.com/steam/apps/1151640/library_hero.jpg",description:"Explore a world reclaimed by nature and ruled by colossal machines."},
- {name:"God of War",art:"https://cdn.cloudflare.steamstatic.com/steam/apps/1593500/library_hero.jpg",description:"A journey through the Norse realms with Kratos and Atreus."},
- {name:"Ghost of Tsushima",art:"https://cdn.cloudflare.steamstatic.com/steam/apps/2215430/library_hero.jpg",description:"Become the Ghost and fight for Tsushima."}
+{name:"Cyberpunk 2077",art:"https://cdn.cloudflare.steamstatic.com/steam/apps/1091500/library_hero.jpg",description:"A story-driven, open-world action adventure set in Night City."},
+{name:"CONTROL",art:"https://cdn.cloudflare.steamstatic.com/steam/apps/870780/library_hero.jpg",description:"A supernatural action adventure inside the Oldest House."},
+{name:"ELDEN RING",art:"https://cdn.cloudflare.steamstatic.com/steam/apps/1245620/library_hero.jpg",description:"A vast action RPG shaped by myth, danger and discovery."},
+{name:"Horizon Zero Dawn",art:"https://cdn.cloudflare.steamstatic.com/steam/apps/1151640/library_hero.jpg",description:"Explore a world reclaimed by nature and ruled by machines."},
+{name:"God of War",art:"https://cdn.cloudflare.steamstatic.com/steam/apps/1593500/library_hero.jpg",description:"A journey through the Norse realms with Kratos and Atreus."},
+{name:"Ghost of Tsushima",art:"https://cdn.cloudflare.steamstatic.com/steam/apps/2215430/library_hero.jpg",description:"Become the Ghost and fight for the island of Tsushima."}
 ];
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 let selected=0,overlay=null,returnFocus=null,revision=0;
-const art=$("#art"),next=$("#artNext"),options=$("#optionsOverlay"),noticeOverlay=$("#noticeOverlay");
+const backdrop=$("#backdrop"),next=$("#backdropNext"),options=$("#optionsOverlay"),notice=$("#noticeOverlay");
 function focus(el){if(el)el.focus({preventScroll:true})}
 function selectGame(i){selected=Math.max(0,Math.min(games.length-1,i));const game=games[selected],r=++revision;
- $$("[data-game]").forEach((el,n)=>el.classList.toggle("selected",n===selected));
- $("#title").textContent=game.name;$("#description").textContent=game.description;$("#optionsTitle").textContent=game.name;
- next.onload=()=>{if(r!==revision)return;next.classList.add("show");setTimeout(()=>{if(r!==revision)return;art.src=game.art;next.classList.remove("show")},620)};
- next.src=game.art;
+$$("[data-game]").forEach((el,n)=>el.setAttribute("aria-current",n===selected?"true":"false"));
+$("#gameTitle").textContent=game.name;$("#description").textContent=game.description;$("#optionsTitle").textContent=game.name;$("#railCount").textContent=String(selected+1).padStart(2,"0")+" / 06";
+next.onload=()=>{if(r!==revision)return;next.classList.add("show");setTimeout(()=>{if(r!==revision)return;backdrop.src=game.art;next.classList.remove("show")},620)};
+next.onerror=()=>{if(r===revision)next.classList.remove("show")};next.src=game.art;
 }
-function openOverlay(el){returnFocus=document.activeElement;overlay=el;el.classList.add("open");setTimeout(()=>focus(el.querySelector("button")),30)}
+function openOverlay(el){returnFocus=document.activeElement;overlay=el;el.classList.add("open");setTimeout(()=>focus(el.querySelector("button")),25)}
 function closeOverlay(){if(!overlay)return;overlay.classList.remove("open");overlay=null;focus(returnFocus);returnFocus=null}
-function destination(title,body){$("#noticeTitle").textContent=title;$("#noticeText").textContent=body;openOverlay(noticeOverlay)}
+function destination(title,body){$("#noticeTitle").textContent=title;$("#noticeText").textContent=body;openOverlay(notice)}
 function activate(action){
- switch(action){
- case"options":openOverlay(options);break;case"close":case"home":closeOverlay();break;
- case"play":destination("Play / Resume","This prototype has no native game-launch connection. Real Play or Resume state must come from the POSTLAIN host.");break;
- case"library":destination("Game Library","Library is a separate design gate. This Home prototype does not claim to contain your real library.");break;
- case"search":destination("Search","Search is a separate Console surface and is not connected in this Home design prototype.");break;
- case"settings":destination("Settings","System settings belong to the separately governed Console system surfaces.");break;
- case"profile":destination("Profile","Profile and POSTLAIN ID state are not represented by sample data.");break;
- case"details":destination("Game details","The Game Detail surface will be designed separately. This sample does not contain verified game metadata.");break;
- case"manage":destination("Manage game","Storage and installed-content actions require real host state and capabilities.");break;
- case"remove":destination("Recently played","Removing a game requires a persisted Home/Library action from the native host.");break;
- }
+switch(action){
+case"options":openOverlay(options);break;
+case"close":closeOverlay();break;
+case"play":destination("Play / Resume","This prototype has no native game-launch connection. Real launch state must come from the POSTLAIN host.");break;
+case"library":destination("Library","The unified Library is a separate design surface. This Home prototype does not claim to contain real library data.");break;
+case"search":destination("Search","Console Search is a separate gaming-only surface and is not connected in this prototype.");break;
+case"settings":destination("Settings","System settings belong to the separately governed Console settings surface.");break;
+case"profile":destination("POSTLAIN ID","Identity and profile state must come from the verified host session. No sample identity is shown here.");break;
+case"personal":destination("Personal","Switching mode is a deliberate system action. The prototype does not change the active Android mode.");break;
+case"details":destination("Game details","The Game Details surface will be designed separately and populated from verified game metadata.");break;
+case"manage":destination("Manage game","Storage, ownership and installed-content actions require real host state and capabilities.");break;
+case"remove":destination("Recently played","Removing a game requires a persisted Home and Library action from the native host.");break;
+}
 }
 document.addEventListener("click",e=>{const tile=e.target.closest("[data-game]");if(tile){selectGame(Number(tile.dataset.game));focus(tile);return}const action=e.target.closest("[data-action]");if(action)activate(action.dataset.action)});
 document.addEventListener("keydown",e=>{
- const k=e.key.toLowerCase(),el=document.activeElement;
- if(overlay){if(k==="escape"||k==="backspace"||k==="o"){e.preventDefault();closeOverlay();return}
-  if(k==="arrowdown"||k==="arrowup"){const list=$$(".overlay.open button"),i=list.indexOf(el),step=k==="arrowdown"?1:-1;focus(list[Math.max(0,Math.min(list.length-1,i+step))]);e.preventDefault()}return}
- const tiles=$$(".game-tile"),actions=$$(".hero .actions button"),header=$$(".top button");
- if(k==="arrowleft"||k==="arrowright"){
-  if(tiles.includes(el)){const i=tiles.indexOf(el),n=Math.max(0,Math.min(tiles.length-1,i+(k==="arrowright"?1:-1)));focus(tiles[n]);if(tiles[n].dataset.game!==undefined)selectGame(Number(tiles[n].dataset.game));e.preventDefault()}
-  else if(actions.includes(el)){focus(actions[k==="arrowleft"?0:1]);e.preventDefault()}
-  else if(header.includes(el)){const i=header.indexOf(el);focus(header[Math.max(0,Math.min(header.length-1,i+(k==="arrowright"?1:-1)))]);e.preventDefault()}
- }else if(k==="arrowdown"&&header.includes(el)){focus(tiles.find(t=>t.dataset.game===String(selected))||tiles[0]);e.preventDefault()}
- else if(k==="arrowup"&&tiles.includes(el)){focus(header[0]);e.preventDefault()}
- else if(k==="arrowdown"&&tiles.includes(el)){if(actions[0])focus(actions[0]);e.preventDefault()}
- else if(k==="arrowup"&&actions.includes(el)){focus(tiles.find(t=>t.dataset.game===String(selected))||tiles[0]);e.preventDefault()}
- else if(k==="enter"||k===" "){if(el.matches(".game-tile")){if(el.dataset.game!==undefined)selectGame(Number(el.dataset.game));else activate("library");e.preventDefault()}else if(el.matches("[data-action]")){activate(el.dataset.action);e.preventDefault()}}
- else if(k==="escape"||k==="backspace"){if(tiles.includes(el)&&actions[0]){focus(actions[0]);e.preventDefault()}}
+const k=e.key.toLowerCase(),el=document.activeElement;
+if(overlay){if(k==="escape"||k==="backspace"){e.preventDefault();closeOverlay();return}
+if(k==="arrowdown"||k==="arrowup"){const list=$$(".overlay.open button"),i=list.indexOf(el),n=Math.max(0,Math.min(list.length-1,i+(k==="arrowdown"?1:-1)));focus(list[n]);e.preventDefault()}return}
+const tiles=$$(".tile"),actions=$$(".hero-actions button"),header=$$(".system button");
+if(k==="arrowleft"||k==="arrowright"){
+if(tiles.includes(el)){const i=tiles.indexOf(el),n=Math.max(0,Math.min(tiles.length-1,i+(k==="arrowright"?1:-1)));focus(tiles[n]);if(tiles[n].dataset.game!==undefined)selectGame(Number(tiles[n].dataset.game));e.preventDefault()}
+else if(actions.includes(el)){focus(actions[k==="arrowleft"?0:1]);e.preventDefault()}
+else if(header.includes(el)){const i=header.indexOf(el);focus(header[Math.max(0,Math.min(header.length-1,i+(k==="arrowright"?1:-1)))]);e.preventDefault()}
+}else if(k==="arrowdown"&&header.includes(el)){focus(tiles[selected]);e.preventDefault()}
+else if(k==="arrowup"&&tiles.includes(el)){focus(header[0]);e.preventDefault()}
+else if(k==="arrowdown"&&tiles.includes(el)){focus(actions[0]);e.preventDefault()}
+else if(k==="arrowup"&&actions.includes(el)){focus(tiles[selected]);e.preventDefault()}
+else if(k==="enter"||k===" "){if(el.matches(".tile")&&el.dataset.game!==undefined){selectGame(Number(el.dataset.game));activate("play");e.preventDefault()}else if(el.matches("[data-action]")){activate(el.dataset.action);e.preventDefault()}}
+else if(k==="escape"||k==="backspace"){if(tiles.includes(el)){focus(actions[0]);e.preventDefault()}}
+else if(k==="x"&&tiles.includes(el)){activate("options");e.preventDefault()}
 });
-let touchStart=0;$("#gameRow").addEventListener("touchstart",e=>touchStart=e.changedTouches[0].clientX,{passive:true});
-$("#gameRow").addEventListener("touchend",e=>{const dx=e.changedTouches[0].clientX-touchStart;if(Math.abs(dx)>32){const n=Math.max(0,Math.min(games.length-1,selected+(dx<0?1:-1)));selectGame(n);focus($$("[data-game]")[n])}},{passive:true});
-if(new URLSearchParams(location.search).has("empty")){
- $(".app").classList.add("empty-state");art.removeAttribute("src");
- $(".sample").textContent="Design prototype · empty state";
- $("#gameRow").innerHTML='<div style="color:#dce1e8;font-size:10px;font-weight:700;letter-spacing:.14em">NO RECENT GAMES</div><button class="game-tile library selected" type="button" data-action="library" aria-label="Open Library"><span class="library-mark">+</span><span class="tile-label">OPEN LIBRARY</span></button>';
- $("#title").textContent="No recent games";$("#description").textContent="Your recently played games will appear here when available.";
- $(".hero .actions").remove();$(".hint").hidden=true;
-}
+let touchX=0;$("#rail").addEventListener("touchstart",e=>touchX=e.changedTouches[0].clientX,{passive:true});
+$("#rail").addEventListener("touchend",e=>{const dx=e.changedTouches[0].clientX-touchX;if(Math.abs(dx)>34){const n=Math.max(0,Math.min(games.length-1,selected+(dx<0?1:-1)));selectGame(n);focus($$("[data-game]")[n])}},{passive:true});
+if(new URLSearchParams(location.search).has("empty")){$("#app").classList.add("empty");$("#eyebrow").textContent="YOUR LIBRARY";$("#gameTitle").textContent="Your next game starts here.";$("#description").textContent="Your recently played games will appear here. Open Library to explore available games.";$$("[data-game]").forEach(el=>el.remove());$("#railCount").textContent="00";$("#contextStatus").lastElementChild.textContent="NO RECENT GAMES"}
 </script>
 </body>
 </html>
