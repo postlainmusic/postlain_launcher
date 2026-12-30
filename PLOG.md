@@ -1,3 +1,6 @@
+## 2026-12-30 | Startup UX refinement and interactive entry preview
+Updated the bundled Startup manifest to v22: first-run identity copy now clearly covers sign-in or account creation through Google, and the controller entry prompt uses the correct ○ glyph. Preserved the host's existing state-machine contract: first-run-only warning/identity/profile states are skipped for a verified returning session; native identity remains authoritative. Added `design-demo/entry.html`, an interactive visual preview for welcome, verified identity, ready-to-enter and returning-user paths. Google sign-in and native navigation are explicitly not connected in the preview. Design/owner acceptance and Android CI/device verification remain pending.
+
 # GitHub automation map\n\n- `workflows/`: owner-approved permanent intelligent build/test YAML and any task-scoped temporary qualification workflows. Only explicit manual requests create diagnostic APKs.\n
 
 ## 2026-12-30 11:58 | Sự cố publish 1.0.158 và khôi phục phát hành 1.0.159
