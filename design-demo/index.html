@@ -156,7 +156,7 @@ const backdrop=$("#backdrop"),next=$("#backdropNext"),options=$("#optionsOverlay
 function focus(el){if(el)el.focus({preventScroll:true})}
 function selectGame(i){
  selected=Math.max(0,Math.min(games.length-1,i));const game=games[selected],r=++revision;
- $("[data-game]").forEach((el,n)=>el.setAttribute("aria-current",n===selected?"true":"false"));
+ $$("[data-game]").forEach((el,n)=>el.setAttribute("aria-current",n===selected?"true":"false"));
  $("#gameTitle").textContent=game.name;$("#description").textContent=game.description;$("#optionsTitle").textContent=game.name;
  $("#railCount").textContent=String(selected+1).padStart(2,"0")+" / 06";
  next.onload=()=>{if(r!==revision)return;next.classList.add("show");setTimeout(()=>{if(r!==revision)return;backdrop.src=game.art;next.classList.remove("show")},620)};
@@ -208,14 +208,14 @@ document.addEventListener("keydown",e=>{
  const k=e.key.toLowerCase(),el=document.activeElement;
  if(overlay){
   if(k==="escape"||k==="backspace"||k==="x"){e.preventDefault();closeOverlay();return}
-  const items=$(".context-menu.open button");
+  const items=$$(".context-menu.open button");
   if(k==="arrowdown"||k==="arrowup"){const i=items.indexOf(el),n=Math.max(0,Math.min(items.length-1,i+(k==="arrowdown"?1:-1)));focus(items[n]);e.preventDefault();return}
   if(k==="tab"){const i=items.indexOf(el),n=(i+(e.shiftKey?-1:1)+items.length)%items.length;focus(items[n]);e.preventDefault();return}
   if(k==="enter"||k===" "||k==="o"){if(el.matches("[data-action]"))activate(el.dataset.action);e.preventDefault();return}
   return;
  }
- const tiles=$(".tile"),gameTiles=$(".tile[data-game]"),libraryTile=$(".library-tile"),modeSwitch=$("#modeSwitch");
- const actions=$(".hero-actions button"),header=$(".system button");
+ const tiles=$$(".tile"),gameTiles=$$(".tile[data-game]"),libraryTile=$(".library-tile"),modeSwitch=$("#modeSwitch");
+ const actions=$$(".hero-actions button"),header=$$(".system button");
  if(k==="arrowleft"||k==="arrowright"){
   if(tiles.includes(el)){const i=tiles.indexOf(el),n=Math.max(0,Math.min(tiles.length-1,i+(k==="arrowright"?1:-1)));focus(tiles[n]);if(tiles[n].dataset.game!==undefined)selectGame(Number(tiles[n].dataset.game));e.preventDefault();return}
   if(actions.includes(el)){const i=actions.indexOf(el),n=Math.max(0,Math.min(actions.length-1,i+(k==="arrowright"?1:-1)));focus(actions[n]);e.preventDefault();return}
@@ -249,13 +249,13 @@ document.addEventListener("keydown",e=>{
  }
 });
 let touchX=0;$("#rail").addEventListener("touchstart",e=>touchX=e.changedTouches[0].clientX,{passive:true});
-$("#rail").addEventListener("touchend",e=>{const dx=e.changedTouches[0].clientX-touchX;if(Math.abs(dx)>34&&$$("[data-game]").length){const n=Math.max(0,Math.min(games.length-1,selected+(dx<0?1:-1)));selectGame(n);focus($("[data-game]")[n])}},{passive:true});
+$("#rail").addEventListener("touchend",e=>{const dx=e.changedTouches[0].clientX-touchX;if(Math.abs(dx)>34&&$$("[data-game]").length){const n=Math.max(0,Math.min(games.length-1,selected+(dx<0?1:-1)));selectGame(n);focus($$("[data-game]")[n])}},{passive:true});
 if(new URLSearchParams(location.search).has("empty")){
  $("#app").classList.add("empty");$("#eyebrow").textContent="YOUR LIBRARY";
  $("#gameTitle").textContent="Your next game starts here.";
  $("#description").textContent="Your recently played games will appear here. Open Library to explore installed and available games.";
  $("#heroActions").innerHTML='<button class="action primary" type="button" data-action="library">OPEN LIBRARY</button>';
- $("[data-game]").forEach(el=>el.remove());$("#railCount").textContent="LIBRARY";
+ $$("[data-game]").forEach(el=>el.remove());$("#railCount").textContent="LIBRARY";
  $("#previewStamp").textContent="DESIGN PREVIEW · EMPTY STATE";
 }
 </script>

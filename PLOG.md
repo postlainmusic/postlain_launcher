@@ -1,3 +1,6 @@
+## 2026-12-30 | Browser-audit interaction fixes
+The live Home browser audit exposed collection queries accidentally using the single-element selector. Corrected all Home focus/menu/touch/empty-state collections to use query-all and compiled the embedded script. Also tightened Entry dialog focus: hidden actions are excluded, Tab is trapped, Circle/Enter confirms, and the Home-preview action is reset between dialogs. Both embedded scripts compile; fresh browser interaction re-check is still required.
+
 ## 2026-12-30 | Console Home embedded-script correction
 Fixed the HTML embedding step so the `$$` query-all helper is preserved in the actual document (not collapsed by replacement-string token handling). The embedded script itself now passes JavaScript compilation and includes the empty-state swipe guard. Cloudflare deployment and browser interaction re-check pending.
 
