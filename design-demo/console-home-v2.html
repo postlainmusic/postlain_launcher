@@ -143,7 +143,7 @@ button:disabled{cursor:default}
     </nav>
   </header>
 
-  <section class="rail-zone" aria-label="Recently played">
+  <section class="rail-zone" id="railZone" aria-label="Recently played">
     <div class="rail-head">
       <span class="rail-label">RECENTLY PLAYED</span>
       <span class="rail-rule" aria-hidden="true"></span>
@@ -377,8 +377,12 @@ if(new URLSearchParams(location.search).has("empty")){
  $("#gameTitle").textContent="Your next game starts here.";
  $("#description").textContent="Your recently played games will appear here. Open Library to explore installed and available games.";
  $("#heroActions").innerHTML='<button class="action primary" type="button" data-action="library">OPEN LIBRARY</button>';
- $("#railIndex").textContent="LIBRARY";
  $("#previewStamp").textContent="DESIGN STUDY 02 · EMPTY STATE";
+ $("#railZone").remove();
+ $("#art").remove();
+ $("#artNext").remove();
+ $("#optionsMenu").remove();
+ $("#legend").hidden=true;
 }
 </script>
 </body>
