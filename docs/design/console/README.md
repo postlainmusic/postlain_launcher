@@ -34,6 +34,11 @@ This directory contains the eleven requested design deliverables. They are desig
 - Android TV layouts: https://developer.android.com/design/ui/tv/guides/styles/layouts
 - Nintendo Switch OS design, secondary CEDEC reporting: https://nintendoeverything.com/nintendo-talks-about-switchs-os-home-menu-design-resources-have-less-than-200kb
 
+## Current research and visual review
+
+- [Research Register](12-RESEARCH-REGISTER.md): 200 Firecrawl results across ten lanes, deduplicated and screened; 120 sources selected into the register and 23 sources inspected to varying levels, with limitations recorded.
+- [Console Home — Art Direction Study 02](../../design-demo/console-home-v2.html): interactive game-first Home study, isolated from Android product code.
+
 ## Review status
 
 All eleven documents are proposals awaiting visual review. The interactive web demo is a design artifact only. It does not connect to native host data and must label any sample content or simulated state clearly. No Android production code is changed by this design phase.
