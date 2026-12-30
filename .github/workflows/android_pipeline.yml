@@ -340,6 +340,9 @@ jobs:
           adb wait-for-device
           adb shell input keyevent 82 || true
           adb install -r /tmp/foundation.apk
+          adb shell svc wifi disable || true
+          adb shell svc data disable || true
+          adb shell appops set "$PKG" SYSTEM_ALERT_WINDOW allow
           adb install -r -t /tmp/journey.apk
           adb logcat -c
           timeout 150 adb shell am instrument -w com.postlain.qualification/.LauncherJourney | tee "$E/journey.txt"
