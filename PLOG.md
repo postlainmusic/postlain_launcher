@@ -1,3 +1,6 @@
+## 2026-12-30 | Entry preview syntax correction
+Corrected a missing statement separator in the identity-screen render branch of `design-demo/entry.html`. The exact corrected script passes `node --check`; the deployed preview still requires a fresh fetch after Pages publication.
+
 ## 2026-12-30 | Entry preview composition and focus refinement
 Rebuilt `design-demo/entry.html` as a console setup journey rather than a marketing-style hero: first-run identity, preview-only verified profile, press-to-enter, and returning-user session restoration path. Uses the protected app icon, real HTTPS legal links, visible controller prompt, keyboard focus, and reduced-motion fallback. Google Credential Manager and native navigation remain explicitly unconnected in the preview. JavaScript syntax check (`node --check`) PASS; browser screenshot and Cloudflare deployment verification remain pending.
 
