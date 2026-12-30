@@ -66,10 +66,10 @@ h1{font-size:clamp(42px,5.5vw,76px);line-height:.98;letter-spacing:-.075em;margi
 <script>
 const $=s=>document.querySelector(s);let screen="welcome",scenario="first",focusIndex=0;
 const views={
-welcome:{step:"01 / WELCOME",heading:"Welcome to POSTLAIN.",copy:"Một trải nghiệm thống nhất cho trò chơi của bạn. Bắt đầu bằng POSTLAIN ID để đồng bộ danh tính giữa các thiết bị.",button:"CONTINUE WITH GOOGLE",legal:true},
-profile:{step:"02 / IDENTITY",heading:"Your POSTLAIN ID.",copy:"Danh tính của bạn đã được xác minh. Đây là tài khoản dùng chung cho các trải nghiệm POSTLAIN.",button:"CONTINUE",legal:false},
-entry:{step:"03 / READY",heading:"Your world is ready.",copy:"Console đã sẵn sàng. Nhấn xác nhận hoặc chạm để bắt đầu.",button:"ENTER CONSOLE",legal:false},
-home:{step:"04 / CONSOLE",heading:"Ready when you are.",copy:"Console Home sẽ mở tại đây. Bản preview này minh họa luồng Entry, chưa thay thế prototype Home tương tác riêng.",button:"RESTART PREVIEW",legal:false}
+welcome:{step:"01 / CHÀO MỪNG",heading:"Chào mừng đến với POSTLAIN.",copy:"Một trải nghiệm thống nhất cho trò chơi của bạn. Đăng nhập hoặc tạo POSTLAIN ID để tiếp tục.",button:"TIẾP TỤC VỚI GOOGLE",legal:true},
+profile:{step:"02 / POSTLAIN ID",heading:"Danh tính của bạn.",copy:"POSTLAIN ID đã được xác minh. Đây là tài khoản dùng chung cho các trải nghiệm POSTLAIN.",button:"TIẾP TỤC",legal:false},
+entry:{step:"03 / SẴN SÀNG",heading:"Mọi thứ đã sẵn sàng.",copy:"Console đã sẵn sàng. Nhấn nút xác nhận hoặc chạm để bắt đầu.",button:"VÀO CONSOLE",legal:false},
+home:{step:"04 / CONSOLE",heading:"Sẵn sàng chơi.",copy:"Luồng Entry đã hoàn tất. Console Home thật được triển khai và kiểm chứng ở prototype Home riêng.",button:"XEM LẠI LUỒNG",legal:false}
 };
 function render(){const v=views[screen];$("#step").textContent=v.step;$("#heading").textContent=v.heading;$("#copy").textContent=v.copy;$("#actions").innerHTML='<button class="primary" data-action="'+(screen==="welcome"?"google":screen==="profile"?"continue":screen==="entry"?"enter":"restart")+'">'+v.button+'</button>'+(screen==="welcome"?'<button class="secondary" data-action="preview">PREVIEW VERIFIED STATE</button>':"");$("#legal").style.display=v.legal?"flex":"none";$("#core").style.opacity=screen==="profile"?"0.72":"1";$("#core").style.transform=screen==="entry"?"scale(1.12)":"";
 }
@@ -78,7 +78,7 @@ function dialog(title,copy){$("#noticeTitle").textContent=title;$("#noticeCopy")
 function close(){ $("#notice").classList.remove("open");$("#actions button").focus()}
 function action(a){if(a==="google")dialog("Google sign-in is not connected","Đây là prototype thị giác. Không có đăng nhập thật, không tạo tài khoản và không lưu dữ liệu. Dùng nút Preview verified state để xem bước tiếp theo.");else if(a==="continue")move("entry");else if(a==="enter")move("home");else if(a==="restart")move("welcome");else if(a==="close")close();else if(a==="terms"||a==="privacy")dialog(a==="terms"?"Điều khoản":"Quyền riêng tư","Liên kết pháp lý thật sẽ được mở từ Android host. Prototype này không điều hướng ra ngoài.")}
 document.addEventListener("click",e=>{const s=e.target.closest("[data-scenario]");if(s){scenario=s.dataset.scenario;document.querySelectorAll("[data-scenario]").forEach(b=>b.classList.toggle("active",b===s));move(scenario==="return"?"entry":"welcome");return}const a=e.target.closest("[data-action]");if(a)action(a.dataset.action)});
-document.addEventListener("keydown",e=>{if($("#notice").classList.contains("open")){if(e.key==="Escape"||e.key.toLowerCase()==="o"){close();e.preventDefault()}return}if(e.key==="Enter"||e.key===" "){action($("#actions button").dataset.action);e.preventDefault()}if(e.key==="Escape"||e.key.toLowerCase()==="o"){if(screen!=="welcome")move(screen==="home"?"entry":"welcome");e.preventDefault()}});
+document.addEventListener("keydown",e=>{if($("#notice").classList.contains("open")){if(e.key==="Escape"||e.key.toLowerCase()==="o"){close();e.preventDefault()}return}if(e.key==="ArrowLeft"||e.key==="ArrowRight"){const items=[...$("#actions").querySelectorAll("button")];if(items.length>1){const i=items.indexOf(document.activeElement);items[(i+(e.key==="ArrowRight"?1:-1)+items.length)%items.length].focus();e.preventDefault()}return}if(e.key==="Enter"||e.key===" "){const a=document.activeElement.closest("[data-action]")?.dataset.action||$("#actions button").dataset.action;action(a);e.preventDefault()}if(e.key==="Escape"||e.key.toLowerCase()==="o"){if(screen!=="welcome")move(screen==="home"?"entry":"welcome");e.preventDefault()}});
 document.addEventListener("click",e=>{if(e.target.closest('[data-action="preview"]'))move("profile")});
 render();
 </script>
