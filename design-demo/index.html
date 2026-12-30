@@ -29,7 +29,7 @@ button:disabled{cursor:default}
 .eyebrow{position:absolute;z-index:2;top:clamp(118px,16vh,174px);left:clamp(30px,5.4vw,92px);font-size:9px;font-weight:800;letter-spacing:.24em;color:#ffffffb8}
 .hero{position:absolute;z-index:3;left:clamp(30px,5.4vw,92px);top:clamp(160px,22vh,235px);width:min(620px,47vw);animation:enter .48s var(--ease)}
 @keyframes enter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
-.game-title{margin:0 0 16px;max-width:100%;font-size:clamp(50px,6.2vw,94px);font-weight:800;letter-spacing:-.085em;line-height:.91;text-wrap:balance;text-shadow:0 4px 34px #0009}
+.game-title{margin:0 0 14px;max-width:560px;font-size:clamp(42px,4.8vw,70px);font-weight:750;letter-spacing:-.075em;line-height:.96;text-wrap:balance;text-shadow:0 4px 28px #0009}
 .description{max-width:430px;margin:0;color:#d9dde3;font-size:12px;line-height:1.7;text-shadow:0 2px 14px #000c}
 .hero-actions{display:flex;align-items:center;gap:11px;margin-top:28px}
 .action{height:46px;min-width:138px;padding:0 22px;display:inline-flex;align-items:center;justify-content:center;gap:12px;border-radius:3px;font-size:9px;font-weight:800;letter-spacing:.15em;text-transform:uppercase;transition:background .18s,border-color .18s,transform .18s}
@@ -41,11 +41,11 @@ button:disabled{cursor:default}
 .rail-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
 .rail-title{font-size:9px;font-weight:800;letter-spacing:.22em;color:#e4e7eb}
 .rail-count{font-size:8px;letter-spacing:.15em;color:#ffffff88}
-.rail{display:flex;align-items:center;gap:clamp(11px,1.35vw,20px);min-height:clamp(104px,11vw,142px)}
-.tile{position:relative;flex:0 0 clamp(88px,8.6vw,132px);height:clamp(94px,10vw,132px);padding:0;background:#10141b;opacity:.65;transform:scale(.91);transition:transform .32s var(--ease),opacity .24s,filter .24s;filter:saturate(.72);outline:none}
+.rail{display:flex;align-items:center;gap:clamp(12px,1.25vw,19px);min-height:clamp(138px,12vw,166px)}
+.tile{position:relative;flex:0 0 clamp(102px,8.2vw,146px);height:clamp(126px,9.6vw,166px);padding:0;background:#10141b;opacity:.62;transform:scale(.96);transition:transform .28s var(--ease),opacity .2s,filter .2s;filter:saturate(.76);outline:none}
 .tile img{display:block;width:100%;height:100%;object-fit:cover;box-shadow:0 10px 28px #0008}
 .tile:after{content:"";position:absolute;inset:0;border:1px solid #ffffff38;pointer-events:none}
-.tile[aria-current="true"]{opacity:1;transform:translateY(-7px) scale(1.09);filter:none;z-index:2}
+.tile[aria-current="true"]{opacity:1;transform:translateY(-5px) scale(1.035);filter:none;z-index:2}
 .tile[aria-current="true"]:after{border:2px solid #fff;box-shadow:0 0 0 1px #0009}
 .tile-name{position:absolute;left:-10px;right:-10px;top:calc(100% + 11px);font-size:8px;font-weight:800;letter-spacing:.08em;text-align:center;white-space:nowrap;text-shadow:0 2px 9px #000;opacity:0;transition:opacity .2s}
 .tile[aria-current="true"] .tile-name{opacity:1}
@@ -57,12 +57,14 @@ button:disabled{cursor:default}
 .mode-switch{position:absolute;z-index:6;right:clamp(30px,5.4vw,92px);bottom:25px;display:flex;align-items:center;gap:10px;background:none;color:#ffffffbd;font-size:8px;font-weight:800;letter-spacing:.16em;text-transform:uppercase}
 .mode-switch .glyph{width:26px;height:26px;border:1px solid #ffffff52;border-radius:50%;display:grid;place-items:center;font-size:12px}
 .mode-switch:hover{color:#fff}
-.context{position:absolute;z-index:6;left:clamp(30px,5.4vw,92px);bottom:30px;display:flex;align-items:center;gap:9px;color:#ffffff9a;font-size:8px;letter-spacing:.13em}
-.context-dot{width:5px;height:5px;border-radius:50%;background:#bfc8d4;box-shadow:0 0 10px #dce6f6}
-.overlay{position:absolute;z-index:20;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:#030509c9;backdrop-filter:blur(18px);opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s}
-.overlay.open{opacity:1;visibility:visible}
-.sheet{width:min(510px,92vw);padding:27px 29px 24px;background:linear-gradient(145deg,#202630,#0b1017);border:1px solid #ffffff38;box-shadow:0 28px 90px #000d;transform:translateY(10px);transition:transform .24s var(--ease)}
-.overlay.open .sheet{transform:none}
+.preview-stamp{position:absolute;z-index:6;left:clamp(30px,5.4vw,92px);bottom:25px;color:#ffffff70;font-size:7px;letter-spacing:.16em;font-weight:750}
+.controller-legend{position:absolute;z-index:6;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:17px;color:#ffffff9b;font-size:7px;letter-spacing:.13em;white-space:nowrap}
+.controller-legend span{display:flex;align-items:center;gap:6px}
+.keycap{display:inline-grid;place-items:center;min-width:19px;height:18px;padding:0 5px;border:1px solid #ffffff48;border-radius:3px;color:#e7ebf3;font-size:8px;font-weight:800;letter-spacing:0}
+.context-menu{position:absolute;z-index:20;left:var(--menu-left,50%);top:var(--menu-top,50%);width:min(350px,calc(100vw - 36px));opacity:0;visibility:hidden;pointer-events:none;transform:translateY(7px);transition:opacity .16s,visibility .16s,transform .16s var(--ease)}
+.context-menu.open{opacity:1;visibility:visible;pointer-events:auto;transform:none}
+.sheet{width:100%;padding:19px 19px 15px;background:#111823;border:1px solid #ffffff38;box-shadow:0 18px 58px #000d}
+.context-menu.open .sheet{transform:none}
 .sheet-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px}
 .kicker{font-size:8px;font-weight:800;letter-spacing:.2em;color:#aab3c0;margin-bottom:8px}
 .sheet h2{font-size:25px;letter-spacing:-.06em;margin:0}
@@ -73,18 +75,23 @@ button:disabled{cursor:default}
 .option strong{display:block;font-size:11px}.option small{display:block;margin-top:4px;color:#a8b0bc;font-size:9px}
 .option em{font-style:normal;color:#d2d7df;font-size:15px}
 .sheet-note{margin:16px 0 0;color:#929ba8;font-size:9px;line-height:1.6}
-.notice-copy{margin:0;color:#cbd1da;font-size:11px;line-height:1.7}
-.notice-actions{margin-top:22px}
+.toast{position:absolute;z-index:25;left:50%;bottom:24px;max-width:min(460px,calc(100vw - 40px));padding:12px 17px;display:flex;align-items:center;gap:10px;background:#111823;border:1px solid #ffffff35;box-shadow:0 12px 38px #000b;color:#dce3ef;font-size:10px;line-height:1.5;opacity:0;visibility:hidden;transform:translate(-50%,8px);transition:opacity .18s,visibility .18s,transform .18s var(--ease)}
+.toast.show{opacity:1;visibility:visible;transform:translate(-50%,0)}
+.toast-mark{width:6px;height:6px;flex:0 0 6px;border-radius:50%;background:#a9c1ff;box-shadow:0 0 12px #a9c1ff80}
 .empty .backdrop,.empty .backdrop-next{opacity:0}
 .empty .scrim{background:linear-gradient(90deg,#05070bf0,#05070bdc),linear-gradient(0deg,#05070b,#05070b)}
 .empty .hero{top:25vh}
 .empty .game-title{font-size:clamp(42px,5vw,70px)}
-.empty .rail{min-height:110px}
+.empty .rail{min-height:clamp(126px,10vw,150px)}
+.empty .hero-actions .secondary{display:none}
 .rotate{display:none;position:absolute;z-index:30;inset:0;background:#07090d;align-items:center;justify-content:center;text-align:center;padding:30px}
 .rotate strong{font-size:18px}.rotate p{max-width:290px;color:#aab2be;font-size:11px;line-height:1.7}
-@media(max-width:760px){.topbar{height:60px;padding:0 22px;gap:15px}.wordmark{font-size:13px}.mode-label{font-size:8px}.system{gap:14px}.system button{font-size:8px}.eyebrow{top:92px;left:22px;font-size:8px}.hero{left:22px;top:125px;width:68vw}.game-title{font-size:clamp(38px,7vw,56px);margin-bottom:10px}.description{font-size:10px;max-width:310px}.hero-actions{margin-top:16px}.action{height:38px;min-width:112px;padding:0 16px;font-size:8px}.rail-area{left:22px;right:22px;bottom:68px}.rail-head{margin-bottom:10px}.rail{gap:8px;min-height:90px}.tile{flex-basis:clamp(60px,10vw,78px);height:clamp(68px,11vw,86px)}.tile-name{font-size:6px;top:calc(100% + 7px)}.library-symbol{font-size:23px}.library-label{font-size:6px}.context{left:22px;bottom:18px;font-size:6px}.mode-switch{right:22px;bottom:14px;font-size:6px}.mode-switch .glyph{width:22px;height:22px}}
-@media(max-height:520px){.topbar{height:48px}.eyebrow{top:70px}.hero{top:105px;width:52vw}.game-title{font-size:clamp(34px,5.2vw,58px)}.description{font-size:9px}.hero-actions{margin-top:12px}.action{height:33px}.rail-area{bottom:58px}.rail{min-height:76px}.tile{height:70px;flex-basis:clamp(60px,7vw,90px)}.context{bottom:17px}.mode-switch{bottom:10px}}
+@media(max-width:760px){.topbar{height:60px;padding:0 22px;gap:15px}.wordmark{font-size:13px}.mode-label{font-size:8px}.system{gap:14px}.system button{font-size:8px}.eyebrow{top:92px;left:22px;font-size:8px}.hero{left:22px;top:125px;width:68vw}.game-title{font-size:clamp(34px,6vw,52px);margin-bottom:10px}.description{font-size:10px;max-width:310px}.hero-actions{margin-top:16px}.action{height:38px;min-width:112px;padding:0 16px;font-size:8px}.rail-area{left:22px;right:22px;bottom:68px}.rail-head{margin-bottom:10px}.rail{gap:9px;min-height:112px}.tile{flex-basis:clamp(72px,10vw,96px);height:clamp(88px,12vw,112px)}.tile-name{font-size:6px;top:calc(100% + 7px)}.library-symbol{font-size:23px}.library-label{font-size:6px}.preview-stamp{left:22px;bottom:13px;font-size:6px}.controller-legend{display:none}.mode-switch{right:22px;bottom:14px;font-size:6px}.mode-switch .glyph{width:22px;height:22px}}
+@media(max-height:520px){.topbar{height:48px}.eyebrow{top:70px}.hero{top:105px;width:52vw}.game-title{font-size:clamp(34px,5.2vw,58px)}.description{font-size:9px}.hero-actions{margin-top:12px}.action{height:33px}.rail-area{bottom:58px}.rail{min-height:92px}.tile{height:82px;flex-basis:clamp(68px,7vw,96px)}.preview-stamp{bottom:10px}.controller-legend{display:none}.mode-switch{bottom:10px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+.mode-switch:focus-visible{outline:2px solid #fff;outline-offset:5px}
+.empty .hero-actions{margin-top:24px}
 </style>
 </head>
 <body>
@@ -104,7 +111,7 @@ button:disabled{cursor:default}
 <section class="hero" aria-live="polite">
 <h1 class="game-title" id="gameTitle">Cyberpunk 2077</h1>
 <p class="description" id="description">A story-driven, open-world action adventure set in Night City.</p>
-<div class="hero-actions">
+<div class="hero-actions" id="heroActions">
 <button class="action primary" type="button" data-action="play"><span class="arrow">▶</span> PLAY</button>
 <button class="action secondary" type="button" data-action="options">OPTIONS <span class="arrow">⋯</span></button>
 </div>
@@ -121,17 +128,17 @@ button:disabled{cursor:default}
 <button class="tile library-tile" type="button" data-action="library" aria-label="Open Library"><span class="library-symbol">⌘</span><span class="library-label">LIBRARY</span></button>
 </div>
 </section>
-<div class="context" id="contextStatus"><span class="context-dot"></span><span>SAMPLE LIBRARY DATA</span></div>
-<button class="mode-switch" type="button" data-action="personal"><span class="glyph">↗</span> PERSONAL</button>
-<div class="overlay" id="optionsOverlay" role="dialog" aria-modal="true" aria-labelledby="optionsTitle">
+<div class="preview-stamp" id="previewStamp">DESIGN PREVIEW · SAMPLE GAME DATA</div>
+<div class="controller-legend" id="controllerLegend"><span><i class="keycap">← →</i> DI CHUYỂN</span><span><i class="keycap">○</i> CHỌN</span><span><i class="keycap">×</i> QUAY LẠI</span><span><i class="keycap">OPTIONS</i> TÙY CHỌN</span></div>
+<button class="mode-switch" id="modeSwitch" type="button" data-action="personal" aria-keyshortcuts="Enter"><span class="glyph">↗</span> PERSONAL</button>
+<div class="context-menu" id="optionsOverlay" role="dialog" aria-modal="false" aria-labelledby="optionsTitle">
 <div class="sheet"><div class="sheet-head"><div><div class="kicker">GAME OPTIONS</div><h2 id="optionsTitle">Cyberpunk 2077</h2></div><button class="close" type="button" data-action="close" aria-label="Close">×</button></div>
 <div class="options">
 <button class="option" type="button" data-action="details"><span><strong>Game details</strong><small>Overview and information</small></span><em>›</em></button>
 <button class="option" type="button" data-action="manage"><span><strong>Manage game</strong><small>Storage and installed content</small></span><em>›</em></button>
 <button class="option" type="button" data-action="remove"><span><strong>Remove from recently played</strong><small>Change the Home rail</small></span><em>›</em></button>
 </div><p class="sheet-note">Design prototype. Game actions are not connected to the native host.</p></div></div>
-<div class="overlay" id="noticeOverlay" role="dialog" aria-modal="true" aria-labelledby="noticeTitle">
-<div class="sheet"><div class="sheet-head"><div><div class="kicker">DESIGN PROTOTYPE</div><h2 id="noticeTitle">Destination</h2></div><button class="close" type="button" data-action="close" aria-label="Close">×</button></div><p class="notice-copy" id="noticeText"></p><div class="notice-actions"><button class="action primary" type="button" data-action="close">BACK TO HOME</button></div></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"><span class="toast-mark"></span><span id="toastText"></span></div>
 <div class="rotate"><div><strong>Rotate to landscape</strong><p>POSTLAIN Console is designed for a wide-screen, controller-first experience.</p></div></div>
 </main>
 <script>
@@ -143,55 +150,114 @@ const games=[
 {name:"God of War",art:"https://cdn.cloudflare.steamstatic.com/steam/apps/1593500/library_hero.jpg",description:"A journey through the Norse realms with Kratos and Atreus."},
 {name:"Ghost of Tsushima",art:"https://cdn.cloudflare.steamstatic.com/steam/apps/2215430/library_hero.jpg",description:"Become the Ghost and fight for the island of Tsushima."}
 ];
-const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-let selected=0,overlay=null,returnFocus=null,revision=0;
-const backdrop=$("#backdrop"),next=$("#backdropNext"),options=$("#optionsOverlay"),notice=$("#noticeOverlay");
+const $=s=>document.querySelector(s),$=s=>[...document.querySelectorAll(s)];
+let selected=0,overlay=null,returnFocus=null,revision=0,toastTimer=0;
+const backdrop=$("#backdrop"),next=$("#backdropNext"),options=$("#optionsOverlay"),toast=$("#toast");
 function focus(el){if(el)el.focus({preventScroll:true})}
-function selectGame(i){selected=Math.max(0,Math.min(games.length-1,i));const game=games[selected],r=++revision;
-$$("[data-game]").forEach((el,n)=>el.setAttribute("aria-current",n===selected?"true":"false"));
-$("#gameTitle").textContent=game.name;$("#description").textContent=game.description;$("#optionsTitle").textContent=game.name;$("#railCount").textContent=String(selected+1).padStart(2,"0")+" / 06";
-next.onload=()=>{if(r!==revision)return;next.classList.add("show");setTimeout(()=>{if(r!==revision)return;backdrop.src=game.art;next.classList.remove("show")},620)};
-next.onerror=()=>{if(r===revision)next.classList.remove("show")};next.src=game.art;
+function selectGame(i){
+ selected=Math.max(0,Math.min(games.length-1,i));const game=games[selected],r=++revision;
+ $("[data-game]").forEach((el,n)=>el.setAttribute("aria-current",n===selected?"true":"false"));
+ $("#gameTitle").textContent=game.name;$("#description").textContent=game.description;$("#optionsTitle").textContent=game.name;
+ $("#railCount").textContent=String(selected+1).padStart(2,"0")+" / 06";
+ next.onload=()=>{if(r!==revision)return;next.classList.add("show");setTimeout(()=>{if(r!==revision)return;backdrop.src=game.art;next.classList.remove("show")},620)};
+ next.onerror=()=>{if(r===revision)next.classList.remove("show")};next.src=game.art;
 }
-function openOverlay(el){returnFocus=document.activeElement;overlay=el;el.classList.add("open");setTimeout(()=>focus(el.querySelector("button")),25)}
-function closeOverlay(){if(!overlay)return;overlay.classList.remove("open");overlay=null;focus(returnFocus);returnFocus=null}
-function destination(title,body){$("#noticeTitle").textContent=title;$("#noticeText").textContent=body;openOverlay(notice)}
+function showToast(message){
+ $("#toastText").textContent=message;toast.classList.add("show");
+ if(toastTimer)clearTimeout(toastTimer);
+ toastTimer=setTimeout(()=>toast.classList.remove("show"),2600);
+}
+function openOverlay(el){
+ returnFocus=document.activeElement;
+ const tile=document.querySelector('[data-game="'+selected+'"]');
+ if(tile){const r=tile.getBoundingClientRect(),w=Math.min(350,window.innerWidth-36);
+   const left=Math.max(18,Math.min(r.left,window.innerWidth-w-18));
+   const top=Math.max(76,Math.min(r.top-260,window.innerHeight-286));
+   el.style.setProperty("--menu-left",left+"px");el.style.setProperty("--menu-top",top+"px");
+ }
+ overlay=el;el.classList.add("open");focus(el.querySelector("button"));
+}
+function closeOverlay(){
+ if(!overlay)return;const old=overlay;old.classList.remove("open");overlay=null;
+ old.style.removeProperty("--menu-left");old.style.removeProperty("--menu-top");
+ focus(returnFocus);returnFocus=null;
+}
+function destination(title,body){if(overlay)closeOverlay();showToast(title+" · "+body)}
 function activate(action){
-switch(action){
-case"options":openOverlay(options);break;
-case"close":closeOverlay();break;
-case"play":destination("Play / Resume","This prototype has no native game-launch connection. Real launch state must come from the POSTLAIN host.");break;
-case"library":destination("Library","The unified Library is a separate design surface. This Home prototype does not claim to contain real library data.");break;
-case"search":destination("Search","Console Search is a separate gaming-only surface and is not connected in this prototype.");break;
-case"settings":destination("Settings","System settings belong to the separately governed Console settings surface.");break;
-case"profile":destination("POSTLAIN ID","Identity and profile state must come from the verified host session. No sample identity is shown here.");break;
-case"personal":destination("Personal","Switching mode is a deliberate system action. The prototype does not change the active Android mode.");break;
-case"details":destination("Game details","The Game Details surface will be designed separately and populated from verified game metadata.");break;
-case"manage":destination("Manage game","Storage, ownership and installed-content actions require real host state and capabilities.");break;
-case"remove":destination("Recently played","Removing a game requires a persisted Home and Library action from the native host.");break;
+ switch(action){
+  case"options":if(overlay)closeOverlay();else openOverlay(options);break;
+  case"close":closeOverlay();break;
+  case"play":destination("PLAY / RESUME","Game launch is not connected in this design preview.");break;
+  case"library":destination("LIBRARY","The unified Library is a separate design surface.");break;
+  case"search":destination("SEARCH","Console Search is a separate gaming-only surface.");break;
+  case"settings":destination("SETTINGS","System settings are a separate Console surface.");break;
+  case"profile":destination("POSTLAIN ID","Identity comes from the verified native host session.");break;
+  case"personal":destination("PERSONAL","Mode switching remains a deliberate native system action.");break;
+  case"details":destination("GAME DETAILS","This destination is not part of the Home review.");break;
+  case"manage":destination("MANAGE GAME","Storage and install actions require verified host state.");break;
+  case"remove":destination("RECENTLY PLAYED","The sample rail is not connected to persisted library data.");break;
+ }
 }
-}
-document.addEventListener("click",e=>{const tile=e.target.closest("[data-game]");if(tile){selectGame(Number(tile.dataset.game));focus(tile);return}const action=e.target.closest("[data-action]");if(action)activate(action.dataset.action)});
+document.addEventListener("click",e=>{
+ if(overlay&&!overlay.contains(e.target)&&!e.target.closest('[data-action="options"]'))closeOverlay();
+ const tile=e.target.closest("[data-game]");
+ if(tile){selectGame(Number(tile.dataset.game));focus(tile);return}
+ const action=e.target.closest("[data-action]");if(action)activate(action.dataset.action);
+});
 document.addEventListener("keydown",e=>{
-const k=e.key.toLowerCase(),el=document.activeElement;
-if(overlay){if(k==="escape"||k==="backspace"){e.preventDefault();closeOverlay();return}
-if(k==="arrowdown"||k==="arrowup"){const list=$$(".overlay.open button"),i=list.indexOf(el),n=Math.max(0,Math.min(list.length-1,i+(k==="arrowdown"?1:-1)));focus(list[n]);e.preventDefault()}return}
-const tiles=$$(".tile"),actions=$$(".hero-actions button"),header=$$(".system button");
-if(k==="arrowleft"||k==="arrowright"){
-if(tiles.includes(el)){const i=tiles.indexOf(el),n=Math.max(0,Math.min(tiles.length-1,i+(k==="arrowright"?1:-1)));focus(tiles[n]);if(tiles[n].dataset.game!==undefined)selectGame(Number(tiles[n].dataset.game));e.preventDefault()}
-else if(actions.includes(el)){focus(actions[k==="arrowleft"?0:1]);e.preventDefault()}
-else if(header.includes(el)){const i=header.indexOf(el);focus(header[Math.max(0,Math.min(header.length-1,i+(k==="arrowright"?1:-1)))]);e.preventDefault()}
-}else if(k==="arrowdown"&&header.includes(el)){focus(tiles[selected]);e.preventDefault()}
-else if(k==="arrowup"&&tiles.includes(el)){focus(header[0]);e.preventDefault()}
-else if(k==="arrowdown"&&tiles.includes(el)){focus(actions[0]);e.preventDefault()}
-else if(k==="arrowup"&&actions.includes(el)){focus(tiles[selected]);e.preventDefault()}
-else if(k==="enter"||k===" "){if(el.matches(".tile")&&el.dataset.game!==undefined){selectGame(Number(el.dataset.game));activate("play");e.preventDefault()}else if(el.matches("[data-action]")){activate(el.dataset.action);e.preventDefault()}}
-else if(k==="escape"||k==="backspace"){if(tiles.includes(el)){focus(actions[0]);e.preventDefault()}}
-else if(k==="x"&&tiles.includes(el)){activate("options");e.preventDefault()}
+ const k=e.key.toLowerCase(),el=document.activeElement;
+ if(overlay){
+  if(k==="escape"||k==="backspace"||k==="x"){e.preventDefault();closeOverlay();return}
+  const items=$(".context-menu.open button");
+  if(k==="arrowdown"||k==="arrowup"){const i=items.indexOf(el),n=Math.max(0,Math.min(items.length-1,i+(k==="arrowdown"?1:-1)));focus(items[n]);e.preventDefault();return}
+  if(k==="tab"){const i=items.indexOf(el),n=(i+(e.shiftKey?-1:1)+items.length)%items.length;focus(items[n]);e.preventDefault();return}
+  if(k==="enter"||k===" "||k==="o"){if(el.matches("[data-action]"))activate(el.dataset.action);e.preventDefault();return}
+  return;
+ }
+ const tiles=$(".tile"),gameTiles=$(".tile[data-game]"),libraryTile=$(".library-tile"),modeSwitch=$("#modeSwitch");
+ const actions=$(".hero-actions button"),header=$(".system button");
+ if(k==="arrowleft"||k==="arrowright"){
+  if(tiles.includes(el)){const i=tiles.indexOf(el),n=Math.max(0,Math.min(tiles.length-1,i+(k==="arrowright"?1:-1)));focus(tiles[n]);if(tiles[n].dataset.game!==undefined)selectGame(Number(tiles[n].dataset.game));e.preventDefault();return}
+  if(actions.includes(el)){const i=actions.indexOf(el),n=Math.max(0,Math.min(actions.length-1,i+(k==="arrowright"?1:-1)));focus(actions[n]);e.preventDefault();return}
+  if(header.includes(el)){const i=header.indexOf(el),n=Math.max(0,Math.min(header.length-1,i+(k==="arrowright"?1:-1)));focus(header[n]);e.preventDefault();return}
+ }
+ if(k==="arrowdown"){
+  if(header.includes(el)){focus(actions[0]);e.preventDefault();return}
+  if(actions.includes(el)){focus(gameTiles[selected]||libraryTile);e.preventDefault();return}
+  if(el===libraryTile){focus(modeSwitch);e.preventDefault();return}
+ }
+ if(k==="arrowup"){
+  if(actions.includes(el)){focus(header[0]);e.preventDefault();return}
+  if(tiles.includes(el)){focus(actions[0]);e.preventDefault();return}
+  if(el===modeSwitch){focus(libraryTile);e.preventDefault();return}
+ }
+ if(k==="enter"||k===" "||k==="o"){
+  if(el.matches(".tile[data-game]"))activate("play");
+  else if(el.matches(".library-tile"))activate("library");
+  else if(el.matches("[data-action]"))activate(el.dataset.action);
+  e.preventDefault();return;
+ }
+ if(k==="escape"||k==="backspace"||k==="x"){
+  if(el===modeSwitch)focus(libraryTile);
+  else if(actions.includes(el))focus(gameTiles[selected]||libraryTile);
+  else if(tiles.includes(el))focus(actions[0]);
+  e.preventDefault();return;
+ }
+ if(k==="m"||e.key==="ContextMenu"){
+  if(gameTiles.includes(el))activate("options");
+  e.preventDefault();return;
+ }
 });
 let touchX=0;$("#rail").addEventListener("touchstart",e=>touchX=e.changedTouches[0].clientX,{passive:true});
-$("#rail").addEventListener("touchend",e=>{const dx=e.changedTouches[0].clientX-touchX;if(Math.abs(dx)>34){const n=Math.max(0,Math.min(games.length-1,selected+(dx<0?1:-1)));selectGame(n);focus($$("[data-game]")[n])}},{passive:true});
-if(new URLSearchParams(location.search).has("empty")){$("#app").classList.add("empty");$("#eyebrow").textContent="YOUR LIBRARY";$("#gameTitle").textContent="Your next game starts here.";$("#description").textContent="Your recently played games will appear here. Open Library to explore available games.";$$("[data-game]").forEach(el=>el.remove());$("#railCount").textContent="00";$("#contextStatus").lastElementChild.textContent="NO RECENT GAMES"}
+$("#rail").addEventListener("touchend",e=>{const dx=e.changedTouches[0].clientX-touchX;if(Math.abs(dx)>34&&games.length){const n=Math.max(0,Math.min(games.length-1,selected+(dx<0?1:-1)));selectGame(n);focus($("[data-game]")[n])}},{passive:true});
+if(new URLSearchParams(location.search).has("empty")){
+ $("#app").classList.add("empty");$("#eyebrow").textContent="YOUR LIBRARY";
+ $("#gameTitle").textContent="Your next game starts here.";
+ $("#description").textContent="Your recently played games will appear here. Open Library to explore installed and available games.";
+ $("#heroActions").innerHTML='<button class="action primary" type="button" data-action="library">OPEN LIBRARY</button>';
+ $("[data-game]").forEach(el=>el.remove());$("#railCount").textContent="LIBRARY";
+ $("#previewStamp").textContent="DESIGN PREVIEW · EMPTY STATE";
+}
 </script>
 </body>
 </html>
