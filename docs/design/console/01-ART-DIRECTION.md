@@ -70,7 +70,7 @@ The prototype uses bounded opacity/transform transitions. It does not use contin
 
 ## Current study
 
-- Interactive study: [Console Home — Art Direction Study 02](../../design-demo/console-home-v2.html)
+- Interactive study: [Console Home — Art Direction Study 02](../../../design-demo/console-home-v2.html)
 - Research corpus: [Research Register](12-RESEARCH-REGISTER.md)
 - The study is a design proposal, not an owner-approved theme or native Android implementation.
 
