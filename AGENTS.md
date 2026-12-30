@@ -10,6 +10,13 @@ This repository is worked on by multiple different AI tools/sessions over time (
 - Before writing any new top-level doc, an AI session must first check whether an existing file already owns that information (`VISION.md`, `docs/framework/MASTER_PROGRESS.md`, `docs/rules/AGENT_RULES.md`, `docs/rules/PROJECT_RULES.md`, the relevant `PHD.md`). If yes, edit that file. Creating a new doc is a last resort, not a default.
 - Any cross-reference added to a doc (a path in brackets, a `See X.md`) must be verified to actually resolve before committing. A broken internal link is treated the same as a broken build: fix it in the same commit that introduced it, or revert.
 
+## CI failure discipline — no single-variable patching
+When a CI job fails, pulling the full job log and identifying the complete root cause is mandatory BEFORE pushing any fix. Do not push a fix for only the first error line, wait for CI to fail again, then push the next isolated fix (e.g. missing keystore -> fixed, then missing permission -> fixed, then network interference -> fixed, as 3 separate commits against the same job). That pattern wastes CI minutes and wall-clock time across sessions and is explicitly disallowed. Required instead:
+1. Open the failed job's full log (not just the summary/conclusion), not a guess from the step name.
+2. Identify every distinct failure cause visible in that log, not just the first one encountered.
+3. Fix all identified causes in one commit before re-running, unless a cause can only be discovered after an earlier one is resolved (rare, and must be stated in the commit message why).
+4. If the same job fails twice in a row after a fix, stop iterating blindly: re-read the full log end-to-end as if seeing it for the first time, rather than patching the new top error line.
+
 ## Bootstrap: must read before any change
 1. `docs/POSTLAIN_AGENT_ARCHITECTURE.md`
 2. `docs/rules/AGENT_RULES.md`
