@@ -1,3 +1,8 @@
+## 2026-12-30 | Console Entry and Home browser qualification
+Cloudflare Pages deployment `b3f21e48` (commit `bbf19a1`) completed successfully. Firecrawl browser checks on the immutable deployment confirmed: Entry first-run path reaches preview-verified profile then Entry; returning-user path goes directly to Entry; the protected app icon loads at 1024px and the page has no viewport overflow. Home focus path works from SEARCH → PLAY → selected game → Library → Personal and back; the game selection updates the hero; Options opens as a compact anchored menu and X closes it with focus restored to the invoking game tile. The empty-state route has no game tiles, no Play/Options actions, a hidden backdrop and a clear OPEN LIBRARY action. Home game art and tile images loaded, viewport has no overflow, and the browser reported no uncaught JS errors.
+
+Android Pipeline run `52779057443`: Host Build/CTest/Governance PASS; Android Build & Sign PASS; Emulator Qualification PASS. Production publish was correctly blocked by the duplicate-version guard: candidate `1.0.159` equals live `1.0.159`. No R2 production APK was published. Do not bypass the guard or bump the Android version solely to ship this frontend/manifest review.
+
 ## 2026-12-30 | Browser-audit interaction fixes
 The live Home browser audit exposed collection queries accidentally using the single-element selector. Corrected all Home focus/menu/touch/empty-state collections to use query-all and compiled the embedded script. Also tightened Entry dialog focus: hidden actions are excluded, Tab is trapped, Circle/Enter confirms, and the Home-preview action is reset between dialogs. Both embedded scripts compile; fresh browser interaction re-check is still required.
 
