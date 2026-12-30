@@ -14,7 +14,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 button:focus-visible{outline:2px solid #fff;outline-offset:5px}
 .app{position:relative;width:100%;height:100dvh;min-height:320px;overflow:hidden;isolation:isolate;background:#08090b}
 .art,.art-next{position:absolute;z-index:-4;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 40%;transform:scale(1.025);transition:opacity .55s var(--ease),transform 1.4s var(--ease)}
-.art-next{z-index:-3;opacity:0}.art-next.show{opacity:1}
+.art-next{z-index:-3;opacity:0}.art-next.show{opacity:1}.empty-state .art,.empty-state .art-next{opacity:0}.empty-state .shade{background:linear-gradient(180deg,rgba(5,7,10,.75),rgba(5,7,10,.92)),linear-gradient(90deg,rgba(5,7,10,.8),transparent)}
 .shade{position:absolute;z-index:-2;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(5,7,10,.65) 0%,rgba(5,7,10,.08) 24%,rgba(5,7,10,.05) 48%,rgba(5,7,10,.52) 69%,rgba(5,7,10,.94) 100%),linear-gradient(90deg,rgba(5,7,10,.77) 0%,rgba(5,7,10,.28) 40%,transparent 74%)}
 .shade:after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 67% 38%,transparent 10%,rgba(0,0,0,.16) 80%)}
 .top{position:absolute;z-index:4;top:0;left:0;right:0;height:76px;padding:0 clamp(25px,5vw,84px);display:flex;align-items:center;gap:clamp(24px,4vw,58px)}
@@ -103,7 +103,7 @@ button:focus-visible{outline:2px solid #fff;outline-offset:5px}
  </div>
 </header>
 <div class="sample">Design prototype · sample library data</div>
-<div class="row-label">Recently played</div>
+<div class="row-label" id="rowLabel">Recently played</div>
 <section class="game-row" id="gameRow" aria-label="Recently played games">
  <button class="game-tile selected" type="button" data-game="0" aria-label="Cyberpunk 2077"><img src="https://cdn.cloudflare.steamstatic.com/steam/apps/1091500/library_600x900.jpg" alt=""><span class="tile-label">CYBERPUNK 2077</span></button>
  <button class="game-tile" type="button" data-game="1" aria-label="CONTROL Ultimate Edition"><img src="https://cdn.cloudflare.steamstatic.com/steam/apps/870780/library_600x900.jpg" alt=""><span class="tile-label">CONTROL</span></button>
@@ -111,7 +111,6 @@ button:focus-visible{outline:2px solid #fff;outline-offset:5px}
  <button class="game-tile library" type="button" data-action="library" aria-label="Open Library"><span class="library-plus">+</span><span class="tile-label">GAME LIBRARY</span></button>
 </section>
 <section class="hero" aria-live="polite">
- <div class="eyebrow" id="eyebrow">Recently played · Sample</div>
  <h1 class="title" id="title">Cyberpunk 2077</h1>
  <p class="description" id="description">A story-driven, open-world action adventure set in Night City.</p>
  <div class="actions">
@@ -120,7 +119,7 @@ button:focus-visible{outline:2px solid #fff;outline-offset:5px}
  </div>
  <div class="hint"><span><i class="key">✕</i> Select</span><span><i class="key">□</i> Options</span><span><i class="key">○</i> Back</span></div>
 </section>
-<div class="bottom-right"><span>↗</span>Console</div>
+
 <div class="overlay" id="optionsOverlay" role="dialog" aria-modal="true" aria-labelledby="optionsTitle">
  <div class="sheet">
   <div class="sheet-head"><div><div class="kicker">GAME OPTIONS</div><h2 id="optionsTitle">Cyberpunk 2077</h2></div><button class="close" type="button" data-action="close" aria-label="Close">×</button></div>
@@ -153,7 +152,8 @@ let selected=0,overlay=null,returnFocus=null,artRevision=0,noticeTimer=null;
 const art=$("#art"),next=$("#artNext"),options=$("#optionsOverlay"),noticeOverlay=$("#noticeOverlay");
 function focus(el){if(el)el.focus({preventScroll:true})}
 function selectGame(i){
- selected=(i+games.length)%games.length;const game=games[selected],revision=++artRevision;
+ if(!games.length)return;
+ selected=Math.max(0,Math.min(games.length-1,i));const game=games[selected],revision=++artRevision;
  $$("[data-game]").forEach((el,n)=>el.classList.toggle("selected",n===selected));
  $("#title").textContent=game.name;$("#description").textContent=game.description;$("#optionsTitle").textContent=game.name;
  next.onload=()=>{if(revision!==artRevision)return;next.classList.add("show");setTimeout(()=>{if(revision!==artRevision)return;art.src=game.art;next.classList.remove("show")},560)};
@@ -178,25 +178,57 @@ function activate(action){
   case"remove":destination("Recently played","Removing a game requires a persisted Home/Library action from the native host.");break;
  }
 }
-$$("[data-action]").forEach(el=>el.addEventListener("click",()=>activate(el.dataset.action)));
-$$("[data-game]").forEach(el=>el.addEventListener("click",()=>{selectGame(Number(el.dataset.game));focus(el)}));
+document.addEventListener("click",e=>{
+ const gameTile=e.target.closest("[data-game]");
+ if(gameTile){selectGame(Number(gameTile.dataset.game));focus(gameTile);return}
+ const action=e.target.closest("[data-action]");
+ if(action)activate(action.dataset.action);
+});
 document.addEventListener("keydown",e=>{
- const k=e.key.toLowerCase();
+ const k=e.key.toLowerCase(),el=document.activeElement;
  if(overlay){
   if(k==="escape"||k==="backspace"||k==="o"){e.preventDefault();closeOverlay();return}
-  if(k==="arrowdown"||k==="arrowup"){const list=$$(".overlay.open button"),i=list.indexOf(document.activeElement),step=k==="arrowdown"?1:-1;list[(i+step+list.length)%list.length]?.focus();e.preventDefault()}
+  if(k==="arrowdown"||k==="arrowup"){const list=$$(".overlay.open button"),i=list.indexOf(el),step=k==="arrowdown"?1:-1;list[Math.max(0,Math.min(list.length-1,i+step))]?.focus();e.preventDefault()}
   return;
  }
- if(k==="arrowleft"||k==="arrowright"){e.preventDefault();selectGame(selected+(k==="arrowright"?1:-1));focus($$("[data-game]")[selected])}
- else if(k==="arrowdown"){e.preventDefault();focus($$("[data-action='play']")[0])}
- else if(k==="arrowup"){e.preventDefault();focus($$("[data-game]")[selected])}
- else if(k==="enter"||k===" "){if(document.activeElement?.dataset?.action){e.preventDefault();activate(document.activeElement.dataset.action)}}
- else if(k==="o"){e.preventDefault();activate("options")}
- else if(k==="escape"||k==="backspace"){e.preventDefault();showNotice("Home")}
+ const tiles=$$("[data-game]"),library=$(".game-tile.library"),nav=$$(".nav button"),actions=$$(".hero .action");
+ if(k==="o"){e.preventDefault();activate("options");return}
+ if(k==="escape"||k==="backspace"){e.preventDefault();showNotice("Home");return}
+ if(k==="arrowleft"||k==="arrowright"){
+  e.preventDefault();const step=k==="arrowright"?1:-1;
+  if(nav.includes(el)){const i=nav.indexOf(el);nav[Math.max(0,Math.min(nav.length-1,i+step))]?.focus();return}
+  if(el===library){if(step<0&&tiles.length)focus(tiles[tiles.length-1]);return}
+  const tileIndex=tiles.indexOf(el);
+  if(tileIndex>=0){
+   if(step>0&&tileIndex===tiles.length-1){focus(library);return}
+   if(step<0&&tileIndex===0)return;
+   selectGame(selected+step);focus(tiles[selected]);return;
+  }
+  const actionIndex=actions.indexOf(el);
+  if(actionIndex>=0){actions[Math.max(0,Math.min(actions.length-1,actionIndex+step))]?.focus();return}
+ }
+ if(k==="arrowup"){
+  if(tiles.includes(el)||el===library){e.preventDefault();focus(nav[0]);return}
+  if(actions.includes(el)){e.preventDefault();focus(tiles[selected]||library);return}
+ }
+ if(k==="arrowdown"){
+  if(nav.includes(el)){e.preventDefault();focus(tiles[selected]||library);return}
+  if(tiles.includes(el)){e.preventDefault();focus(actions[0]);return}
+ }
 });
 let touchStart=0;$("#gameRow").addEventListener("touchstart",e=>touchStart=e.changedTouches[0].clientX,{passive:true});
 $("#gameRow").addEventListener("touchend",e=>{const dx=e.changedTouches[0].clientX-touchStart;if(Math.abs(dx)>32)selectGame(selected+(dx<0?1:-1))},{passive:true});
-if(new URLSearchParams(location.search).has("empty")){$("#gameRow").innerHTML='<div style="color:#f3f4f6;font-size:12px;letter-spacing:.12em">NO RECENT GAMES</div><button class="game-tile library selected" type="button" data-action="library"><span class="library-plus">+</span><span class="tile-label">OPEN LIBRARY</span></button>';$("#title").textContent="Your games";$("#description").textContent="Your recently played games will appear here when available.";$$("[data-action]").at(-1)?.addEventListener("click",()=>activate("library"))}
+if(new URLSearchParams(location.search).has("empty")){
+ document.querySelector(".app").classList.add("empty-state");
+ $("#art").removeAttribute("src");
+ $("#rowLabel").textContent="RECENTLY PLAYED";
+ $(".sample").textContent="Design prototype · empty state";
+ $("#gameRow").innerHTML=`<div style="color:#dce1e8;font-size:10px;font-weight:700;letter-spacing:.14em">NO RECENT GAMES</div><button class="game-tile library selected" type="button" data-action="library" aria-label="Open Library"><span class="library-plus">+</span><span class="tile-label">OPEN LIBRARY</span></button>`;
+ $("#title").textContent="No recent games";
+ $("#description").textContent="Your recently played games will appear here when available.";
+ $(".actions").innerHTML=`<button class="action primary" type="button" data-action="library">OPEN LIBRARY →</button>`;
+ $(".hint").hidden=true;
+}
 </script>
 </body>
 </html>
