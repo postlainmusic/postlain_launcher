@@ -408,3 +408,9 @@ Android now searches the authenticated library, local apps, system actions and a
 - Recomposed `design-demo/index.html` from a lower-screen rail/dashboard-like layout into a PS5-inspired upper game row, full-bleed selected-game artwork and lower-left game action zone. Sample data and non-native destinations are explicitly identified as prototype-only.
 - Added scoped `PHD.md` maps for `docs/design/console/` and `design-demo/`, and updated the root repository map.
 - Verification: inline JavaScript syntax PASS; Cloudflare Pages deployment for commit `69cb9a7` reached deploy SUCCESS; immutable deployment returned HTTP 200; live interaction checks confirmed ELDEN RING selection, ArrowLeft navigation to CONTROL and contextual Options panel. Android build, native host binding, physical KL7 and owner Design Gate acceptance: NOT RUN / PENDING.
+
+## 2026-12-30 13:16 | Console Home focus and empty-state qualification
+- Corrected the Home state model after independent review found that the initial empty-state variant still exposed Play/Options and sample artwork. Empty state now removes game art and game-specific actions, leaving a truthful no-recent-games message and Library action.
+- Replaced cyclic game selection with a linear focus graph: Games → CONTROL/Elden Ring → Library terminal item; no unexpected wrap. Back from Library focus returns to the last game tile.
+- Updated the PS5 reference record with Sony's 2025 Home customization update and Welcome Hub evolution; decision remains to keep POSTLAIN's primary Home sparse and game-led, not copy the optional data-widget collage.
+- Verification: JavaScript syntax PASS; production deployment commit `fbbae66` reached Cloudflare deploy SUCCESS; Firecrawl browser verified linear focus, return from Library to last game, and empty state with no game tiles, Play or Options. Owner visual acceptance and native Android/TECNO KL7 validation remain PENDING.
