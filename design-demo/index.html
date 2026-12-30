@@ -43,4 +43,4 @@ $("#settings-detail").addEventListener("click",e=>{let t=e.target.closest(".togg
 function full(){if(!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>say("Dùng menu Chrome → Thêm vào màn hình chính"));else document.exitFullscreen?.()}$("#full").onclick=full;
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){if($("#quick").classList.contains("open"))$("#quick").classList.remove("open");else if($("#options-sheet").classList.contains("open"))$("#options-sheet").classList.remove("open");else go(current==="detail"?"library":current==="workspace"?"studio":"home")}if(e.key==="Enter"&&document.activeElement===document.body){let b=$$(".screen.active button")[0];if(b)b.click()}});
 home();library();settings();search("");
-</script></body></html>
+</script><script>if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});</script></body></html>
