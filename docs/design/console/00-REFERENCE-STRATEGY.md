@@ -159,7 +159,7 @@ No production Android implementation begins from a low-fidelity mockup. The Home
 
 The Home reference is the **PS5 Games Home**, not a generic launcher dashboard:
 
-1. **Top navigation:** quiet POSTLAIN identity and a compact Games / Library navigation layer. Account and system utilities remain secondary.
+1. **Top navigation:** quiet POSTLAIN identity, a small current-section label and secondary system utilities. Library is not duplicated in the header; it appears as the terminal destination of the game rail.
 2. **Game selection row:** a horizontal row in the upper portion of the screen. The focused game is unmistakable; adjacent games remain visible as context. Library is the terminal destination of this row, not a peer dashboard card.
 3. **Selected-game environment:** the selected game's genuine landscape artwork occupies the background. Its crop, contrast and tonal treatment must preserve the artwork's focal subject while keeping text readable. Artwork changes with the focused game.
 4. **Action zone:** selected-game title and one primary Play / Resume action sit in the lower-left area. Options is secondary and contextual. No mandatory Game Detail step before activation.
