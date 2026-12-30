@@ -185,7 +185,7 @@ document.addEventListener("keydown",e=>{
   if(k==="arrowdown"||k==="arrowup"){const list=$$(".overlay.open button"),i=list.indexOf(el),step=k==="arrowdown"?1:-1;list[Math.max(0,Math.min(list.length-1,i+step))]?.focus();e.preventDefault()}
   return;
  }
- const tiles=$("[data-game]"),library=$(".game-tile.library"),system=$(".system button"),actions=$(".hero .action");
+ const tiles=$$("[data-game]"),library=$(".game-tile.library"),system=$$(".system button"),actions=$$(".hero .action");
  if(k==="o"){e.preventDefault();activate("options");return}
  if(k==="escape"||k==="backspace"){e.preventDefault();showNotice("Home");return}
  if(k==="arrowleft"||k==="arrowright"){
