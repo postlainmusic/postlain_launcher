@@ -1,4 +1,4 @@
-# POSTLAIN LAUNCHER — Tầm nhìn sản phẩm
+# POSTLAIN LAUNCHER — Tầm nhì 1 sản phẩm
 
 ## Đích đến
 
@@ -39,4 +39,4 @@ POSTLAIN LAUNCHER là **hệ sinh thái trải nghiệm native đa nền tảng,
 - Chỉ POSTLAIN phát triển/phát hành Theme. Default/Free có trải nghiệm cao cấp; các Premium Signature Collections bán riêng với nghệ thuật, chuyển động và âm thanh riêng. Người dùng được tùy chỉnh và đóng góp ý kiến, không xây marketplace Theme cộng đồng.
 - Media hợp nhất Cinema/Music, giữ nguyên chất lượng gốc là ưu tiên. Productivity và Creator Intelligence Add-on là phần của hệ sinh thái dự định; mô hình trả phí cụ thể chưa chốt.
 - Alpha nội bộ -> Beta chọn lọc -> Beta công khai -> Quality Gate -> phát hành thương mại; cập nhật Stable/Beta/Experimental; người dùng tham gia cải tiến qua phản hồi/ý tưởng.
-- Tài liệu chi tiết và trạng thái phê duyệt xem [Master Blueprint](docs/MASTER_BLUEPRINT.md). Chưa có code hay benchmark được xác nhận trong repo hiện tại.
+- Tài liệu chi tiết và trạng thái phê duyệt xem [Master Progress](docs/framework/MASTER_PROGRESS.md). Chưa có code hay benchmark được xác nhận trong repo hiện tại.
