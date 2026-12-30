@@ -1,7 +1,7 @@
 {
   "schema": "postlain.startup.v1",
   "id": "postlain.startup.host1",
-  "version": 22,
+  "version": 23,
   "contract_version": 1,
   "capabilities": [
     "identity.google",
@@ -106,7 +106,7 @@
       "duration_ms": 4000
     },
     {
-      "state": "identity",
+      "state": "welcome",
       "gate": "host.identity.verified",
       "transition_in": "fade",
       "transition_out": "fade",
