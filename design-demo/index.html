@@ -159,7 +159,7 @@ document.addEventListener("keydown",e=>{
  const k=e.key.toLowerCase(),el=document.activeElement;
  if(overlay){if(k==="escape"||k==="backspace"||k==="o"){e.preventDefault();closeOverlay();return}
   if(k==="arrowdown"||k==="arrowup"){const list=$$(".overlay.open button"),i=list.indexOf(el),step=k==="arrowdown"?1:-1;focus(list[Math.max(0,Math.min(list.length-1,i+step))]);e.preventDefault()}return}
- const tiles=$(".game-tile"),actions=$(".hero .actions button"),header=$(".top button");
+ const tiles=$$(".game-tile"),actions=$$(".hero .actions button"),header=$$(".top button");
  if(k==="arrowleft"||k==="arrowright"){
   if(tiles.includes(el)){const i=tiles.indexOf(el),n=Math.max(0,Math.min(tiles.length-1,i+(k==="arrowright"?1:-1)));focus(tiles[n]);if(tiles[n].dataset.game!==undefined)selectGame(Number(tiles[n].dataset.game));e.preventDefault()}
   else if(actions.includes(el)){focus(actions[k==="arrowleft"?0:1]);e.preventDefault()}
