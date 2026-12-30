@@ -37,7 +37,7 @@ This directory contains the eleven requested design deliverables. They are desig
 ## Current research and visual review
 
 - [Research Register](12-RESEARCH-REGISTER.md): 200 Firecrawl results across ten lanes, deduplicated and screened; 120 sources selected into the register and 23 sources inspected to varying levels, with limitations recorded.
-- [Console Home — Art Direction Study 02](../../design-demo/console-home-v2.html): interactive game-first Home study, isolated from Android product code.
+- [Console Home — Art Direction Study 02](../../../design-demo/console-home-v2.html): interactive game-first Home study, isolated from Android product code.
 
 ## Review status
 
