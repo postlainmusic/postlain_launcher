@@ -73,7 +73,7 @@ button:focus-visible{outline:2px solid #fff;outline-offset:5px}
 .option em{font-style:normal;color:#b7c0cc}
 .note{font-size:9px;line-height:1.5;color:#8993a0;margin-top:16px}
 .notice-copy{font-size:11px;line-height:1.6;color:#cdd3dc}
-.empty-state .art,.empty-state .art-next{opacity:0}
+.empty-state .art,.empty-state .art-next{opacity:0}.empty-state .hero .actions{display:none}
 .empty-state .shade{background:linear-gradient(90deg,#05070ae8,#05070ac9),linear-gradient(0deg,#050608,#050608)}
 .empty-state .game-row{align-items:center}
 .rotate{display:none;position:absolute;z-index:30;inset:0;background:#080a0d;align-items:center;justify-content:center;text-align:center;padding:28px}
@@ -178,8 +178,8 @@ if(new URLSearchParams(location.search).has("empty")){
  $(".sample").textContent="Design prototype · empty state";
  $(".rail-heading").textContent="Recently played";
  $("#gameRow").innerHTML='<div style="color:#dce1e8;font-size:10px;font-weight:700;letter-spacing:.14em">NO RECENT GAMES</div><button class="game-tile library selected" type="button" data-action="library" aria-label="Open Library"><span class="library-mark">+</span><span class="tile-label">OPEN LIBRARY</span></button>';
- $("#title").textContent="No recent games";$("#description").textContent="Your recently played games will appear here when available.";
- $(".actions").innerHTML='<button class="action primary" type="button" data-action="library">OPEN LIBRARY →</button>';$(".hint").hidden=true;
+ $(".kicker").textContent="RECENTLY PLAYED";$("#title").textContent="No recent games";$("#description").textContent="Your recently played games will appear here when available.";
+ $(".hint").hidden=true;
 }
 </script>
 </body>
