@@ -159,16 +159,16 @@ document.addEventListener("keydown",e=>{
  const k=e.key.toLowerCase(),el=document.activeElement;
  if(overlay){if(k==="escape"||k==="backspace"||k==="o"){e.preventDefault();closeOverlay();return}
   if(k==="arrowdown"||k==="arrowup"){const list=$$(".overlay.open button"),i=list.indexOf(el),step=k==="arrowdown"?1:-1;focus(list[Math.max(0,Math.min(list.length-1,i+step))]);e.preventDefault()}return}
- const tiles=$$("[data-game]"),actions=$$(".hero .actions button"),header=$$(".top button"),all=[...header,...tiles,...actions];
+ const tiles=$(".game-tile"),actions=$(".hero .actions button"),header=$(".top button");
  if(k==="arrowleft"||k==="arrowright"){
-  if(tiles.includes(el)){const i=tiles.indexOf(el),n=Math.max(0,Math.min(tiles.length-1,i+(k==="arrowright"?1:-1)));focus(tiles[n]);if(n<games.length)selectGame(n);e.preventDefault()}
+  if(tiles.includes(el)){const i=tiles.indexOf(el),n=Math.max(0,Math.min(tiles.length-1,i+(k==="arrowright"?1:-1)));focus(tiles[n]);if(tiles[n].dataset.game!==undefined)selectGame(Number(tiles[n].dataset.game));e.preventDefault()}
   else if(actions.includes(el)){focus(actions[k==="arrowleft"?0:1]);e.preventDefault()}
   else if(header.includes(el)){const i=header.indexOf(el);focus(header[Math.max(0,Math.min(header.length-1,i+(k==="arrowright"?1:-1)))]);e.preventDefault()}
- }else if(k==="arrowdown"&&header.includes(el)){focus(tiles[selected]);e.preventDefault()}
+ }else if(k==="arrowdown"&&header.includes(el)){focus(tiles.find(t=>t.dataset.game===String(selected))||tiles[0]);e.preventDefault()}
  else if(k==="arrowup"&&tiles.includes(el)){focus(header[0]);e.preventDefault()}
  else if(k==="arrowdown"&&tiles.includes(el)){focus(actions[0]);e.preventDefault()}
  else if(k==="arrowup"&&actions.includes(el)){focus(tiles[selected]);e.preventDefault()}
- else if(k==="enter"||k===" "){if(el.matches("[data-game]")){selectGame(Number(el.dataset.game));e.preventDefault()}else if(el.matches("[data-action]")){activate(el.dataset.action);e.preventDefault()}}
+ else if(k==="enter"||k===" "){if(el.matches(".game-tile")){if(el.dataset.game!==undefined)selectGame(Number(el.dataset.game));else activate("library");e.preventDefault()}else if(el.matches("[data-action]")){activate(el.dataset.action);e.preventDefault()}}
  else if(k==="escape"||k==="backspace"){if(tiles.includes(el)){focus(actions[0]);e.preventDefault()}}
 });
 let touchStart=0;$("#gameRow").addEventListener("touchstart",e=>touchStart=e.changedTouches[0].clientX,{passive:true});
