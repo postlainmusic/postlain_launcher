@@ -9,7 +9,8 @@
 - `contracts/modules/`: versioned module descriptor and callbacks.
 - `sdk/cpp/`: header-only public Foundation SDK.
 - `tests/engineering_quality/`, `tools/automation/`: offline governance and regression tests.
-- `docs/`: global rules, ADRs, current context index and Group 1+2 framework source-first architecture/progress documents.
+- `docs/`: global rules, ADRs, current context index, UX contracts, Console reference/design-gate documents and Group 1+2 framework source-first architecture/progress documents.
+- `design-demo/`: isolated browser-based visual design prototypes; not Android product source and not evidence of native host integration.
 - `PLOG.md`: dated engineering history, including retired work.
 - `assets/`, `driver_build_only/`, `docs/guides/`, `VISION.md`: protected archives, not build dependencies.
 
