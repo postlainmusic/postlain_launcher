@@ -1,4 +1,4 @@
-# POSTLAIN LAUNCHER — Tầm nhì 1 sản phẩm
+# POSTLAIN LAUNCHER — Tầm nhìn sản phẩm
 
 ## Đích đến
 
