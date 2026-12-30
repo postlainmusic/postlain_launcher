@@ -71,7 +71,7 @@ profile:{step:"02 / IDENTITY",heading:"Your POSTLAIN ID.",copy:"Danh tính của
 entry:{step:"03 / READY",heading:"Your world is ready.",copy:"Console đã sẵn sàng. Nhấn xác nhận hoặc chạm để bắt đầu.",button:"ENTER CONSOLE",legal:false},
 home:{step:"04 / CONSOLE",heading:"Ready when you are.",copy:"Console Home sẽ mở tại đây. Bản preview này minh họa luồng Entry, chưa thay thế prototype Home tương tác riêng.",button:"RESTART PREVIEW",legal:false}
 };
-function render(){const v=views[screen];$("#step").textContent=v.step;$("#heading").textContent=v.heading;$("#copy").textContent=v.copy;$("#actions").innerHTML='<button class="primary" data-action="'+(screen==="welcome"?"google":screen==="profile"?"continue":screen==="entry"?"enter":"restart")+'">'+v.button+'</button>';$("#legal").style.display=v.legal?"flex":"none";$("#core").style.opacity=screen==="profile"?"0.72":"1";$("#core").style.transform=screen==="entry"?"scale(1.12)":"";
+function render(){const v=views[screen];$("#step").textContent=v.step;$("#heading").textContent=v.heading;$("#copy").textContent=v.copy;$("#actions").innerHTML='<button class="primary" data-action="'+(screen==="welcome"?"google":screen==="profile"?"continue":screen==="entry"?"enter":"restart")+'">'+v.button+'</button>'+(screen==="welcome"?'<button class="secondary" data-action="preview">PREVIEW VERIFIED STATE</button>':"");$("#legal").style.display=v.legal?"flex":"none";$("#core").style.opacity=screen==="profile"?"0.72":"1";$("#core").style.transform=screen==="entry"?"scale(1.12)":"";
 }
 function move(next){screen=next;render()}
 function dialog(title,copy){$("#noticeTitle").textContent=title;$("#noticeCopy").textContent=copy;$("#notice").classList.add("open");$("#notice button").focus()}
@@ -79,8 +79,6 @@ function close(){ $("#notice").classList.remove("open");$("#actions button").foc
 function action(a){if(a==="google")dialog("Google sign-in is not connected","Đây là prototype thị giác. Không có đăng nhập thật, không tạo tài khoản và không lưu dữ liệu. Dùng nút Preview verified state để xem bước tiếp theo.");else if(a==="continue")move("entry");else if(a==="enter")move("home");else if(a==="restart")move("welcome");else if(a==="close")close();else if(a==="terms"||a==="privacy")dialog(a==="terms"?"Điều khoản":"Quyền riêng tư","Liên kết pháp lý thật sẽ được mở từ Android host. Prototype này không điều hướng ra ngoài.")}
 document.addEventListener("click",e=>{const s=e.target.closest("[data-scenario]");if(s){scenario=s.dataset.scenario;document.querySelectorAll("[data-scenario]").forEach(b=>b.classList.toggle("active",b===s));move(scenario==="return"?"entry":"welcome");return}const a=e.target.closest("[data-action]");if(a)action(a.dataset.action)});
 document.addEventListener("keydown",e=>{if($("#notice").classList.contains("open")){if(e.key==="Escape"||e.key.toLowerCase()==="o"){close();e.preventDefault()}return}if(e.key==="Enter"||e.key===" "){action($("#actions button").dataset.action);e.preventDefault()}if(e.key==="Escape"||e.key.toLowerCase()==="o"){if(screen!=="welcome")move(screen==="home"?"entry":"welcome");e.preventDefault()}});
-const observer=new MutationObserver(()=>{const v=$("#actions button");if(screen==="welcome"){const extra=document.createElement("button");extra.className="secondary";extra.textContent="PREVIEW VERIFIED STATE";extra.dataset.action="preview";$("#actions").append(extra);}});
-observer.observe($("#actions"),{childList:true});
 document.addEventListener("click",e=>{if(e.target.closest('[data-action="preview"]'))move("profile")});
 render();
 </script>
