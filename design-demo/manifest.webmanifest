@@ -1,1 +1,1 @@
-{"name":"POSTLAIN Launcher Design Lab","short_name":"POSTLAIN","start_url":"./","scope":"./","display":"standalone","orientation":"any","background_color":"#070a12","theme_color":"#070a12","icons":[{"src":"./icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]}
+{"name":"POSTLAIN Console Design Review","short_name":"POSTLAIN","start_url":"./","scope":"./","display":"standalone","orientation":"landscape","background_color":"#060a12","theme_color":"#060a12","icons":[{"src":"./icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]}
