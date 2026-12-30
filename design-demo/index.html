@@ -150,7 +150,7 @@ const games=[
 {name:"God of War",art:"https://cdn.cloudflare.steamstatic.com/steam/apps/1593500/library_hero.jpg",description:"A journey through the Norse realms with Kratos and Atreus."},
 {name:"Ghost of Tsushima",art:"https://cdn.cloudflare.steamstatic.com/steam/apps/2215430/library_hero.jpg",description:"Become the Ghost and fight for the island of Tsushima."}
 ];
-const $=s=>document.querySelector(s),$=s=>[...document.querySelectorAll(s)];
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 let selected=0,overlay=null,returnFocus=null,revision=0,toastTimer=0;
 const backdrop=$("#backdrop"),next=$("#backdropNext"),options=$("#optionsOverlay"),toast=$("#toast");
 function focus(el){if(el)el.focus({preventScroll:true})}
@@ -249,7 +249,7 @@ document.addEventListener("keydown",e=>{
  }
 });
 let touchX=0;$("#rail").addEventListener("touchstart",e=>touchX=e.changedTouches[0].clientX,{passive:true});
-$("#rail").addEventListener("touchend",e=>{const dx=e.changedTouches[0].clientX-touchX;if(Math.abs(dx)>34&&$("[data-game]").length){const n=Math.max(0,Math.min(games.length-1,selected+(dx<0?1:-1)));selectGame(n);focus($("[data-game]")[n])}},{passive:true});
+$("#rail").addEventListener("touchend",e=>{const dx=e.changedTouches[0].clientX-touchX;if(Math.abs(dx)>34&&$$("[data-game]").length){const n=Math.max(0,Math.min(games.length-1,selected+(dx<0?1:-1)));selectGame(n);focus($("[data-game]")[n])}},{passive:true});
 if(new URLSearchParams(location.search).has("empty")){
  $("#app").classList.add("empty");$("#eyebrow").textContent="YOUR LIBRARY";
  $("#gameTitle").textContent="Your next game starts here.";

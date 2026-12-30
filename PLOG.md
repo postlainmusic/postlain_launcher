@@ -1,3 +1,6 @@
+## 2026-12-30 | Console Home embedded-script correction
+Fixed the HTML embedding step so the `$$` query-all helper is preserved in the actual document (not collapsed by replacement-string token handling). The embedded script itself now passes JavaScript compilation and includes the empty-state swipe guard. Cloudflare deployment and browser interaction re-check pending.
+
 ## 2026-12-30 | Console Home interaction script correction
 Corrected the selector helper declaration and guarded rail swipe handling when the empty state removes all game tiles. The exact committed Home script compiles successfully with a JavaScript parser; browser/device interaction verification remains pending.
 
