@@ -78,17 +78,31 @@ public final class LauncherJourney extends Instrumentation {
                 throw new AssertionError("Unexpected downscale on "+name+": "+rw+"x"+rh+" of "+w+"x"+h);
             return rw+"x"+rh+" of "+w+"x"+h;
         });
-        Bitmap shot=getUiAutomation().takeScreenshot();
-        if(shot==null)throw new AssertionError("No screenshot on "+name);
+        long deadline=SystemClock.uptimeMillis()+5000L;
+        Bitmap shot=null;
+        int w=0,h=0;
+        for(;;){
+            if(shot!=null){shot.recycle();shot=null;}
+            shot=getUiAutomation().takeScreenshot();
+            if(shot!=null){
+                w=shot.getWidth();h=shot.getHeight();
+                if(w<128||h<128||("personal".equals(name)&&h<=w)||("console".equals(name)&&w<=h)){
+                    shot.recycle();
+                    throw new AssertionError("Unexpected screenshot dimensions on "+name+": "+w+"x"+h);
+                }
+                // Reject blank/solid frames without enforcing a color palette or image fixture.
+                java.util.HashSet<Integer> colors=new java.util.HashSet<>();
+                for(int y=1;y<20;y++)for(int x=1;x<20;x++)
+                    colors.add(shot.getPixel(w*x/20,h*y/20)&0x00f0f0f0);
+                if(colors.size()>=4)break;
+            }
+            if(SystemClock.uptimeMillis()>=deadline){
+                if(shot!=null)shot.recycle();
+                throw new AssertionError(shot==null?"No screenshot on "+name:"Blank screenshot on "+name);
+            }
+            SystemClock.sleep(100);
+        }
         try{
-            int w=shot.getWidth(),h=shot.getHeight();
-            if(w<128||h<128||("personal".equals(name)&&h<=w)||("console".equals(name)&&w<=h))
-                throw new AssertionError("Unexpected screenshot dimensions on "+name+": "+w+"x"+h);
-            // Reject blank/solid frames without enforcing a color palette or image fixture.
-            java.util.HashSet<Integer> colors=new java.util.HashSet<>();
-            for(int y=1;y<20;y++)for(int x=1;x<20;x++)
-                colors.add(shot.getPixel(w*x/20,h*y/20)&0x00f0f0f0);
-            if(colors.size()<4)throw new AssertionError("Blank screenshot on "+name);
             File directory=activity.getExternalFilesDir(null);
             if(directory==null)throw new AssertionError("Screenshot directory unavailable on "+name);
             File evidence=new File(directory,name+".png");

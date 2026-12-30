@@ -395,19 +395,6 @@ jobs:
             ~/.android/adb*
           key: avd-api34-google_apis-x86_64-pixel_6-v1
 
-      - name: Create AVD and generate snapshot for caching
-        if: steps.avd-cache.outputs.cache-hit != 'true'
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 34
-          arch: x86_64
-          target: google_apis
-          profile: pixel_6
-          force-avd-creation: false
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          disable-animations: false
-          script: echo "AVD snapshot generated for caching."
-
       - name: Run emulator qualification
         uses: reactivecircus/android-emulator-runner@v2
         with:
