@@ -348,6 +348,9 @@ jobs:
           ACT=com.postlain.launcher/.PostlainActivity
           adb wait-for-device
           adb shell input keyevent 82 || true
+          # A restored AVD snapshot may hold apps from a previous run (prod-signed); start clean.
+          adb uninstall "$PKG" || true
+          adb uninstall com.postlain.qualification || true
           adb install -r /tmp/foundation.apk
           adb shell svc wifi disable || true
           adb shell svc data disable || true
