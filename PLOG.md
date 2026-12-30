@@ -414,3 +414,10 @@ Android now searches the authenticated library, local apps, system actions and a
 - Replaced cyclic game selection with a linear focus graph: Games → CONTROL/Elden Ring → Library terminal item; no unexpected wrap. Back from Library focus returns to the last game tile.
 - Updated the PS5 reference record with Sony's 2025 Home customization update and Welcome Hub evolution; decision remains to keep POSTLAIN's primary Home sparse and game-led, not copy the optional data-widget collage.
 - Verification: JavaScript syntax PASS; production deployment commit `fbbae66` reached Cloudflare deploy SUCCESS; Firecrawl browser verified linear focus, return from Library to last game, and empty state with no game tiles, Play or Options. Owner visual acceptance and native Android/TECNO KL7 validation remain PENDING.
+
+## 2026-12-30 13:18 | Console Home navigation consolidation
+- Removed the duplicate Library header tab. The Library entry now exists only as the terminal item in the Recently Played rail, matching the canonical Console Home semantic contract.
+- Reworked the header focus path to Search → Settings → Profile; vertical navigation returns to the selected game. Game rail remains linear and non-wrapping.
+- Updated the Home design gate contract and scoped prototype map to preserve this single-entry rule.
+- Verification: inline JavaScript syntax PASS; production Cloudflare deployment for source commit `77b596f` reached deploy SUCCESS. Live Firecrawl browser verified the header contents, header focus movement, return to selected game, and terminal Library focus. Latest empty-state check passed on the preceding source revision; the subsequent changes only consolidated header/focus navigation.
+- Owner visual acceptance, Android/native host integration and TECNO KL7 validation remain PENDING.
