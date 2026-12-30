@@ -1,223 +1,202 @@
 <!doctype html>
-<html lang="vi">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#08090d">
-<title>POSTLAIN · Console Home</title>
+<meta name="theme-color" content="#08090b">
+<title>POSTLAIN · Console Home Design Gate</title>
 <style>
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
-:root{color-scheme:dark;--white:#f5f6f8;--muted:#b5bac5;--soft:#858d9b;--line:#ffffff25;--blue:#b8d6ff;--ease:cubic-bezier(.2,.72,.16,1)}
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+:root{color-scheme:dark;--ink:#f4f5f7;--muted:#b9bdc5;--dim:#858b95;--line:#ffffff30;--ease:cubic-bezier(.2,.72,.16,1)}
 *{box-sizing:border-box}
-html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#08090d;color:var(--white);font-family:Manrope,"Segoe UI",sans-serif}
+html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#08090b;color:var(--ink);font-family:Manrope,Arial,sans-serif}
 button{font:inherit;color:inherit;border:0;cursor:pointer}
-button:focus-visible{outline:2px solid #fff;outline-offset:4px}
-.app{position:relative;width:100%;height:100dvh;min-height:320px;overflow:hidden;background:#08090d;isolation:isolate}
-.art,.art-next{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 38%;z-index:-4;opacity:1;transition:opacity .55s var(--ease),transform 1.2s var(--ease);transform:scale(1.025)}
-.art-next{opacity:0;z-index:-3}
-.art-next.show{opacity:1}
-.shade{position:absolute;inset:0;z-index:-2;background:linear-gradient(90deg,rgba(5,7,11,.94) 0%,rgba(5,7,11,.78) 23%,rgba(5,7,11,.24) 57%,rgba(5,7,11,.18) 100%),linear-gradient(0deg,rgba(5,7,11,.96) 0%,rgba(5,7,11,.42) 26%,transparent 63%),linear-gradient(180deg,rgba(5,7,11,.54) 0%,transparent 22%);pointer-events:none}
-.shade:after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 72% 42%,transparent 12%,rgba(0,0,0,.16) 72%);pointer-events:none}
-.top{position:absolute;z-index:3;top:0;left:0;right:0;height:82px;padding:0 clamp(24px,5vw,82px);display:flex;align-items:center;gap:clamp(22px,4vw,62px)}
-.brand{display:flex;align-items:baseline;gap:12px;white-space:nowrap}
-.brand strong{font-size:18px;font-weight:800;letter-spacing:.24em}
-.brand span{font-size:9px;letter-spacing:.2em;color:#b8bdc8;font-weight:700}
-.tabs{display:flex;align-items:center;gap:28px;height:100%}
-.tab{height:100%;position:relative;background:none;color:#aeb4bf;font-size:12px;font-weight:650;padding:0 2px;transition:color .2s}
-.tab.active{color:#fff}
-.tab.active:after{content:"";position:absolute;bottom:17px;left:0;right:0;height:2px;background:#f4f6fa;border-radius:2px;box-shadow:0 0 14px #d8e8ff80}
-.system{margin-left:auto;display:flex;align-items:center;gap:9px}
-.system button{width:39px;height:39px;border-radius:50%;background:#10131a4a;border:1px solid #ffffff20;display:grid;place-items:center;color:#e8ebf0;transition:background .2s,border-color .2s}
-.system button:hover{background:#ffffff20;border-color:#ffffff55}
-.system svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.avatar{font-size:11px;font-weight:700;letter-spacing:.03em}
-.content{position:absolute;left:clamp(24px,7.3vw,118px);top:24%;width:min(520px,45vw);z-index:2;animation:contentIn .65s var(--ease)}
-@keyframes contentIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
-.eyebrow{display:flex;align-items:center;gap:12px;color:#d4d7de;font-size:10px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;margin-bottom:17px}
-.eyebrow:before{content:"";height:1px;width:27px;background:#dce5f1}
-.game-title{font-size:clamp(40px,5.5vw,78px);font-weight:800;letter-spacing:-.075em;line-height:.91;margin:0 0 18px;text-wrap:balance;text-shadow:0 4px 32px #0008}
-.game-title.control{font-size:clamp(45px,6.4vw,88px);letter-spacing:-.095em}
-.description{max-width:380px;margin:0;color:#d3d5da;font-size:13px;line-height:1.65;text-shadow:0 2px 16px #0009}
-.actions{display:flex;align-items:center;gap:11px;margin-top:25px}
-.action{height:47px;padding:0 23px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;gap:11px;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;transition:transform .2s,background .2s,border-color .2s}
-.action.primary{background:#f1f3f6;color:#11151c;min-width:142px}
-.action.primary:hover{background:#fff;transform:translateY(-2px)}
-.action.secondary{background:#0c1017a6;border:1px solid #ffffff42;color:#f3f4f7;min-width:120px}
-.action.secondary:hover{background:#ffffff20;border-color:#ffffff80}
-.action svg{width:15px;height:15px;fill:currentColor}
-.key{font-family:inherit;display:inline-grid;place-items:center;width:20px;height:20px;border:1px solid #ffffff55;border-radius:50%;font-size:9px;letter-spacing:0}
-.rail-wrap{position:absolute;z-index:3;left:clamp(24px,7.3vw,118px);right:clamp(24px,5vw,82px);bottom:clamp(27px,6.5vh,70px)}
-.rail-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:15px}
-.rail-title{font-size:10px;font-weight:750;letter-spacing:.2em;text-transform:uppercase;color:#e4e6eb}
-.rail-help{font-size:10px;color:#a7acb7;letter-spacing:.04em}
-.rail{display:flex;align-items:center;gap:12px;min-height:130px}
-.tile{position:relative;flex:0 0 clamp(72px,7.3vw,106px);height:clamp(100px,10.5vw,145px);border-radius:5px;overflow:hidden;padding:0;background:#141922;border:1px solid #ffffff20;opacity:.76;transform:scale(.94);transition:transform .32s var(--ease),opacity .25s,border-color .25s,box-shadow .25s}
-.tile img{width:100%;height:100%;object-fit:cover;display:block;filter:saturate(.88);transition:filter .3s,transform .45s}
-.tile:after{content:"";position:absolute;inset:35% 0 0;background:linear-gradient(0deg,#08090dd9,transparent);pointer-events:none}
-.tile .tile-name{position:absolute;z-index:1;bottom:9px;left:8px;right:8px;text-align:left;font-size:8px;font-weight:800;letter-spacing:.05em;line-height:1.25;text-shadow:0 2px 8px #000}
-.tile.selected{opacity:1;transform:translateY(-8px) scale(1);border:2px solid #f2f5fa;box-shadow:0 8px 32px #0009,0 0 0 1px #ffffff55}
-.tile.selected img{filter:saturate(1.08);transform:scale(1.04)}
-.tile:focus-visible{outline:2px solid #fff;outline-offset:4px}
-.tile.library{flex-basis:clamp(92px,9vw,128px);height:clamp(100px,10.5vw,145px);background:linear-gradient(145deg,#202630,#10141c);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;border-style:dashed}
-.tile.library:after{display:none}
-.library-icon{width:26px;height:26px;display:grid;place-items:center;border:1px solid #ffffff55;border-radius:50%;font-size:18px;font-weight:300}
-.tile.library .tile-name{position:static;text-align:center;font-size:9px;letter-spacing:.15em}
-.tile.library.selected{background:linear-gradient(145deg,#333b48,#141a24)}
-.rail-divider{width:1px;height:72px;background:#ffffff35;margin:0 5px;flex:none}
-.index{font-size:10px;color:#d0d3db;letter-spacing:.12em;min-width:48px;text-align:right;margin-left:auto;align-self:flex-end;padding-bottom:5px}
-.footer{position:absolute;left:clamp(24px,5vw,82px);right:clamp(24px,5vw,82px);bottom:15px;z-index:2;display:flex;justify-content:space-between;align-items:center;color:#8e95a1;font-size:9px;letter-spacing:.07em;pointer-events:none}
-.footer span:last-child{color:#b0b6c1}
-.overlay{position:absolute;inset:0;z-index:10;background:#03050ac9;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);display:flex;align-items:center;justify-content:center;padding:24px;opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}
+button:focus-visible{outline:2px solid #fff;outline-offset:5px}
+.app{position:relative;width:100%;height:100dvh;min-height:320px;overflow:hidden;isolation:isolate;background:#08090b}
+.art,.art-next{position:absolute;z-index:-4;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 40%;transform:scale(1.025);transition:opacity .55s var(--ease),transform 1.4s var(--ease)}
+.art-next{z-index:-3;opacity:0}.art-next.show{opacity:1}
+.shade{position:absolute;z-index:-2;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(5,7,10,.65) 0%,rgba(5,7,10,.08) 24%,rgba(5,7,10,.05) 48%,rgba(5,7,10,.52) 69%,rgba(5,7,10,.94) 100%),linear-gradient(90deg,rgba(5,7,10,.77) 0%,rgba(5,7,10,.28) 40%,transparent 74%)}
+.shade:after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 67% 38%,transparent 10%,rgba(0,0,0,.16) 80%)}
+.top{position:absolute;z-index:4;top:0;left:0;right:0;height:76px;padding:0 clamp(25px,5vw,84px);display:flex;align-items:center;gap:clamp(24px,4vw,58px)}
+.brand{font-size:17px;font-weight:800;letter-spacing:.25em;white-space:nowrap}
+.nav{display:flex;align-items:center;gap:26px;height:100%}
+.nav button{height:100%;padding:0 2px;position:relative;background:none;color:#b8bdc7;font-size:11px;font-weight:750;letter-spacing:.15em;text-transform:uppercase}
+.nav button.active{color:#fff}
+.nav button.active:after{content:"";position:absolute;left:0;right:0;bottom:15px;height:2px;background:#f3f5f8}
+.system{margin-left:auto;display:flex;align-items:center;gap:20px}
+.system button{background:none;color:#e4e6eb;font-size:9px;letter-spacing:.14em;font-weight:750;padding:10px 0;opacity:.86}
+.system button:hover{opacity:1}
+.system .avatar{width:30px;height:30px;border:1px solid #ffffff70;border-radius:50%;display:grid;place-items:center;font-size:9px;letter-spacing:0}
+.sample{position:absolute;right:clamp(25px,5vw,84px);top:84px;z-index:4;color:#e6e8ec99;font-size:8px;font-weight:700;letter-spacing:.19em;text-transform:uppercase}
+.game-row{position:absolute;z-index:3;top:clamp(102px,16vh,166px);left:clamp(25px,7.2vw,116px);right:clamp(25px,5vw,84px);display:flex;align-items:center;gap:clamp(10px,1.15vw,17px);height:clamp(118px,18vw,186px)}
+.game-tile{position:relative;flex:0 0 clamp(72px,8vw,112px);height:clamp(102px,11.5vw,158px);padding:0;border-radius:3px;overflow:visible;background:#15171b;opacity:.78;transform:scale(.92);transition:transform .32s var(--ease),opacity .25s,filter .25s}
+.game-tile img{width:100%;height:100%;display:block;object-fit:cover;object-position:center;border-radius:3px;box-shadow:0 8px 24px #0008;filter:saturate(.82) brightness(.88);transition:filter .3s,box-shadow .3s}
+.game-tile:after{content:"";position:absolute;inset:0;border:1px solid #ffffff22;border-radius:3px;pointer-events:none}
+.game-tile.selected{opacity:1;transform:translateY(-7px) scale(1.08);z-index:2}
+.game-tile.selected img{filter:saturate(1) brightness(1);box-shadow:0 15px 38px #000b,0 0 0 2px #f4f6f9}
+.game-tile.selected:after{border:2px solid #f4f6f9}
+.game-tile .tile-label{position:absolute;left:0;right:0;top:calc(100% + 12px);font-size:8px;font-weight:800;letter-spacing:.13em;text-align:center;white-space:nowrap;opacity:0;transition:opacity .2s;color:#fff;text-shadow:0 2px 8px #000}
+.game-tile.selected .tile-label{opacity:1}
+.game-tile.library{height:clamp(102px,11.5vw,158px);background:#11151a;border:1px solid #ffffff36;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:9px;opacity:.88}
+.game-tile.library:after{display:none}
+.library-plus{font-size:29px;font-weight:300;color:#dce1e8;line-height:1}
+.game-tile.library .tile-label{position:static;opacity:1;font-size:8px;color:#cbd0d8}
+.game-tile.library.selected{background:#242a33}
+.row-label{position:absolute;left:clamp(25px,7.2vw,116px);top:calc(clamp(102px,16vh,166px) - 26px);z-index:3;font-size:8px;font-weight:800;letter-spacing:.2em;color:#e5e7ebc9;text-transform:uppercase}
+.hero{position:absolute;z-index:2;left:clamp(25px,7.2vw,116px);bottom:clamp(54px,10vh,104px);width:min(620px,55vw);animation:arrive .6s var(--ease)}
+@keyframes arrive{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.eyebrow{font-size:9px;font-weight:800;letter-spacing:.2em;color:#d0d4db;margin-bottom:13px;text-transform:uppercase}
+.title{margin:0 0 12px;font-size:clamp(42px,5.4vw,76px);font-weight:800;letter-spacing:-.075em;line-height:.92;text-shadow:0 3px 30px #0008}
+.description{max-width:430px;margin:0;color:#d6d9df;font-size:12px;line-height:1.6;text-shadow:0 2px 14px #000a}
+.actions{display:flex;align-items:center;gap:10px;margin-top:23px}
+.action{height:44px;padding:0 22px;display:inline-flex;align-items:center;justify-content:center;gap:12px;border-radius:3px;font-size:10px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;transition:transform .18s,background .2s,border-color .2s}
+.action:active{transform:scale(.98)}
+.action.primary{min-width:140px;background:#f3f4f6;color:#101216}
+.action.primary:hover{background:#fff}
+.action.secondary{min-width:112px;background:#0b0d11a8;border:1px solid #ffffff4a;color:#f4f5f7}
+.action.secondary:hover{background:#ffffff20;border-color:#ffffff90}
+.hint{margin-top:17px;display:flex;align-items:center;gap:16px;color:#c0c5ce;font-size:8px;font-weight:700;letter-spacing:.13em;text-transform:uppercase}
+.hint span{display:flex;align-items:center;gap:6px}
+.key{width:17px;height:17px;border:1px solid #ffffff70;border-radius:50%;display:grid;place-items:center;font-size:8px;letter-spacing:0}
+.bottom-right{position:absolute;right:clamp(25px,5vw,84px);bottom:27px;z-index:4;color:#ffffff9c;font-size:8px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+.bottom-right span{border:1px solid #ffffff35;border-radius:50%;width:22px;height:22px;display:inline-grid;place-items:center;margin-right:7px;font-size:11px}
+.overlay{position:absolute;z-index:12;inset:0;background:#030508b8;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);display:flex;align-items:center;justify-content:center;padding:24px;opacity:0;visibility:hidden;transition:opacity .22s,visibility .22s}
 .overlay.open{opacity:1;visibility:visible}
-.sheet{width:min(680px,92vw);background:linear-gradient(145deg,#202733f2,#0d1119f7);border:1px solid #ffffff2b;border-radius:10px;padding:27px 30px 25px;box-shadow:0 24px 90px #000b;transform:translateY(12px);transition:transform .28s var(--ease)}
+.sheet{width:min(500px,90vw);padding:25px 27px 23px;background:linear-gradient(145deg,#20252d,#0d1015);border:1px solid #ffffff35;box-shadow:0 24px 80px #000b;transform:translateY(9px);transition:transform .25s var(--ease)}
 .overlay.open .sheet{transform:none}
-.sheet-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
-.sheet-kicker{font-size:9px;letter-spacing:.2em;color:#aab3c1;font-weight:750}
-.sheet h2{margin:0;font-size:27px;letter-spacing:-.05em}
-.close{width:34px;height:34px;border-radius:50%;background:#ffffff10;border:1px solid #ffffff22;font-size:18px;color:#dfe4ec}
-.option-list{display:grid;gap:7px}
-.option{display:flex;align-items:center;justify-content:space-between;gap:18px;text-align:left;padding:14px 15px;border-radius:5px;background:#ffffff08;border:1px solid transparent;transition:background .2s,border-color .2s}
-.option:hover,.option.active{background:#ffffff12;border-color:#ffffff35}
-.option strong{display:block;font-size:12px}
-.option small{display:block;margin-top:4px;color:#9fa8b5;font-size:10px}
-.option em{font-style:normal;color:#aeb8c6;font-size:10px}
-.quick-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.quick-card{min-height:96px;padding:16px;text-align:left;border-radius:6px;background:#ffffff0a;border:1px solid #ffffff1b}
-.quick-card:hover,.quick-card.active{background:#ffffff16;border-color:#ffffff50}
-.quick-card b{display:block;font-size:12px;margin:10px 0 3px}
-.quick-card small{font-size:10px;color:#9fa8b5}
-.quick-symbol{font-size:17px;color:#e6ebf4}
-.sheet-note{font-size:10px;color:#8e98a7;margin-top:18px}
-.toast{position:absolute;z-index:20;bottom:24px;left:50%;transform:translate(-50%,12px);padding:11px 17px;border-radius:5px;background:#eef2f8;color:#111722;font-size:11px;font-weight:700;opacity:0;pointer-events:none;transition:.22s;white-space:nowrap}
-.toast.show{opacity:1;transform:translate(-50%,0)}
-.rotate{display:none;position:absolute;z-index:30;inset:0;background:#090c12;align-items:center;justify-content:center;text-align:center;padding:30px}
-.rotate div{max-width:280px}.rotate b{font-size:18px}.rotate p{font-size:12px;color:#aab2c0;line-height:1.6}
-@media(max-width:760px){.top{height:62px;padding:0 20px;gap:20px}.brand strong{font-size:14px}.brand span{display:none}.tabs{gap:17px}.tab{font-size:10px}.system button{width:34px;height:34px}.content{left:6vw;top:19%;width:57vw}.game-title{font-size:clamp(34px,7vw,55px)}.description{font-size:11px;max-width:290px}.rail-wrap{left:6vw;right:6vw;bottom:7vh}.rail{gap:9px}.tile{flex-basis:clamp(62px,10vw,78px);height:clamp(90px,14vw,110px)}.tile.library{flex-basis:88px;height:110px}.rail-help{display:none}.footer{display:none}}
+.sheet-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:19px}
+.kicker{font-size:8px;letter-spacing:.2em;font-weight:800;color:#aab2bd;margin-bottom:7px}
+.sheet h2{font-size:24px;letter-spacing:-.06em;margin:0}
+.close{background:none;color:#e4e7ed;font-size:22px;line-height:1;padding:0 4px}
+.option-list{display:grid;gap:5px}
+.option{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;padding:13px 14px;background:#ffffff08;border:1px solid transparent}
+.option:hover,.option:focus-visible{background:#ffffff14;border-color:#ffffff50}
+.option strong{font-size:11px;display:block}
+.option small{display:block;color:#a6aebb;font-size:9px;margin-top:4px}
+.option em{font-style:normal;color:#b7c0cc}
+.note{font-size:9px;line-height:1.5;color:#8993a0;margin-top:16px}
+.notice{position:absolute;z-index:15;left:50%;bottom:24px;transform:translate(-50%,12px);opacity:0;pointer-events:none;background:#f1f3f6;color:#11151b;padding:10px 16px;font-size:10px;font-weight:700;transition:.2s;white-space:nowrap}
+.notice.show{opacity:1;transform:translate(-50%,0)}
+.rotate{display:none;position:absolute;z-index:30;inset:0;background:#080a0d;align-items:center;justify-content:center;text-align:center;padding:28px}
+.rotate strong{font-size:18px}.rotate p{max-width:260px;color:#aab1bc;font-size:11px;line-height:1.6}
+@media(max-width:760px){.top{height:55px;padding:0 20px;gap:20px}.brand{font-size:13px}.nav{gap:18px}.nav button{font-size:9px}.system{gap:13px}.sample{top:60px;right:20px;font-size:7px}.row-label{left:6vw}.game-row{left:6vw;right:6vw;top:88px;height:100px;gap:9px}.game-tile{flex-basis:clamp(58px,9vw,76px);height:clamp(82px,12vw,102px)}.game-tile.library{height:clamp(82px,12vw,102px)}.hero{left:6vw;bottom:48px;width:65vw}.title{font-size:clamp(34px,6vw,50px)}.description{font-size:10px;max-width:300px}.actions{margin-top:14px}.action{height:37px;padding:0 17px}.hint{margin-top:10px}.bottom-right{right:20px;bottom:17px}}
 @media(max-width:560px) and (orientation:portrait){.rotate{display:flex}}
-@media(max-height:500px){.top{height:55px}.content{top:17%;width:45vw}.eyebrow{margin-bottom:10px;font-size:8px}.game-title{font-size:clamp(34px,5vw,58px);margin-bottom:10px}.description{font-size:10px;line-height:1.45}.actions{margin-top:14px}.action{height:39px}.rail-wrap{bottom:24px}.rail-head{margin-bottom:8px}.tile{height:86px;flex-basis:68px}.tile.library{height:86px;flex-basis:85px}.rail{min-height:90px}.footer{display:none}}
-@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media(max-height:500px){.top{height:47px}.brand{font-size:12px}.nav button.active:after{bottom:8px}.sample{top:50px}.row-label{top:59px;font-size:7px}.game-row{top:78px;height:78px;gap:7px}.game-tile{flex-basis:clamp(48px,8vw,65px);height:72px}.game-tile.library{height:72px}.game-tile .tile-label{top:calc(100% + 7px);font-size:6px}.hero{bottom:35px;width:58vw}.eyebrow{font-size:7px;margin-bottom:7px}.title{font-size:clamp(29px,4.5vw,42px);margin-bottom:7px}.description{font-size:8px;max-width:270px;line-height:1.4}.actions{margin-top:10px}.action{height:31px;font-size:8px;padding:0 14px}.hint{display:none}.bottom-right{bottom:13px;font-size:7px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<main class="app" id="app" aria-label="POSTLAIN Console Home">
+<main class="app" aria-label="POSTLAIN Console Home design prototype">
 <img class="art" id="art" alt="" src="https://cdn.cloudflare.steamstatic.com/steam/apps/1091500/library_hero.jpg">
 <img class="art-next" id="artNext" alt="">
 <div class="shade"></div>
 <header class="top">
-  <div class="brand"><strong>POSTLAIN</strong><span>CONSOLE</span></div>
-  <nav class="tabs" aria-label="Console navigation">
-    <button class="tab active" type="button" data-focus="nav" data-action="home">Games</button>
-    <button class="tab" type="button" data-focus="nav" data-action="library">Library</button>
-  </nav>
-  <div class="system">
-    <button type="button" aria-label="Search" data-action="search"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.2"/><path d="m15.5 15.5 4.2 4.2"/></svg></button>
-    <button type="button" aria-label="Quick menu" data-action="quick"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-    <button type="button" aria-label="Profile" data-action="profile" class="avatar">PL</button>
-  </div>
+ <div class="brand">POSTLAIN</div>
+ <nav class="nav" aria-label="Console navigation">
+  <button class="active" type="button" data-action="home">Games</button>
+  <button type="button" data-action="library">Library</button>
+ </nav>
+ <div class="system">
+  <button type="button" data-action="search">SEARCH</button>
+  <button type="button" data-action="settings">SETTINGS</button>
+  <button class="avatar" type="button" data-action="profile" aria-label="Profile">PL</button>
+ </div>
 </header>
-<section class="content" id="hero">
-  <div class="eyebrow" id="eyebrow">Recently played</div>
-  <h1 class="game-title" id="gameTitle">Cyberpunk<br>2077</h1>
-  <p class="description" id="description">Night City never sleeps. Step into a world built on power, style and survival.</p>
-  <div class="actions">
-    <button class="action primary" type="button" data-action="play"><svg viewBox="0 0 20 20"><path d="M5 3.5 16 10 5 16.5z"/></svg><span>Play</span></button>
-    <button class="action secondary" type="button" data-action="options"><span class="key">⋯</span><span>Options</span></button>
-  </div>
+<div class="sample">Design prototype · sample library data</div>
+<div class="row-label">Recently played</div>
+<section class="game-row" id="gameRow" aria-label="Recently played games">
+ <button class="game-tile selected" type="button" data-game="0" aria-label="Cyberpunk 2077"><img src="https://cdn.cloudflare.steamstatic.com/steam/apps/1091500/library_600x900.jpg" alt=""><span class="tile-label">CYBERPUNK 2077</span></button>
+ <button class="game-tile" type="button" data-game="1" aria-label="CONTROL Ultimate Edition"><img src="https://cdn.cloudflare.steamstatic.com/steam/apps/870780/library_600x900.jpg" alt=""><span class="tile-label">CONTROL</span></button>
+ <button class="game-tile" type="button" data-game="2" aria-label="ELDEN RING"><img src="https://cdn.cloudflare.steamstatic.com/steam/apps/1245620/library_600x900.jpg" alt=""><span class="tile-label">ELDEN RING</span></button>
+ <button class="game-tile library" type="button" data-action="library" aria-label="Open Library"><span class="library-plus">+</span><span class="tile-label">GAME LIBRARY</span></button>
 </section>
-<section class="rail-wrap" aria-label="Recently played games">
-  <div class="rail-head"><div class="rail-title">Recently played</div><div class="rail-help">D-pad to navigate&nbsp;&nbsp; · &nbsp;&nbsp;✕ Select&nbsp;&nbsp; · &nbsp;&nbsp;□ Options</div></div>
-  <div class="rail" id="rail">
-    <button class="tile selected" type="button" data-game="0" data-focus="rail" aria-label="Cyberpunk 2077"><img src="https://cdn.cloudflare.steamstatic.com/steam/apps/1091500/library_600x900.jpg" alt=""><span class="tile-name">CYBERPUNK 2077</span></button>
-    <button class="tile" type="button" data-game="1" data-focus="rail" aria-label="CONTROL Ultimate Edition"><img src="https://cdn.cloudflare.steamstatic.com/steam/apps/870780/library_hero.jpg" alt=""><span class="tile-name">CONTROL</span></button>
-    <button class="tile" type="button" data-game="2" data-focus="rail" aria-label="ELDEN RING"><img src="https://cdn.cloudflare.steamstatic.com/steam/apps/1245620/library_hero.jpg" alt=""><span class="tile-name">ELDEN RING</span></button>
-    <div class="rail-divider" aria-hidden="true"></div>
-    <button class="tile library" type="button" data-action="library" data-focus="rail" aria-label="Open Library"><span class="library-icon">+</span><span class="tile-name">GAME LIBRARY</span></button>
-    <div class="index" id="index">01 / 03</div>
-  </div>
+<section class="hero" aria-live="polite">
+ <div class="eyebrow" id="eyebrow">Recently played · Sample</div>
+ <h1 class="title" id="title">Cyberpunk 2077</h1>
+ <p class="description" id="description">A story-driven, open-world action adventure set in Night City.</p>
+ <div class="actions">
+  <button class="action primary" type="button" data-action="play">PLAY <span aria-hidden="true">→</span></button>
+  <button class="action secondary" type="button" data-action="options">OPTIONS</button>
+ </div>
+ <div class="hint"><span><i class="key">✕</i> Select</span><span><i class="key">□</i> Options</span><span><i class="key">○</i> Back</span></div>
 </section>
-<footer class="footer"><span>POSTLAIN CONSOLE</span><span>DESIGNED FOR PLAY</span></footer>
-
+<div class="bottom-right"><span>↗</span>Console</div>
 <div class="overlay" id="optionsOverlay" role="dialog" aria-modal="true" aria-labelledby="optionsTitle">
-  <div class="sheet">
-    <div class="sheet-top"><div><div class="sheet-kicker">CURRENT GAME</div><h2 id="optionsTitle">Cyberpunk 2077</h2></div><button class="close" type="button" data-action="close" aria-label="Close">×</button></div>
-    <div class="option-list">
-      <button class="option active" type="button" data-action="game-info"><span><strong>Game details</strong><small>Overview, activity and game information</small></span><em>›</em></button>
-      <button class="option" type="button" data-action="manage"><span><strong>Manage game</strong><small>Storage, add-ons and installed content</small></span><em>›</em></button>
-      <button class="option" type="button" data-action="remove"><span><strong>Remove from recently played</strong><small>Change the Home rail</small></span><em>›</em></button>
-    </div>
-    <div class="sheet-note">Options stay attached to the selected game. Press Esc or ○ to return.</div>
+ <div class="sheet">
+  <div class="sheet-head"><div><div class="kicker">GAME OPTIONS</div><h2 id="optionsTitle">Cyberpunk 2077</h2></div><button class="close" type="button" data-action="close" aria-label="Close">×</button></div>
+  <div class="option-list">
+   <button class="option" type="button" data-action="details"><span><strong>Game details</strong><small>Overview and game information</small></span><em>›</em></button>
+   <button class="option" type="button" data-action="manage"><span><strong>Manage game</strong><small>Storage and installed content</small></span><em>›</em></button>
+   <button class="option" type="button" data-action="remove"><span><strong>Remove from recently played</strong><small>Change the Home rail</small></span><em>›</em></button>
   </div>
-</div>
-<div class="overlay" id="quickOverlay" role="dialog" aria-modal="true" aria-labelledby="quickTitle">
-  <div class="sheet">
-    <div class="sheet-top"><div><div class="sheet-kicker">SYSTEM</div><h2 id="quickTitle">Quick menu</h2></div><button class="close" type="button" data-action="close" aria-label="Close">×</button></div>
-    <div class="quick-grid">
-      <button class="quick-card" type="button" data-action="sound"><span class="quick-symbol">◖</span><b>Sound</b><small>Audio output and volume</small></button>
-      <button class="quick-card" type="button" data-action="display"><span class="quick-symbol">▣</span><b>Display</b><small>Brightness and screen</small></button>
-      <button class="quick-card" type="button" data-action="controller"><span class="quick-symbol">⌘</span><b>Controller</b><small>Input and connected devices</small></button>
-      <button class="quick-card" type="button" data-action="notifications"><span class="quick-symbol">♧</span><b>Notifications</b><small>Recent system events</small></button>
-      <button class="quick-card" type="button" data-action="settings"><span class="quick-symbol">⚙</span><b>Settings</b><small>Console preferences</small></button>
-      <button class="quick-card" type="button" data-action="home"><span class="quick-symbol">⌂</span><b>Home</b><small>Return to Console Home</small></button>
-    </div>
-    <div class="sheet-note">A lightweight system layer. The active game remains in context.</div>
-  </div>
+  <div class="note">Sample interactions only. No installed, owned or launchable game state is asserted.</div>
+ </div>
 </div>
 <div class="overlay" id="noticeOverlay" role="dialog" aria-modal="true" aria-labelledby="noticeTitle">
-  <div class="sheet">
-    <div class="sheet-top"><div><div class="sheet-kicker">POSTLAIN</div><h2 id="noticeTitle">Prototype action</h2></div><button class="close" type="button" data-action="close" aria-label="Close">×</button></div>
-    <p id="noticeText" class="description">This interaction is represented for design review. It is not connected to the Android host.</p>
-    <div class="actions"><button class="action primary" type="button" data-action="close">Back to Home</button></div>
-  </div>
+ <div class="sheet">
+  <div class="sheet-head"><div><div class="kicker">DESIGN PROTOTYPE</div><h2 id="noticeTitle">Prototype destination</h2></div><button class="close" type="button" data-action="close" aria-label="Close">×</button></div>
+  <p class="description" id="noticeText">This destination is represented for design review only and is not connected to the native host.</p>
+  <div class="actions"><button class="action primary" type="button" data-action="close">BACK TO HOME</button></div>
+ </div>
 </div>
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
-<div class="rotate"><div><b>Rotate to landscape</b><p>POSTLAIN Console is designed for a wide-screen, controller-first experience. Turn your phone sideways to continue.</p></div></div>
+<div class="notice" id="notice" role="status" aria-live="polite"></div>
+<div class="rotate"><div><strong>Rotate to landscape</strong><p>POSTLAIN Console is designed for a wide-screen, controller-first experience.</p></div></div>
 </main>
 <script>
 const games=[
- {name:"Cyberpunk 2077",title:"Cyberpunk<br>2077",art:"https://cdn.cloudflare.steamstatic.com/steam/apps/1091500/library_hero.jpg",poster:"https://cdn.cloudflare.steamstatic.com/steam/apps/1091500/library_600x900.jpg",desc:"Night City never sleeps. Step into a world built on power, style and survival."},
- {name:"CONTROL Ultimate Edition",title:"CONTROL",art:"https://cdn.cloudflare.steamstatic.com/steam/apps/870780/library_hero.jpg",poster:"https://cdn.cloudflare.steamstatic.com/steam/apps/870780/library_hero.jpg",desc:"Uncover the secrets of the Oldest House in a world where reality refuses to stay still."},
- {name:"ELDEN RING",title:"ELDEN RING",art:"https://cdn.cloudflare.steamstatic.com/steam/apps/1245620/library_hero.jpg",poster:"https://cdn.cloudflare.steamstatic.com/steam/apps/1245620/library_hero.jpg",desc:"Rise, Tarnished. A vast world of discovery, danger and legend awaits."}
+ {name:"Cyberpunk 2077",art:"https://cdn.cloudflare.steamstatic.com/steam/apps/1091500/library_hero.jpg",description:"A story-driven, open-world action adventure set in Night City."},
+ {name:"CONTROL",art:"https://cdn.cloudflare.steamstatic.com/steam/apps/870780/library_hero.jpg",description:"A supernatural third-person action adventure inside the Oldest House."},
+ {name:"ELDEN RING",art:"https://cdn.cloudflare.steamstatic.com/steam/apps/1245620/library_hero.jpg",description:"An action RPG set in a vast world shaped by myth and discovery."}
 ];
-const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-let selected=0,lastFocus=null,toastTimer=null,overlay=null,artRequest=0;
-const art=$("#art"),artNext=$("#artNext"),title=$("#gameTitle"),desc=$("#description"),index=$("#index"),options=$("#optionsOverlay"),quick=$("#quickOverlay"),notice=$("#noticeOverlay");
-function focus(el){if(!el)return;$$("[data-focus]").forEach(x=>x.classList.remove("focused"));el.focus({preventScroll:true});el.classList.add("focused");}
-function selectGame(i){selected=(i+games.length)%games.length;const g=games[selected],request=++artRequest;$("[data-game]").forEach((b,n)=>b.classList.toggle("selected",n===selected));title.innerHTML=g.title;title.classList.toggle("control",selected===1);desc.textContent=g.desc;$("#optionsTitle").textContent=g.name;index.textContent=String(selected+1).padStart(2,"0")+" / 03";artNext.onload=()=>{if(request!==artRequest)return;artNext.classList.add("show");setTimeout(()=>{if(request!==artRequest)return;art.src=g.art;artNext.classList.remove("show")},570)};artNext.src=g.art}
-function showToast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),2200)}
-function openOverlay(el){lastFocus=document.activeElement;overlay=el;el.classList.add("open");const first=el.querySelector("button");setTimeout(()=>first?.focus(),50)}
-function closeOverlay(){if(!overlay)return;overlay.classList.remove("open");overlay=null;lastFocus?.focus?.();lastFocus=null}
-function noticeAction(titleText,body){$("#noticeTitle").textContent=titleText;$("#noticeText").textContent=body;openOverlay(notice)}
-function activate(action){switch(action){
- case"options":openOverlay(options);break;
- case"quick":openOverlay(quick);break;
- case"close":closeOverlay();break;
- case"play":noticeAction("Play game","Game launch is not connected in this web design review. The native host must provide the real launch result and error state.");break;
- case"library":noticeAction("Game Library","Library entry is represented here as the terminal destination of the Home rail. The full Library screen is a separate design gate.");break;
- case"search":noticeAction("Search","Search is a separate Console surface. This Home prototype keeps its focus on the game-first experience.");break;
- case"profile":noticeAction("Profile","Account and profile details are not part of this Home design gate.");break;
- case"home":closeOverlay();break;
- case"game-info":noticeAction("Game details","The selected game's detail experience will be designed as a separate Console surface.");break;
- case"manage":noticeAction("Manage game","Storage and add-on actions must be bound to real host capabilities before they are enabled.");break;
- case"remove":noticeAction("Recently played","Changing the recent-games rail requires a persisted Library/Home action from the native host.");break;
- default:noticeAction(action[0].toUpperCase()+action.slice(1),"This system destination is shown for navigation review. It is not connected to native settings or device state.");
-}}
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+let selected=0,overlay=null,returnFocus=null,artRevision=0,noticeTimer=null;
+const art=$("#art"),next=$("#artNext"),options=$("#optionsOverlay"),noticeOverlay=$("#noticeOverlay");
+function focus(el){if(el)el.focus({preventScroll:true})}
+function selectGame(i){
+ selected=(i+games.length)%games.length;const game=games[selected],revision=++artRevision;
+ $$("[data-game]").forEach((el,n)=>el.classList.toggle("selected",n===selected));
+ $("#title").textContent=game.name;$("#description").textContent=game.description;$("#optionsTitle").textContent=game.name;
+ next.onload=()=>{if(revision!==artRevision)return;next.classList.add("show");setTimeout(()=>{if(revision!==artRevision)return;art.src=game.art;next.classList.remove("show")},560)};
+ next.src=game.art;
+}
+function openOverlay(el){returnFocus=document.activeElement;overlay=el;el.classList.add("open");setTimeout(()=>focus(el.querySelector("button")),35)}
+function closeOverlay(){if(!overlay)return;overlay.classList.remove("open");overlay=null;focus(returnFocus);returnFocus=null}
+function showNotice(message){const el=$("#notice");el.textContent=message;el.classList.add("show");clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>el.classList.remove("show"),1900)}
+function destination(title,body){$("#noticeTitle").textContent=title;$("#noticeText").textContent=body;openOverlay(noticeOverlay)}
+function activate(action){
+ switch(action){
+  case"options":openOverlay(options);break;
+  case"close":closeOverlay();break;
+  case"home":closeOverlay();break;
+  case"play":destination("Play / Resume","This prototype has no native game-launch connection. Real Play or Resume state must come from the POSTLAIN host.");break;
+  case"library":destination("Game Library","Library is a separate design gate. This Home prototype does not claim to contain your real library.");break;
+  case"search":destination("Search","Search is a separate Console surface and is not connected in this Home design prototype.");break;
+  case"settings":destination("Settings","System settings belong to the separately governed Console system surfaces.");break;
+  case"profile":destination("Profile","Profile and POSTLAIN ID state are not represented by sample data.");break;
+  case"details":destination("Game details","The Game Detail surface will be designed separately. This sample does not contain verified game metadata.");break;
+  case"manage":destination("Manage game","Storage and installed-content actions require real host state and capabilities.");break;
+  case"remove":destination("Recently played","Removing a game requires a persisted Home/Library action from the native host.");break;
+ }
+}
 $$("[data-action]").forEach(el=>el.addEventListener("click",()=>activate(el.dataset.action)));
 $$("[data-game]").forEach(el=>el.addEventListener("click",()=>{selectGame(Number(el.dataset.game));focus(el)}));
-function currentFocusGroup(){return document.activeElement?.dataset?.focus||"rail"}
 document.addEventListener("keydown",e=>{
- if(overlay){if(e.key==="Escape"||e.key==="Backspace"||e.key.toLowerCase()==="b"){e.preventDefault();closeOverlay();return}if(e.key==="ArrowDown"||e.key==="ArrowUp"){const list=$$(".overlay.open button");const i=list.indexOf(document.activeElement);const step=e.key==="ArrowDown"?1:-1;list[(i+step+list.length)%list.length]?.focus();e.preventDefault()}return}
  const k=e.key.toLowerCase();
- if(["arrowleft","arrowright","arrowup","arrowdown","enter"," ","escape","backspace"].includes(k))e.preventDefault();
- if(k==="arrowleft"||k==="arrowright"){if(currentFocusGroup()==="nav"){const tabs=$$(".tab");focus(tabs[k==="arrowright"?1:0])}else{selectGame(selected+(k==="arrowright"?1:-1));focus($$("[data-game]")[selected])}}
- else if(k==="arrowdown"){focus($$("[data-game]")[selected])}
- else if(k==="arrowup"){focus($$(".tab")[0])}
- else if(k==="enter"||k===" "){const el=document.activeElement;if(el?.dataset?.action)activate(el.dataset.action);else if(el?.dataset?.game!==undefined)activate("play")}
- else if(k==="escape"||k==="backspace"||k==="b"){showToast("Home")}
- else if(k==="o"||k==="x"){activate("options")}
- else if(k==="q"||k==="m"){activate("quick")}
- else if(k==="f"){if(!document.fullscreenElement)document.documentElement.requestFullscreen?.();else document.exitFullscreen?.()}
+ if(overlay){
+  if(k==="escape"||k==="backspace"||k==="o"){e.preventDefault();closeOverlay();return}
+  if(k==="arrowdown"||k==="arrowup"){const list=$$(".overlay.open button"),i=list.indexOf(document.activeElement),step=k==="arrowdown"?1:-1;list[(i+step+list.length)%list.length]?.focus();e.preventDefault()}
+  return;
+ }
+ if(k==="arrowleft"||k==="arrowright"){e.preventDefault();selectGame(selected+(k==="arrowright"?1:-1));focus($$("[data-game]")[selected])}
+ else if(k==="arrowdown"){e.preventDefault();focus($$("[data-action='play']")[0])}
+ else if(k==="arrowup"){e.preventDefault();focus($$("[data-game]")[selected])}
+ else if(k==="enter"||k===" "){if(document.activeElement?.dataset?.action){e.preventDefault();activate(document.activeElement.dataset.action)}}
+ else if(k==="o"){e.preventDefault();activate("options")}
+ else if(k==="escape"||k==="backspace"){e.preventDefault();showNotice("Home")}
 });
-let touchX=0;$("#rail").addEventListener("touchstart",e=>touchX=e.changedTouches[0].clientX,{passive:true});$("#rail").addEventListener("touchend",e=>{const dx=e.changedTouches[0].clientX-touchX;if(Math.abs(dx)>35)selectGame(selected+(dx<0?1:-1))},{passive:true});
+let touchStart=0;$("#gameRow").addEventListener("touchstart",e=>touchStart=e.changedTouches[0].clientX,{passive:true});
+$("#gameRow").addEventListener("touchend",e=>{const dx=e.changedTouches[0].clientX-touchStart;if(Math.abs(dx)>32)selectGame(selected+(dx<0?1:-1))},{passive:true});
+if(new URLSearchParams(location.search).has("empty")){$("#gameRow").innerHTML='<div style="color:#f3f4f6;font-size:12px;letter-spacing:.12em">NO RECENT GAMES</div><button class="game-tile library selected" type="button" data-action="library"><span class="library-plus">+</span><span class="tile-label">OPEN LIBRARY</span></button>';$("#title").textContent="Your games";$("#description").textContent="Your recently played games will appear here when available.";$$("[data-action]").at(-1)?.addEventListener("click",()=>activate("library"))}
 </script>
 </body>
 </html>
