@@ -345,12 +345,12 @@ document.addEventListener("keydown",e=>{
   }
  }
  if(k==="arrowdown"){
-  if(header.includes(el)){focus(gameTiles[0]);e.preventDefault();return}
+  if(header.includes(el)){focus(gameTiles[0]||actions[0]);e.preventDefault();return}
   if(tiles.includes(el)){focus(actions[0]);e.preventDefault();return}
   if(actions.includes(el)){focus(modeSwitch);e.preventDefault();return}
  }
  if(k==="arrowup"){
-  if(actions.includes(el)){focus(gameTiles[selected]||libraryTile);e.preventDefault();return}
+  if(actions.includes(el)){focus(gameTiles[selected]||libraryTile||header[0]);e.preventDefault();return}
   if(tiles.includes(el)){focus(header[0]);e.preventDefault();return}
   if(el===modeSwitch){focus(actions[0]);e.preventDefault();return}
  }
@@ -362,7 +362,7 @@ document.addEventListener("keydown",e=>{
  }
  if(k==="escape"||k==="backspace"||k==="x"){
   if(el===modeSwitch)focus(actions[0]);
-  else if(actions.includes(el))focus(gameTiles[selected]||libraryTile);
+  else if(actions.includes(el))focus(gameTiles[selected]||libraryTile||header[0]);
   else if(tiles.includes(el))focus(header[0]);
   e.preventDefault();return;
  }
