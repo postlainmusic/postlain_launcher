@@ -6,3 +6,5 @@
 - This directory is not Android product source. Owner design acceptance is still pending; no production Android implementation is authorized by this prototype alone.
 
 - `entry.html`: console-first Startup preview with first-run identity → verified profile → press-to-enter and a returning-user path that skips sign-in. Uses the protected app icon, real HTTPS legal links, explicit keyboard/controller focus and reduced-motion support. Google authentication and native navigation are not simulated; the verified-state control is preview-only. Owner acceptance remains pending.
+
+- `console-home-v2.html`: separate Console Home art-direction study using the upper Recently Played rail, selected-game full-bleed artwork, lower-left Play/Options action zone, terminal Library action, contextual Options surface and explicit controller focus graph. Sample Steam game artwork is illustrative; Play, Library, Search, Settings, Profile, Personal and game-management destinations are not connected to the native host. This study does not replace `index.html` and is not owner-approved or native product UI.
