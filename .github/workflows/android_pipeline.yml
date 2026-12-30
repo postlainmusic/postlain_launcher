@@ -127,6 +127,15 @@ jobs:
           path: /usr/local/lib/android/sdk/ndk/27.2.12479018
           key: ndk-27.2.12479018
 
+      - name: Cache Android platform, build-tools & cmake
+        uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/lib/android/sdk/platforms/android-35
+            /usr/local/lib/android/sdk/build-tools/35.0.0
+            /usr/local/lib/android/sdk/cmake/3.22.1
+          key: android-sdk-platform35-buildtools3500-cmake3221-v1
+
       - name: Install Android native toolchain
         shell: bash
         run: |
@@ -377,6 +386,28 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm || true
 
+      - name: AVD cache
+        uses: actions/cache@v4
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api34-google_apis-x86_64-pixel_6-v1
+
+      - name: Create AVD and generate snapshot for caching
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "AVD snapshot generated for caching."
+
       - name: Run emulator qualification
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -384,6 +415,7 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_6
+          force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash /tmp/foundation-probe.sh
