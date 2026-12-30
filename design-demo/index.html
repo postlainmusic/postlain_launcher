@@ -166,10 +166,10 @@ document.addEventListener("keydown",e=>{
   else if(header.includes(el)){const i=header.indexOf(el);focus(header[Math.max(0,Math.min(header.length-1,i+(k==="arrowright"?1:-1)))]);e.preventDefault()}
  }else if(k==="arrowdown"&&header.includes(el)){focus(tiles.find(t=>t.dataset.game===String(selected))||tiles[0]);e.preventDefault()}
  else if(k==="arrowup"&&tiles.includes(el)){focus(header[0]);e.preventDefault()}
- else if(k==="arrowdown"&&tiles.includes(el)){focus(actions[0]);e.preventDefault()}
- else if(k==="arrowup"&&actions.includes(el)){focus(tiles[selected]);e.preventDefault()}
+ else if(k==="arrowdown"&&tiles.includes(el)){if(actions[0])focus(actions[0]);e.preventDefault()}
+ else if(k==="arrowup"&&actions.includes(el)){focus(tiles.find(t=>t.dataset.game===String(selected))||tiles[0]);e.preventDefault()}
  else if(k==="enter"||k===" "){if(el.matches(".game-tile")){if(el.dataset.game!==undefined)selectGame(Number(el.dataset.game));else activate("library");e.preventDefault()}else if(el.matches("[data-action]")){activate(el.dataset.action);e.preventDefault()}}
- else if(k==="escape"||k==="backspace"){if(tiles.includes(el)){focus(actions[0]);e.preventDefault()}}
+ else if(k==="escape"||k==="backspace"){if(tiles.includes(el)&&actions[0]){focus(actions[0]);e.preventDefault()}}
 });
 let touchStart=0;$("#gameRow").addEventListener("touchstart",e=>touchStart=e.changedTouches[0].clientX,{passive:true});
 $("#gameRow").addEventListener("touchend",e=>{const dx=e.changedTouches[0].clientX-touchStart;if(Math.abs(dx)>32){const n=Math.max(0,Math.min(games.length-1,selected+(dx<0?1:-1)));selectGame(n);focus($$("[data-game]")[n])}},{passive:true});
