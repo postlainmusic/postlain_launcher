@@ -179,10 +179,10 @@ const games=[
  {name:"ELDEN RING",title:"ELDEN RING",art:"https://cdn.cloudflare.steamstatic.com/steam/apps/1245620/library_hero.jpg",poster:"https://cdn.cloudflare.steamstatic.com/steam/apps/1245620/library_hero.jpg",desc:"Rise, Tarnished. A vast world of discovery, danger and legend awaits."}
 ];
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-let selected=0,lastFocus=null,toastTimer=null,overlay=null;
+let selected=0,lastFocus=null,toastTimer=null,overlay=null,artRequest=0;
 const art=$("#art"),artNext=$("#artNext"),title=$("#gameTitle"),desc=$("#description"),index=$("#index"),options=$("#optionsOverlay"),quick=$("#quickOverlay"),notice=$("#noticeOverlay");
 function focus(el){if(!el)return;$$("[data-focus]").forEach(x=>x.classList.remove("focused"));el.focus({preventScroll:true});el.classList.add("focused");}
-function selectGame(i){selected=(i+games.length)%games.length;const g=games[selected];$$("[data-game]").forEach((b,n)=>b.classList.toggle("selected",n===selected));title.innerHTML=g.title;title.classList.toggle("control",selected===1);desc.textContent=g.desc;$("#optionsTitle").textContent=g.name;index.textContent=String(selected+1).padStart(2,"0")+" / 03";artNext.src=g.art;artNext.onload=()=>{artNext.classList.add("show");setTimeout(()=>{art.src=g.art;artNext.classList.remove("show")},570)};if(artNext.complete&&artNext.naturalWidth){artNext.classList.add("show");setTimeout(()=>{art.src=g.art;artNext.classList.remove("show")},570)}}
+function selectGame(i){selected=(i+games.length)%games.length;const g=games[selected],request=++artRequest;$("[data-game]").forEach((b,n)=>b.classList.toggle("selected",n===selected));title.innerHTML=g.title;title.classList.toggle("control",selected===1);desc.textContent=g.desc;$("#optionsTitle").textContent=g.name;index.textContent=String(selected+1).padStart(2,"0")+" / 03";artNext.onload=()=>{if(request!==artRequest)return;artNext.classList.add("show");setTimeout(()=>{if(request!==artRequest)return;art.src=g.art;artNext.classList.remove("show")},570)};artNext.src=g.art}
 function showToast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),2200)}
 function openOverlay(el){lastFocus=document.activeElement;overlay=el;el.classList.add("open");const first=el.querySelector("button");setTimeout(()=>first?.focus(),50)}
 function closeOverlay(){if(!overlay)return;overlay.classList.remove("open");overlay=null;lastFocus?.focus?.();lastFocus=null}
