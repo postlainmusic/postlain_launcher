@@ -1,3 +1,6 @@
+## 2026-12-30 | Entry preview composition and focus refinement
+Rebuilt `design-demo/entry.html` as a console setup journey rather than a marketing-style hero: first-run identity, preview-only verified profile, press-to-enter, and returning-user session restoration path. Uses the protected app icon, real HTTPS legal links, visible controller prompt, keyboard focus, and reduced-motion fallback. Google Credential Manager and native navigation remain explicitly unconnected in the preview. JavaScript syntax check (`node --check`) PASS; browser screenshot and Cloudflare deployment verification remain pending.
+
 ## 2026-12-30 | Startup manifest v24 contract alignment
 Restored the Startup state identifier to `identity` while keeping the user-facing welcome copy, matching the locked semantic region and native startup visual test. Documented the already-implemented HTTPS `host.open_url` action, Startup profile placeholders and `system://profile-avatar` resource in `FRONTEND_HANDOFF_CONTRACT.md`. Root cause in Android Pipeline run `52712897973`: `postlain_product_startup_visual` failed at line 42 because the manifest state had been renamed to `welcome`; the other 127/128 CTests passed. Re-run is required before claiming verification.
 

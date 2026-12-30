@@ -3,83 +3,67 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#08090d">
-<title>POSTLAIN | Entry Experience Preview</title>
+<meta name="theme-color" content="#05070d">
+<title>POSTLAIN | Console Entry Preview</title>
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
-:root{color-scheme:dark;font-family:Manrope,Arial,sans-serif;--white:#f5f6fa;--muted:#9da4b2;--line:#ffffff24;--blue:#6385ff;--violet:#7659d9;--ease:cubic-bezier(.2,.75,.15,1)}
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#08090d;color:var(--white)}
-button{font:inherit;color:inherit;cursor:pointer;border:0}button:focus-visible{outline:2px solid #fff;outline-offset:5px}
-.stage{position:relative;isolation:isolate;width:100%;height:100dvh;min-height:420px;overflow:hidden;background:radial-gradient(ellipse at 73% 48%,#17204a 0%,#101323 27%,#08090d 66%)}
-.material{position:absolute;z-index:-1;inset:-30%;pointer-events:none;opacity:.8;background:radial-gradient(ellipse at 68% 48%,transparent 0 19%,#5c74ee20 19.2% 19.7%,transparent 20% 28%,#a18bff12 28.2% 28.6%,transparent 29%),conic-gradient(from 215deg at 68% 48%,transparent 0 19%,#263b8c55 22%,#788aff40 25%,transparent 31% 53%,#6e4dbd25 58%,transparent 64%);filter:blur(16px);transform:rotate(-13deg);animation:drift 18s ease-in-out infinite alternate}
-@keyframes drift{to{transform:rotate(-7deg) translate3d(-1.5%,1%,0)}}
-.grain{position:absolute;z-index:-1;inset:0;opacity:.12;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.2'/%3E%3C/svg%3E")}
-.top{position:absolute;top:0;left:0;right:0;height:76px;padding:0 clamp(24px,5vw,82px);display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff0b}
-.brand{font-size:13px;font-weight:800;letter-spacing:.3em}.preview{font-size:8px;letter-spacing:.18em;color:#7f8796}
-.content{position:absolute;left:clamp(28px,10vw,160px);top:50%;width:min(510px,48vw);transform:translateY(-48%);transition:opacity .35s,transform .55s var(--ease)}
-.step{font-size:9px;letter-spacing:.24em;font-weight:800;color:#9da9ce;margin-bottom:26px}
-h1{font-size:clamp(42px,5.5vw,76px);line-height:.98;letter-spacing:-.075em;margin:0 0 20px;font-weight:700;max-width:600px}
-.copy{max-width:410px;color:#aeb5c3;font-size:13px;line-height:1.8;margin:0}
-.actions{display:flex;align-items:center;gap:12px;margin-top:34px;flex-wrap:wrap}
-.primary,.secondary{height:48px;padding:0 23px;font-size:9px;letter-spacing:.14em;font-weight:800;text-transform:uppercase;transition:transform .2s,background .2s,border-color .2s}
-.primary{background:#f2f3f7;color:#08090d}.primary:hover{background:#fff;transform:translateY(-2px)}
-.secondary{background:#ffffff08;border:1px solid #ffffff3b;color:#d9deea}.secondary:hover{background:#ffffff12;border-color:#ffffff80}
-.legal{display:flex;gap:20px;margin-top:28px}.legal button{background:none;color:#7d8593;font-size:9px;text-decoration:underline;text-underline-offset:4px}
-.visual{position:absolute;right:clamp(30px,9vw,145px);top:50%;width:min(33vw,430px);aspect-ratio:1;transform:translateY(-50%);display:grid;place-items:center}
-.orbit{position:absolute;inset:4%;border:1px solid #9aabff26;border-radius:50%;transform:rotate(-24deg) scaleY(.66);box-shadow:0 0 80px #5269e51a,inset 0 0 60px #5269e50a}
-.orbit:before,.orbit:after{content:"";position:absolute;inset:12%;border:1px solid #ffffff12;border-radius:50%;transform:rotate(38deg) scaleY(.78)}
-.orbit:after{inset:25%;border-color:#9f8bff22;transform:rotate(-48deg) scaleY(.7)}
-.core{position:relative;width:33%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 28%,#a8baff 0,#5d76d8 18%,#222c5e 48%,#101425 72%);box-shadow:0 0 70px #627cff55,0 0 160px #5a52b533,inset -12px -18px 34px #05060b,inset 5px 7px 20px #ffffff55;animation:core 7s ease-in-out infinite alternate}
-@keyframes core{to{transform:scale(1.045);filter:hue-rotate(12deg)}}
-.profile-mark{width:94px;height:94px;border-radius:50%;border:1px solid #ffffff45;display:grid;place-items:center;color:#e5e9f4;font-size:20px;letter-spacing:.1em;background:linear-gradient(145deg,#252d4c,#101522);box-shadow:0 18px 55px #0008}
-.bottom{position:absolute;bottom:24px;left:clamp(24px,5vw,82px);right:clamp(24px,5vw,82px);display:flex;align-items:center;justify-content:space-between;color:#646c7b;font-size:8px;letter-spacing:.14em}
-.bottom .controls{display:flex;gap:15px}
-.key{display:inline-grid;place-items:center;min-width:19px;height:19px;padding:0 5px;border:1px solid #ffffff30;border-radius:4px;color:#c6ccda;margin-right:5px;font-size:9px}
-.notice{position:absolute;inset:0;z-index:10;background:#05060ac9;backdrop-filter:blur(14px);display:none;align-items:center;justify-content:center;padding:24px}
-.notice.open{display:flex}
-.panel{width:min(420px,90vw);padding:28px;background:#111521;border:1px solid #ffffff2b;box-shadow:0 25px 90px #000c}
-.panel h2{margin:0 0 12px;font-size:23px;letter-spacing:-.05em}.panel p{color:#aeb5c3;font-size:12px;line-height:1.7}.panel button{margin-top:12px}
-.scenario{position:absolute;right:20px;top:90px;z-index:8;display:flex;gap:6px}
-.scenario button{background:#101522;border:1px solid #ffffff20;padding:8px 10px;color:#929bad;font-size:8px;letter-spacing:.08em}
-.scenario button.active{color:#fff;border-color:#9baeff80}
-@media(max-width:760px){.top{height:60px;padding:0 22px}.content{left:25px;right:25px;top:43%;width:auto;z-index:2}.content h1{font-size:clamp(40px,11vw,60px)}.copy{font-size:11px;max-width:310px}.visual{width:58vw;right:-12vw;top:44%;opacity:.42}.step{margin-bottom:20px}.actions{margin-top:24px}.primary,.secondary{height:43px;padding:0 16px}.scenario{top:70px;right:12px}.bottom{left:22px;right:22px;bottom:14px}.bottom .controls{display:none}}
-@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+:root{color-scheme:dark;font-family:Manrope,"Noto Sans",Arial,sans-serif;background:#05070d;color:#f5f7fc;--ink:#05070d;--muted:#a5afc1;--line:#ffffff24;--focus:#f6f8ff;--ease:cubic-bezier(.2,.72,.16,1)}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--ink)}button,a{font:inherit;color:inherit}button{cursor:pointer}button:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offset:5px}
+.stage{position:relative;isolation:isolate;width:100%;height:100dvh;min-height:420px;overflow:hidden;background:radial-gradient(ellipse at 74% 52%,#111d3b 0%,#0a1020 28%,#05070d 70%)}
+.stage:before{content:"";position:absolute;z-index:-2;inset:-24% -10% -15% 24%;pointer-events:none;opacity:.9;background:linear-gradient(164deg,transparent 27%,#182c67 36%,#516be4 39%,#b0bdff 40%,#293f93 42%,transparent 51%),linear-gradient(171deg,transparent 44%,#29215f 49%,#7c61d9 51%,#b4a3ff 52%,#30276e 54%,transparent 62%);filter:blur(22px);transform:rotate(-7deg);mask-image:linear-gradient(90deg,transparent 0%,#000 23%,#000 83%,transparent 100%)}
+.stage:after{content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;background:linear-gradient(90deg,#05070d 0%,#05070df2 32%,#05070d66 68%,#05070d35 100%),linear-gradient(0deg,#05070d 0%,transparent 30%,#05070d55 100%)}
+.noise{position:absolute;z-index:-1;inset:0;opacity:.045;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.65'/%3E%3C/svg%3E")}
+.header{position:absolute;top:0;left:0;right:0;height:76px;padding:0 clamp(28px,5.4vw,88px);display:flex;align-items:center;border-bottom:1px solid #ffffff0c}
+.brand{font-size:14px;font-weight:800;letter-spacing:.3em}.brand-rule{height:18px;width:1px;background:#ffffff38;margin:0 18px}.mode{font-size:9px;font-weight:800;letter-spacing:.2em;color:#c1c9d7}.right{margin-left:auto;display:flex;align-items:center;gap:18px}.preview{font-size:8px;letter-spacing:.16em;color:#778398}.preview-controls{display:flex;gap:5px;padding:4px;background:#0c1220;border:1px solid #ffffff18}.preview-controls button{background:transparent;border:0;padding:7px 10px;color:#7f8ba0;font-size:8px;letter-spacing:.12em;font-weight:800}.preview-controls button[aria-pressed="true"]{background:#263450;color:#fff}
+.content{position:absolute;left:clamp(30px,10vw,160px);top:50%;width:min(590px,50vw);transform:translateY(-47%);transition:opacity .24s,transform .38s var(--ease)}
+.kicker{font-size:9px;font-weight:800;letter-spacing:.22em;color:#a9b9e7;margin-bottom:24px}
+h1{margin:0 0 18px;max-width:580px;font-size:clamp(40px,5.15vw,76px);line-height:1.02;letter-spacing:-.075em;font-weight:700;text-wrap:balance}
+.copy{max-width:390px;margin:0;color:#b4bdcc;font-size:13px;line-height:1.8}
+.actions{display:flex;align-items:center;gap:12px;margin-top:32px;flex-wrap:wrap}
+.primary{height:50px;min-width:252px;padding:0 24px;border:1px solid #f4f6fb;background:#f4f6fb;color:#090d16;font-size:9px;font-weight:800;letter-spacing:.13em;text-transform:uppercase;transition:background .18s,transform .18s,border-color .18s}
+.primary:hover{background:#fff;transform:translateY(-1px)}.primary:active{transform:scale(.985)}
+.secondary{height:50px;padding:0 20px;border:1px solid #ffffff45;background:#ffffff08;color:#e3e8f1;font-size:9px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}.secondary:hover{background:#ffffff14;border-color:#ffffff85}
+.legal{display:flex;gap:20px;margin-top:25px}.legal a{color:#7f8b9d;font-size:9px;text-decoration:underline;text-underline-offset:4px}.legal a:hover{color:#dce4f5}
+.art{position:absolute;right:clamp(42px,10vw,160px);top:50%;width:clamp(180px,20vw,300px);aspect-ratio:1;transform:translateY(-50%);display:grid;place-items:center}
+.icon-frame{width:56%;aspect-ratio:1;background:#f8f9fc;padding:9px;box-shadow:0 24px 90px #0009,0 0 90px #7189ff28;transform:rotate(-7deg);transition:transform .7s var(--ease)}.icon-frame img{display:block;width:100%;height:100%;object-fit:contain}.art-ring{position:absolute;inset:-14%;border:1px solid #a8baff22;border-radius:50%;transform:scaleY(.62) rotate(-28deg);box-shadow:0 0 80px #566fe522,inset 0 0 70px #566fe510}.art-ring:before,.art-ring:after{content:"";position:absolute;inset:14%;border:1px solid #a8baff17;border-radius:50%;transform:rotate(55deg) scaleY(.78)}.art-ring:after{inset:30%;border-color:#c3b8ff20;transform:rotate(-42deg) scaleY(.72)}
+.profile-strip{display:flex;align-items:center;gap:16px;margin-top:30px;padding-top:22px;border-top:1px solid #ffffff20;max-width:390px}.avatar{width:46px;height:46px;border:1px solid #ffffff45;border-radius:50%;display:grid;place-items:center;background:#111a2d;color:#dce6ff;font-size:15px;font-weight:700}.profile-meta{display:grid;gap:5px}.profile-meta strong{font-size:12px;font-weight:700}.profile-meta span{font-size:9px;letter-spacing:.12em;color:#8e9bb1}.verified{margin-left:auto;color:#c5d4ff;font-size:9px;letter-spacing:.12em}
+.entry{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;cursor:pointer}.entry.active{display:flex}.entry-content{display:grid;justify-items:center;gap:25px;transform:translateY(-1vh)}.entry .icon-frame{width:112px;transform:none}.entry h2{font-size:23px;letter-spacing:.26em;margin:0 0 2px;font-weight:800}.entry .returning{font-size:10px;color:#aab6ce;letter-spacing:.16em}.prompt{display:flex;align-items:center;gap:12px;margin-top:8px;color:#e4eaf7;font-size:11px;letter-spacing:.09em}.glyph{width:26px;height:26px;border:1px solid #dbe4f5aa;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700}.tap-hint{font-size:8px;color:#7f8ba0;letter-spacing:.16em;text-transform:uppercase}
+.footer{position:absolute;left:clamp(28px,5.4vw,88px);right:clamp(28px,5.4vw,88px);bottom:24px;display:flex;align-items:center;justify-content:space-between;color:#68758a;font-size:8px;letter-spacing:.13em}.keys{display:flex;gap:18px}.key{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border:1px solid #ffffff35;border-radius:3px;color:#d1daea;margin-right:5px;font-size:9px}
+.dialog{position:absolute;inset:0;z-index:20;display:none;align-items:center;justify-content:center;padding:24px;background:#03050bd9;backdrop-filter:blur(14px)}.dialog.open{display:flex}.dialog-panel{width:min(430px,90vw);padding:28px 30px;background:#111a2b;border:1px solid #ffffff2b;box-shadow:0 28px 100px #000d}.dialog h2{margin:0 0 12px;font-size:22px;letter-spacing:-.04em}.dialog p{margin:0;color:#aeb9cb;font-size:12px;line-height:1.7}.dialog-actions{display:flex;gap:10px;margin-top:22px}.dialog-actions button{min-width:0;height:42px}.dialog-actions .primary{flex:1}
+@media(max-width:760px){.header{height:58px;padding:0 22px}.brand{font-size:12px}.brand-rule{margin:0 12px}.mode{font-size:7px}.preview{display:none}.right{gap:8px}.preview-controls button{padding:6px 7px;font-size:7px}.content{left:26px;right:24px;top:45%;width:auto;z-index:2}.kicker{margin-bottom:18px;font-size:8px}h1{font-size:clamp(36px,7.6vw,56px);max-width:440px}.copy{font-size:11px;max-width:330px}.actions{margin-top:22px}.primary,.secondary{height:44px;padding:0 15px;min-width:0;font-size:8px}.art{right:-8vw;width:42vw;opacity:.5}.legal{margin-top:18px}.footer{left:22px;right:22px;bottom:13px}.keys{display:none}.profile-strip{max-width:340px;margin-top:22px}.entry .icon-frame{width:86px}.entry h2{font-size:18px}}
+@media(max-height:520px){.header{height:48px}.content{top:52%;width:54vw}.kicker{margin-bottom:12px}h1{font-size:clamp(32px,4.5vw,48px);margin-bottom:10px}.copy{font-size:10px}.actions{margin-top:16px}.primary,.secondary{height:38px}.legal{margin-top:14px}.art{width:18vw}.footer{bottom:9px}.entry-content{gap:16px}.entry .icon-frame{width:78px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
 <main class="stage" id="stage">
-<div class="material"></div><div class="grain"></div>
-<header class="top"><div class="brand">POSTLAIN</div><div class="preview">INTERACTIVE UX PREVIEW</div></header>
-<div class="scenario" aria-label="Preview scenario">
-<button class="active" data-scenario="first">FIRST RUN</button><button data-scenario="return">RETURNING USER</button>
-</div>
+<div class="noise"></div>
+<header class="header"><div class="brand">POSTLAIN</div><div class="brand-rule"></div><div class="mode">CONSOLE</div><div class="right"><span class="preview">INTERACTION PREVIEW</span><div class="preview-controls" aria-label="Preview scenario"><button data-scenario="first" aria-pressed="true">FIRST RUN</button><button data-scenario="return" aria-pressed="false">RETURNING</button></div></div></header>
 <section class="content" id="content" aria-live="polite">
-<div class="step" id="step">01 / WELCOME</div><h1 id="heading">A better place to play.</h1>
-<p class="copy" id="copy">Một trải nghiệm thống nhất cho trò chơi của bạn. Bắt đầu bằng POSTLAIN ID để đồng bộ danh tính giữa các thiết bị.</p>
-<div class="actions" id="actions"><button class="primary" data-action="google">CONTINUE WITH GOOGLE</button></div>
-<div class="legal" id="legal"><button data-action="terms">Điều khoản</button><button data-action="privacy">Quyền riêng tư</button></div>
+<div class="kicker" id="kicker">POSTLAIN ID</div><h1 id="heading">Chào mừng đến với POSTLAIN.</h1><p class="copy" id="copy">Đăng nhập hoặc tạo POSTLAIN ID để tiếp tục. Tài khoản này đồng bộ danh tính giữa các trải nghiệm POSTLAIN.</p>
+<div class="actions" id="actions"><button class="primary" data-action="google">TIẾP TỤC VỚI GOOGLE</button></div>
+<div class="legal" id="legal"><a href="https://postlain.com/terms" target="_blank" rel="noreferrer">Điều khoản dịch vụ</a><a href="https://postlain.com/privacy" target="_blank" rel="noreferrer">Quyền riêng tư</a></div>
 </section>
-<div class="visual" aria-hidden="true"><div class="orbit"></div><div class="core" id="core"></div></div>
-<footer class="bottom"><span>POSTLAIN CONSOLE · LANDSCAPE EXPERIENCE</span><span class="controls"><span><i class="key">←</i><i class="key">→</i> NAVIGATE</span><span><i class="key">○</i> BACK</span><span><i class="key">×</i> SELECT</span></span></footer>
-<div class="notice" id="notice" role="dialog" aria-modal="true"><div class="panel"><h2 id="noticeTitle">Preview only</h2><p id="noticeCopy"></p><button class="primary" data-action="close">GOT IT</button></div></div>
+<div class="art" id="art" aria-hidden="true"><div class="art-ring"></div><div class="icon-frame"><img src="https://raw.githubusercontent.com/postlainmusic/postlain_launcher/main/assets/branding/appicon.png" alt=""></div></div>
+<section class="entry" id="entry" aria-label="Vào Console" role="button" tabindex="0"><div class="entry-content"><div class="icon-frame"><img src="https://raw.githubusercontent.com/postlainmusic/postlain_launcher/main/assets/branding/appicon.png" alt=""></div><h2>POSTLAIN</h2><div class="returning" id="entryLabel">POSTLAIN ID ĐÃ SẴN SÀNG</div><div class="prompt"><span class="glyph">○</span><span>NHẤN ĐỂ VÀO CONSOLE</span></div><div class="tap-hint">Hoặc chạm bất cứ đâu</div></div></section>
+<footer class="footer"><span>POSTLAIN CONSOLE · LANDSCAPE</span><span class="keys"><span><i class="key">←</i><i class="key">→</i> DI CHUYỂN</span><span><i class="key">○</i> XÁC NHẬN</span><span><i class="key">ESC</i> QUAY LẠI</span></span></footer>
+<div class="dialog" id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle"><div class="dialog-panel"><h2 id="dialogTitle">Preview only</h2><p id="dialogCopy"></p><div class="dialog-actions"><button class="secondary" data-action="close">ĐÓNG</button><button class="primary" data-action="verified">XEM TRẠNG THÁI ĐÃ XÁC MINH</button><button class="primary" data-action="open-home" style="display:none">MỞ CONSOLE HOME PREVIEW</button></div></div></div>
 </main>
 <script>
-const $=s=>document.querySelector(s);let screen="welcome",scenario="first",focusIndex=0;
-const views={
-welcome:{step:"01 / CHÀO MỪNG",heading:"Chào mừng đến với POSTLAIN.",copy:"Một trải nghiệm thống nhất cho trò chơi của bạn. Đăng nhập hoặc tạo POSTLAIN ID để tiếp tục.",button:"TIẾP TỤC VỚI GOOGLE",legal:true},
-profile:{step:"02 / POSTLAIN ID",heading:"Danh tính của bạn.",copy:"POSTLAIN ID đã được xác minh. Đây là tài khoản dùng chung cho các trải nghiệm POSTLAIN.",button:"TIẾP TỤC",legal:false},
-entry:{step:"03 / SẴN SÀNG",heading:"Mọi thứ đã sẵn sàng.",copy:"Console đã sẵn sàng. Nhấn nút xác nhận hoặc chạm để bắt đầu.",button:"VÀO CONSOLE",legal:false},
-home:{step:"04 / CONSOLE",heading:"Sẵn sàng chơi.",copy:"Luồng Entry đã hoàn tất. Console Home thật được triển khai và kiểm chứng ở prototype Home riêng.",button:"XEM LẠI LUỒNG",legal:false}
-};
-function render(){const v=views[screen];$("#step").textContent=v.step;$("#heading").textContent=v.heading;$("#copy").textContent=v.copy;$("#actions").innerHTML='<button class="primary" data-action="'+(screen==="welcome"?"google":screen==="profile"?"continue":screen==="entry"?"enter":"restart")+'">'+v.button+'</button>'+(screen==="welcome"?'<button class="secondary" data-action="preview">PREVIEW VERIFIED STATE</button>':"");$("#legal").style.display=v.legal?"flex":"none";$("#core").style.opacity=screen==="profile"?"0.72":"1";$("#core").style.transform=screen==="entry"?"scale(1.12)":"";
-}
-function move(next){screen=next;render()}
-function dialog(title,copy){$("#noticeTitle").textContent=title;$("#noticeCopy").textContent=copy;$("#notice").classList.add("open");$("#notice button").focus()}
-function close(){ $("#notice").classList.remove("open");$("#actions button").focus()}
-function action(a){if(a==="google")dialog("Google sign-in is not connected","Đây là prototype thị giác. Không có đăng nhập thật, không tạo tài khoản và không lưu dữ liệu. Dùng nút Preview verified state để xem bước tiếp theo.");else if(a==="continue")move("entry");else if(a==="enter")move("home");else if(a==="restart")move("welcome");else if(a==="close")close();else if(a==="terms"||a==="privacy")dialog(a==="terms"?"Điều khoản":"Quyền riêng tư","Liên kết pháp lý thật sẽ được mở từ Android host. Prototype này không điều hướng ra ngoài.")}
-document.addEventListener("click",e=>{const s=e.target.closest("[data-scenario]");if(s){scenario=s.dataset.scenario;document.querySelectorAll("[data-scenario]").forEach(b=>b.classList.toggle("active",b===s));move(scenario==="return"?"entry":"welcome");return}const a=e.target.closest("[data-action]");if(a)action(a.dataset.action)});
-document.addEventListener("keydown",e=>{if($("#notice").classList.contains("open")){if(e.key==="Escape"||e.key.toLowerCase()==="o"){close();e.preventDefault()}return}if(e.key==="ArrowLeft"||e.key==="ArrowRight"){const items=[...$("#actions").querySelectorAll("button")];if(items.length>1){const i=items.indexOf(document.activeElement);items[(i+(e.key==="ArrowRight"?1:-1)+items.length)%items.length].focus();e.preventDefault()}return}if(e.key==="Enter"||e.key===" "){const a=document.activeElement.closest("[data-action]")?.dataset.action||$("#actions button").dataset.action;action(a);e.preventDefault()}if(e.key==="Escape"||e.key.toLowerCase()==="o"){if(screen!=="welcome")move(screen==="home"?"entry":"welcome");e.preventDefault()}});
-document.addEventListener("click",e=>{if(e.target.closest('[data-action="preview"]'))move("profile")});
+const $=s=>document.querySelector(s);let scenario="first",screen="identity",returnFocus=null;
+const content=$("#content"),entry=$("#entry"),art=$("#art"),dialog=$("#dialog");
+function render(){const returning=scenario==="return";const onEntry=screen==="entry";content.style.display=onEntry?"none":"block";art.style.display=onEntry?"none":"grid";entry.classList.toggle("active",onEntry);$("#entryLabel").textContent=returning?"PHIÊN POSTLAIN ID ĐÃ ĐƯỢC KHÔI PHỤC":"POSTLAIN ID ĐÃ SẴN SÀNG";
+if(screen==="identity"){$("#kicker").textContent="POSTLAIN ID";$("#heading").textContent="Chào mừng đến với POSTLAIN.";$("#copy").textContent="Đăng nhập hoặc tạo POSTLAIN ID để tiếp tục. Tài khoản này đồng bộ danh tính giữa các trải nghiệm POSTLAIN."$("#actions").innerHTML='<button class="primary" data-action="google">TIẾP TỤC VỚI GOOGLE</button>';$("#legal").style.display="flex"}
+if(screen==="profile"){$("#kicker").textContent="TÀI KHOẢN ĐÃ XÁC MINH";$("#heading").textContent="Đây là POSTLAIN ID của bạn.";$("#copy").textContent="Kiểm tra tài khoản đã kết nối trước khi vào Console.";$("#actions").innerHTML='<button class="primary" data-action="continue">TIẾP TỤC</button>';$("#legal").style.display="none";if(!$("#profileStrip")){const p=document.createElement("div");p.id="profileStrip";p.className="profile-strip";p.innerHTML='<div class="avatar">PL</div><div class="profile-meta"><strong>Tài khoản mẫu</strong><span>POSTLAIN ID · PL••••••</span></div><span class="verified">ĐÃ XÁC MINH</span>';$ ("#actions").after(p)}}
+if(screen!=="profile")$("#profileStrip")?.remove();
+if(onEntry)entry.focus({preventScroll:true});else $("#actions button")?.focus({preventScroll:true})}
+function openDialog(title,copy,showVerified=true){returnFocus=document.activeElement;$("#dialogTitle").textContent=title;$("#dialogCopy").textContent=copy;$("[data-action=verified]").style.display=showVerified?"block":"none";dialog.classList.add("open");$("[data-action=close]").focus()}
+function closeDialog(){dialog.classList.remove("open");returnFocus?.focus?.({preventScroll:true});returnFocus=null}
+function setScenario(next){scenario=next;document.querySelectorAll("[data-scenario]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.scenario===next)));screen=next==="return"?"entry":"identity";render()}
+function enter(){if(screen!=="entry")return;openDialog("Console đã sẵn sàng","Đây là bản xem trước luồng Entry. Mở prototype Console Home riêng để tiếp tục kiểm tra trải nghiệm.",false);$("[data-action=open-home]").style.display="block";}
+function action(a){if(a==="google")openDialog("Đăng nhập chỉ có trong ứng dụng","Đây là prototype giao diện. Google Credential Manager và backend xác thực không được mô phỏng ở đây.",true);else if(a==="verified"){closeDialog();screen="profile";render()}else if(a==="continue"){screen="entry";render()}else if(a==="open-home")location.href="index.html";else if(a==="close"){closeDialog();$("[data-action=open-home]").style.display="none"}}
+document.addEventListener("click",e=>{const s=e.target.closest("[data-scenario]");if(s){setScenario(s.dataset.scenario);return}const a=e.target.closest("[data-action]");if(a){action(a.dataset.action);return}if(entry.classList.contains("active")&&!dialog.classList.contains("open"))enter()});
+document.addEventListener("keydown",e=>{if(dialog.classList.contains("open")){if(e.key==="Escape"){closeDialog();e.preventDefault()}else if(e.key==="ArrowLeft"||e.key==="ArrowRight"){const b=[...dialog.querySelectorAll("button")];const i=b.indexOf(document.activeElement);b[Math.max(0,Math.min(b.length-1,i+(e.key==="ArrowRight"?1:-1)))].focus();e.preventDefault()}return}if(e.key==="ArrowLeft"||e.key==="ArrowRight"){const b=[...$("#actions").querySelectorAll("button")];if(b.length>1){const i=b.indexOf(document.activeElement);b[Math.max(0,Math.min(b.length-1,i+(e.key==="ArrowRight"?1:-1)))].focus();e.preventDefault()}return}if(e.key==="Enter"||e.key===" "||e.key.toLowerCase()==="o"){if(screen==="entry"&&(document.activeElement===entry||document.activeElement===document.body))enter();else if(document.activeElement.matches("[data-action]"))action(document.activeElement.dataset.action);e.preventDefault()}if(e.key==="Escape"&&screen!=="identity"){screen=scenario==="return"?"entry":"identity";render();e.preventDefault()}});
 render();
 </script>
-</body></html>
+</body>
+</html>

@@ -5,4 +5,4 @@
 - Play, Library, Search, Settings, Profile and game-management destinations are design-only notices. They are not connected to the Android host and must never be represented as working product capabilities.
 - This directory is not Android product source. Owner design acceptance is still pending; no production Android implementation is authorized by this prototype alone.
 
-- `entry.html`: interactive PlayStation-pattern-inspired startup/identity/entry journey preview. Google authentication and native navigation are intentionally not simulated as real services; the preview-only verified-state control advances visual states for review. Owner acceptance remains pending.
+- `entry.html`: console-first Startup preview with first-run identity → verified profile → press-to-enter and a returning-user path that skips sign-in. Uses the protected app icon, real HTTPS legal links, explicit keyboard/controller focus and reduced-motion support. Google authentication and native navigation are not simulated; the verified-state control is preview-only. Owner acceptance remains pending.
