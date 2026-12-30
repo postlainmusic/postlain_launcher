@@ -1,7 +1,7 @@
 {
   "schema": "postlain.startup.v1",
   "id": "postlain.startup.host1",
-  "version": 23,
+  "version": 24,
   "contract_version": 1,
   "capabilities": [
     "identity.google",
@@ -106,7 +106,7 @@
       "duration_ms": 4000
     },
     {
-      "state": "welcome",
+      "state": "identity",
       "gate": "host.identity.verified",
       "transition_in": "fade",
       "transition_out": "fade",
@@ -286,7 +286,8 @@
   "actions": {
     "google_sign_in": "host.identity.google_sign_in",
     "enter": "host.navigation.enter",
-    "home": "host.navigation.home"
+    "home": "host.navigation.home",
+    "open_url": "host.open_url"
   },
   "resources": {
     "app_icon": "system://app-icon"

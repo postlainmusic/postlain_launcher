@@ -30,6 +30,8 @@ This contract locks the interface between the **POSTLAIN Native Module Host** (`
 | `identity.username` | `string` | `""` | Backend-issued profile from signed lease (no client-generated IDs) |
 | `identity.postlain_id` | `string` | `""` | Backend-issued immutable ID from signed lease |
 | `identity.avatar_url` | `string` | `""` | Cached within bounded texture budget; safe fallback if empty |
+| `profile.username` | `string` | `""` | Startup profile label resolved from the verified POSTLAIN ID profile |
+| `profile.id` | `string` | `""` | Startup profile identifier resolved from the verified POSTLAIN ID profile |
 | `input_mode` | `enum` | `"touch"` | `"touch"` \| `"gamepad"` \| `"keyboard"` |
 | `entry_prompt_key` | `string` | `"entry.prompt.touch"` | `"entry.prompt.touch"` \| `"entry.prompt.controller"` \| `"entry.prompt.keyboard"` |
 | `home_ready` | `bool` | `false` | `ReadinessGate`; `request_enter` only accepted when `home_ready == true` |
@@ -49,6 +51,7 @@ Only the following actions may be emitted from a declarative module manifest to 
 | Manifest Action Key | Host Action URI | Required | Description |
 |---|---|---|---|
 | `google_sign_in` | `host.identity.google_sign_in` | Yes | Starts native Credential Manager + backend challenge flow |
+| `open_url` | `host.open_url` | Yes | Opens an HTTPS legal/support destination through the Android host; non-HTTPS URLs are rejected. |
 | `enter` | `host.navigation.enter` | Yes | Requests transition from `entry` to `home` (gated by `home_ready == true`) |
 | `home` | `host.navigation.home` | Yes | Navigates to active mode Home (`console_home` or `personal_home`) |
 
@@ -103,6 +106,7 @@ Respects Android audio focus, mute, reduced sensory preference, and stops on bac
 ### `typography` & `system://app-icon`
 - Full UTF-8 Vietnamese text supported (surrogate pairs validated; max 512 bytes per string field, 8192 bytes per JSON string).
 - Official app icon exposed via `resources.app_icon`: `"system://app-icon"` (protected asset `assets/branding/appicon.png` is never modified).
+- Verified account avatar exposed to Startup as `"system://profile-avatar"`; host-provided resource with a safe fallback when unavailable.
 
 ---
 
