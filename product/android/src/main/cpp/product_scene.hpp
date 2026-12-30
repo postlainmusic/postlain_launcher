@@ -1137,7 +1137,7 @@ plf_status scene(R& r) {
             icon.struct_size=sizeof(icon);
             icon.key=item.key;
             icon.texture_id=texture;
-            icon.rgba=0xffffffffu;
+            icon.rgba=0x00000000u;
             icon.opacity=1.f;
             icon.corner_radius=item.height*.22f;
             s=r.uapi->material(r.ui,&icon);
@@ -1160,7 +1160,7 @@ plf_status scene(R& r) {
             m.struct_size = sizeof(m);
             m.key = startup_key(r, *startup_state, d.key);
             m.texture_id = texture_id;
-            m.rgba = 0xffffffffu;
+            m.rgba = 0x00000000u;
             m.opacity = 1.f;
             m.corner_radius = 0.f;
             s = r.uapi->material(r.ui, &m);
