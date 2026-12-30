@@ -1,5 +1,8 @@
 # GitHub automation map\n\n- `workflows/`: owner-approved permanent intelligent build/test YAML and any task-scoped temporary qualification workflows. Only explicit manual requests create diagnostic APKs.\n
 
+## 2026-12-30 11:58 | Sự cố publish 1.0.158 và khôi phục phát hành 1.0.159
+Run `52676059774` fail ở emulator-qualify (`INSTALL_FAILED_UPDATE_INCOMPATIBLE` do AVD cache giữ app ký prod); sửa bằng commit `421d865` (gỡ package cũ trước khi cài). Run `52676944647` đẩy catalog 1.0.158 nhưng `object_key` output rỗng khiến wrangler upload APK nhầm vào key `artifacts/` (trả 404, `latest.json` tụt về 1.0.154). Sửa bằng commit `dd11f04` (đọc `object_key`, `artifact_sha`, `catalog_sha` từ file candidate, bump 1.0.159). Run `52677989184` PASS cả 4 job: `https://launcher.postlain.com/latest.json` hiện `1.0.159` (`sha256: 67c2cd164adbc1cf8f57e600f6b622eb6cc01964bf3c88fdfab1d25cb09f9963`), tải APK trả HTTP 200 khớp SHA. Đã dọn object rác `artifacts/` trên R2 qua Cloudflare API. Kiểm tra TECNO KL7: NOT RUN.
+
 ## 2026-12-30 20:05 | Audit dọn tham chiếu cũ, CI ổn định, phát hành 1.0.158
 Sửa `capture()` của LauncherJourney (poll tới khung hình không trống) và bỏ bước AVD boot thừa; run 52674691364 xanh. Dọn tham chiếu tới `MASTER_BLUEPRINT.md`, `feedback/`, `release_cd`, `build_apk`, `qualification.yml` trong tài liệu và `repository_intelligence.py`. Bump Android lên 1.0.158 để phát hành bản sửa Entry (logo trong suốt, prompt trần). Kiểm tra trên TECNO KL7: NOT RUN.
 
