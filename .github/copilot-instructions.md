@@ -27,7 +27,7 @@ POSTLAIN là hệ sinh thái launcher native, Android-first, C++20 là lõi chun
 | Lớp | Công nghệ đang dùng | Nguồn |
 |---|---|---|
 | Native core | C++20 static libraries; public ABI C99 (`plf_*`, `plf_get_api`) | `foundation/abi/`, `CMakeLists.txt` |
-| Build | CMake ≥ 3.21, Ninja và ccache (CI), `include(CTest)` | `CMakeLists.txt`, `.github/workflows/build_apk.yml`, `.github/workflows/qualification.yml` |
+| Build | CMake ≥ 3.21, Ninja và ccache (CI), `include(CTest)` | `CMakeLists.txt`, `.github/workflows/android_pipeline.yml`, `.github/workflows/qualification.yml` |
 | Cảnh báo | `-Wall -Wextra -Wpedantic -Werror` (GCC/Clang), `/W4 /permissive-` (MSVC) | `foundation/CMakeLists.txt`, `product/application/CMakeLists.txt` |
 | Android product | Java `PostlainActivity`, JNI (`product_android.cpp`), NDK 27.2.12479018, AGP 8.7.3, compileSdk 35, minSdk 26, targetSdk 34, chỉ `arm64-v8a` | `product/android/build.gradle`, `product/android/src/main/java/com/postlain/launcher/PostlainActivity.java` |
 | Render Product | CPU RGBA8 Composition ghi vào `ANativeWindow` (lock/unlockAndPost) | `product/android/PHD.md`, `product/android/ANDROID_PRODUCT_RULES.md` |
@@ -57,7 +57,7 @@ Luồng phụ thuộc một chiều: **EE → Platform → Controller → Founda
 | `tests/engineering_quality/`, `tools/automation/` | Kiểm tra governance offline; `ci_plan.py`, `dependency_guard.py`, `repository_intelligence.py`. |
 | `tools/windows_diagnostic/` | Chẩn đoán Windows, chỉ dùng cho owner. |
 | `docs/`, `PLOG.md` | Quy tắc, ADR, lịch sử kỹ thuật, tiến độ Framework. |
-| `assets/`, `feedback/`, `driver_build_only/` | Lưu trữ được bảo vệ; không phải dependency build. Không sửa trừ khi được yêu cầu. |
+| `assets/`, `driver_build_only/` | Lưu trữ được bảo vệ; không phải dependency build. Không sửa trừ khi được yêu cầu. |
 
 ## 4. Quy ước code, ABI và tài nguyên
 
@@ -95,19 +95,19 @@ python3 tools/automation/repository_intelligence.py --repo . --all --json
 - **Cache:** CI dùng `ccache` và cache key theo `CMakeLists.txt` cùng source native. Cache chỉ là tối ưu, không phải bằng chứng kết quả.
 - **Build độc lập:** Mỗi target native build độc lập; không gộp thành một binary.
 - **Số lượng test:** Số CTest trong `CMakeLists.txt` là số đăng ký, không phải kết quả PASS.
-- **Sanitizer:** `build_apk.yml` hiện chưa chạy ASan/UBSan/TSan. Chỉ chạy khi được yêu cầu hoặc khi kiểm tra concurrency/bộ nhớ là cần thiết, và ghi rõ đó là bước bổ sung ngoài CI.
+- **Sanitizer:** `android_pipeline.yml` hiện chưa chạy ASan/UBSan/TSan. Chỉ chạy khi được yêu cầu hoặc khi kiểm tra concurrency/bộ nhớ là cần thiết, và ghi rõ đó là bước bổ sung ngoài CI.
 - **Qualification:** Tách bằng chứng khỏi phạm vi source. Không gộp "source implemented" với "verified" hoặc "accepted".
 - **Dọn dẹp:** Xóa thư mục build tạm không cần; không commit `out/`.
 
 ## 6. Workflow CI và APK
 
-- Workflow thường trực: `build_apk.yml` (qualification chọn lọc, APK chỉ khi được yêu cầu) và `qualification.yml` (qualification dùng chung, chỉ `workflow_dispatch`, không APK).
-- **CI/CD tự chủ (owner đã ủy quyền):** agent được tự tạo, chỉnh sửa, kích hoạt và theo dõi workflow kiểm thử trong repository; ưu tiên tái sử dụng `qualification.yml` trước khi tạo workflow mới. Workflow tạm phải xóa trước khi hoàn tất PR.
-- Chạy qualification: `gh workflow run qualification.yml --ref <branch> -f scope=<changed|governance|host|android|all> -f base=origin/main`; theo dõi bằng `gh run list` / `gh run watch` / `gh run view --log-failed`; sửa lỗi tại nguyên nhân gốc rồi chạy lại. `scope=changed` bỏ qua thành phần không đổi; host dùng ccache. Android job chỉ `assembleDebug` để biên dịch Java/JNI arm64, **không upload APK**.
+- Workflow thường trực: `android_pipeline.yml` (host → build & sign → emulator qualify → publish R2; `[apk-only]` bỏ qua publish, `[qualify-only]` bỏ qua CD), `windows_local_qualification.yml` và `module_publish.yml`. Các workflow cũ (`build_apk`, `qualification`, `release_cd`, ...) đã bị xoá.
+- **CI/CD tự chủ (owner đã ủy quyền):** agent được tự tạo, chỉnh sửa, kích hoạt và theo dõi workflow kiểm thử trong repository; ưu tiên tái sử dụng `android_pipeline.yml` trước khi tạo workflow mới. Workflow tạm phải xóa trước khi hoàn tất PR.
+- Theo dõi CI: `gh run list` / `gh run watch` / `gh run view --log-failed`; đọc FULL log, tìm đủ nguyên nhân gốc rồi sửa trong một commit (xem AGENTS.md, mục CI failure discipline).
 - `workflow_dispatch` chỉ chạy được workflow đã tồn tại trên default branch; workflow mới phải được merge vào `main` (owner) trước khi dispatch theo branch.
 - Ranh giới: không mở rộng quyền `GITHUB_TOKEN` (giữ `contents: read`), không tắt kiểm tra bảo mật, không vượt qua approval gate. Run kích hoạt bởi push của Copilot actor có thể ở `action_required` (cần owner "Approve and run"); khi gặp, báo đúng nguyên nhân. Cấu hình hợp lệ giảm thao tác thủ công: Settings → Actions → General → "Fork pull request workflows"/"Approval for running workflows from contributors" chỉnh theo chính sách của owner, hoặc dùng `workflow_dispatch` thay cho trigger `push`.
-- Trigger tự động: push lên `main` (bỏ qua `*.md`, `assets/`, `feedback/`, `driver_build_only/`).
-- APK chỉ build khi: `workflow_dispatch` với `build_apk: true`, hoặc commit message chứa `[build-apk-once]`. **Không thêm `[build-apk-once]` khi chưa được yêu cầu.**
+- Trigger tự động: push lên `main` (bỏ qua `*.md`, `assets/`, `driver_build_only/`).
+- Mỗi push lên `main` chạy `android_pipeline.yml`; APK được ký trong job `android-build-and-sign`. Chỉ publish khi commit không chứa `[apk-only]`/`[qualify-only]`.
 - APK hiện tại là fixture chẩn đoán KL7 (`platform/tests/kl7/`), không phải Launcher. Không gọi là bản phát hành.
 - Không publish preview, không deploy Cloudflare, không mutate dịch vụ production khi không có yêu cầu rõ ràng.
 
@@ -138,7 +138,7 @@ Khi tài liệu mâu thuẫn, ưu tiên: `docs/rules/AGENT_RULES.md` → `docs/r
 ## 9. Quy tắc tự chủ lâu dài (owner đã ủy quyền)
 
 - Khi branch/PR trước đã merge hoặc bị xóa: tự tạo branch mới từ `origin/main`, giữ các commit cần thiết và mở PR mới; không hỏi owner.
-- Tự tạo, kích hoạt, theo dõi và sửa workflow kiểm thử trong phạm vi quyền (ưu tiên `qualification.yml`). Khi GitHub yêu cầu owner phê duyệt, nêu link run và tiếp tục các việc độc lập.
+- Tự tạo, kích hoạt, theo dõi và sửa workflow kiểm thử trong phạm vi quyền (ưu tiên mở rộng `android_pipeline.yml`). Khi GitHub yêu cầu owner phê duyệt, nêu link run và tiếp tục các việc độc lập.
 - Không dừng toàn bộ nhiệm vụ vì blocker cục bộ (thiếu SDK, approval gate): làm tiếp phần độc lập, ghi blocker chính xác vào tracker.
 - Đọc đầy đủ kết quả kiểm thử và exit code trước khi kết luận; không đánh giá PASS từ đầu ra bị cắt.
 - Không hỏi owner các quyết định kỹ thuật đã ủy quyền; chỉ hỏi khi liên quan kiến trúc/ABI/phạm vi ngoài phê duyệt, bảo mật, hoặc dịch vụ production.

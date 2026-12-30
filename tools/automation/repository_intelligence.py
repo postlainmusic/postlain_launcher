@@ -256,7 +256,7 @@ def make_context(root: Path, changes: list[str]) -> dict:
         if path.endswith('.h') or path.endswith('.hpp'):
             context.add('docs/REPOSITORY_ARCHITECTURE.md')
         if path.startswith('docs/'):
-            context.add('docs/MASTER_BLUEPRINT.md')
+            context.add('docs/framework/MASTER_PROGRESS.md')
     if changes:
         context.add('PHD.md')
     return {'read_first': sorted(x for x in context if (root / x).is_file()),

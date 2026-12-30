@@ -11,6 +11,9 @@ Group 1 complete SOURCE before Group 2 complete SOURCE; do not run build, test, 
 ## Evidence at initial registration
 Six existing libraries were previously qualified, but neither new Group 1 nor Group 2 framework integration has been qualified. Domain checklists below are not claimed done by the six existing libraries automatically. Historical blueprints: Git revision `7b9d831871b740e8ac2c9b20d046837917df9ef4`, `docs/MASTER_BLUEPRINT.md` and `docs/ECOSYSTEM_MASTER_BLUEPRINT.md`. Active owner-directed scope and 8 architecture decisions: `docs/framework/ARCHITECTURE.md`.
 
+## CI evidence (2026-12-30)
+Unified `android_pipeline.yml` is green on `8d5cb0b` (run 52674691364): host CTest/governance, signed APK build, emulator LauncherJourney + upgrade/wrong-signer/downgrade checks. This is emulator evidence only; no item becomes VERIFIED without TECNO KL7 proof, which is NOT RUN.
+
 ## Group 1: 18 foundation domains
 
 ### 01. Application

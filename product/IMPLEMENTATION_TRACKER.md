@@ -1,6 +1,6 @@
 # POSTLAIN Product Layer Implementation Tracker
 
-Nguồn tiến độ bền vững giữa các phiên. Nguồn yêu cầu: `docs/MASTER_BLUEPRINT.md` v1.1 và `docs/ECOSYSTEM_MASTER_BLUEPRINT.md` v1.0 tại commit `7b9d831871b740e8ac2c9b20d046837917df9ef4` (truy xuất bằng `git show 7b9d831:docs/MASTER_BLUEPRINT.md`), cùng directive Product Layer của owner. Không suy diễn yêu cầu ngoài các nguồn này.
+Nguồn tiến độ bền vững giữa các phiên. Nguồn yêu cầu (lịch sử, không còn trong cây làm việc): `MASTER_BLUEPRINT.md` v1.1 và `ECOSYSTEM_MASTER_BLUEPRINT.md` v1.0 tại commit `7b9d831871b740e8ac2c9b20d046837917df9ef4` (truy xuất bằng `git show 7b9d831:docs/MASTER_BLUEPRINT.md`), cùng directive Product Layer của owner. Không suy diễn yêu cầu ngoài các nguồn này.
 
 ## Trạng thái
 - `PENDING`: chưa có source hoàn chỉnh.

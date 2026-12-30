@@ -21,7 +21,7 @@ Keep the independently compiled C++20 static libraries `postlain_foundation`, `p
 ## Security, owner data and rollback
 - No root/bypasses, game/save access, private data extraction, hidden network activity, unsigned installation or credentials in source.
 - Do not touch `/storage/emulated/0/POSTLAIN_LAUNCHER/Games/`, user data, backup repositories, live Cloudflare resources or separately deployed websites as part of core work.
-- Preserve user-owned `assets/` (including the metallic P at `assets/branding/appicon.png`), `feedback/`, `driver_build_only/`, `docs/guides/` and `VISION.md` unchanged. They are **protected archives**, not active core build inputs.
+- Preserve user-owned `assets/` (including the metallic P at `assets/branding/appicon.png`), `driver_build_only/`, `docs/guides/` and `VISION.md` unchanged. They are **protected archives**, not active core build inputs.
 - Do not force-push or rewrite history. The pre-cleanup source remains reachable through commit `7b9d831871b740e8ac2c9b20d046837917df9ef4`.
 - No fabricated build, ABI, performance, device or deployment claims. No arbitrary benchmarks/budgets without measurements.
 

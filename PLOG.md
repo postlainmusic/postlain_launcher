@@ -1,5 +1,8 @@
 # GitHub automation map\n\n- `workflows/`: owner-approved permanent intelligent build/test YAML and any task-scoped temporary qualification workflows. Only explicit manual requests create diagnostic APKs.\n
 
+## 2026-12-30 20:05 | Audit dọn tham chiếu cũ, CI ổn định, phát hành 1.0.158
+Sửa `capture()` của LauncherJourney (poll tới khung hình không trống) và bỏ bước AVD boot thừa; run 52674691364 xanh. Dọn tham chiếu tới `MASTER_BLUEPRINT.md`, `feedback/`, `release_cd`, `build_apk`, `qualification.yml` trong tài liệu và `repository_intelligence.py`. Bump Android lên 1.0.158 để phát hành bản sửa Entry (logo trong suốt, prompt trần). Kiểm tra trên TECNO KL7: NOT RUN.
+
 ## 2026-12-30 | Giai đoạn 1: Dọn repo, gộp CI/CD thành android_pipeline.yml, khóa hướng V1 `[apk-only]`
 Xóa `feedback/` và 5 workflow cũ/trùng (`build_apk.yml`, `foundation_apk_qualification.yml`, `release_cd.yml`, `android_runtime_qualification.yml`, `qualification.yml`). Hợp nhất thành `.github/workflows/android_pipeline.yml` (4 job nối tiếp: `host-and-governance` → `android-build-and-sign` → `emulator-qualify` → `publish-r2`, bỏ hoàn toàn poll artifact chéo, cache `ccache`, `ndk-27.2.12479018`, `setup-gradle` `cache-cleanup: never`). Giữ nguyên `driver_build_only/`, `modules/startup/` (legacy cho `module_publish.yml`), và `windows_local_qualification.yml`. Khóa V1: đóng băng mở rộng ngang; Tầng 1–4 chỉ đọc trừ bug tái hiện máy thật; `PX`/`PT` chỉ xong khi `VERIFIED` trên TECNO KL7; thứ tự Giai đoạn 2: `Entry` (`c5dbfb8`) → `Console Home` → `Personal Home` → `Game Hub & Quick Play` → `Settings & Overlay`.
 
