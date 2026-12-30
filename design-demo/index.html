@@ -249,7 +249,7 @@ document.addEventListener("keydown",e=>{
  }
 });
 let touchX=0;$("#rail").addEventListener("touchstart",e=>touchX=e.changedTouches[0].clientX,{passive:true});
-$("#rail").addEventListener("touchend",e=>{const dx=e.changedTouches[0].clientX-touchX;if(Math.abs(dx)>34&&games.length){const n=Math.max(0,Math.min(games.length-1,selected+(dx<0?1:-1)));selectGame(n);focus($("[data-game]")[n])}},{passive:true});
+$("#rail").addEventListener("touchend",e=>{const dx=e.changedTouches[0].clientX-touchX;if(Math.abs(dx)>34&&$("[data-game]").length){const n=Math.max(0,Math.min(games.length-1,selected+(dx<0?1:-1)));selectGame(n);focus($("[data-game]")[n])}},{passive:true});
 if(new URLSearchParams(location.search).has("empty")){
  $("#app").classList.add("empty");$("#eyebrow").textContent="YOUR LIBRARY";
  $("#gameTitle").textContent="Your next game starts here.";

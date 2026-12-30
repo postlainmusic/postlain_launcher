@@ -1,3 +1,6 @@
+## 2026-12-30 | Console Home interaction script correction
+Corrected the selector helper declaration and guarded rail swipe handling when the empty state removes all game tiles. The exact committed Home script compiles successfully with a JavaScript parser; browser/device interaction verification remains pending.
+
 ## 2026-12-30 | Console Home focus and contextual surface refinement
 Refined `design-demo/index.html` around the locked Console Home contract and PS5 interaction grammar: reduced oversized hero typography, enlarged portrait game covers, anchored non-modal Options surface, explicit Circle-confirm/Cross-back focus graph with a deliberate Library-to-Personal path, transient notices for destinations outside this review, and a corrected empty state that removes game art and Play/Options in favor of Library. Native game launch, Search, Settings and mode switching remain unconnected. Source syntax and deployed render verification pending.
 
