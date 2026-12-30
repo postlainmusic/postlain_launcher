@@ -77,6 +77,20 @@ POSTLAIN decision:
 Sources:
 - https://blog.playstation.com/2020/10/15/first-look-playstation-5s-next-generation-user-experience
 
+### Current PS5 Home evolution (2025)
+Sony's 2025 system update restored customizable classic console appearances. The PS5 Welcome Hub also supports configurable widgets whose sizes and placement can be changed; a January 2025 interview documents storage, trophy and download widgets as examples. These additions show that PS5 Home has evolved beyond its original 2020 layout.
+
+POSTLAIN decision:
+- Learn from player-controlled appearance and customization, but keep the first Console Home sparse and game-led.
+- Do not copy the Welcome Hub's data-widget collage into the primary game surface; system information remains contextual and event-driven under the locked UX Foundation.
+- Keep appearance customization in a dedicated settings surface, not as permanent Home chrome.
+- Borrow the capability of fast in-game access, not the visual construction of POSTLAIN's separately governed organic Gaming Overlay.
+
+Sources:
+- https://blog.playstation.com/2025/04/23/new-ps5-system-software-update-features-audio-focus-and-the-return-of-the-classic-console-ui-customizations/
+- https://www.gamefile.news/p/exclusive-ps5-welcome-hub-dashboard-cory-gasaway
+
+
 ### Sony design process
 Sony describes designing PS5 as a coherent universe spanning hardware, system UI and communication, rather than treating each as an unrelated deliverable. Its design narrative links the player's world and the game world through one consistent experience.
 
