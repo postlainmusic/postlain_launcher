@@ -421,3 +421,10 @@ Android now searches the authenticated library, local apps, system actions and a
 - Updated the Home design gate contract and scoped prototype map to preserve this single-entry rule.
 - Verification: inline JavaScript syntax PASS; production Cloudflare deployment for source commit `77b596f` reached deploy SUCCESS. Live Firecrawl browser verified the header contents, header focus movement, return to selected game, and terminal Library focus. Latest empty-state check passed on the preceding source revision; the subsequent changes only consolidated header/focus navigation.
 - Owner visual acceptance, Android/native host integration and TECNO KL7 validation remain PENDING.
+
+
+## 2026-12-30 13:42 | Console Home visual revision and live interaction repair
+- Reworked `design-demo/index.html` toward a more legible PS5 Games Home hierarchy: enlarged the game rail/focus tile, strengthened the selected-game title/action zone, simplified system chrome, and retained full-bleed game artwork as the selected-game environment. This remains a design prototype using labelled sample fixtures, not a native product screen.
+- Repaired the controller focus implementation to use selector arrays, preserve the terminal Library tile in the rail, restore focus after contextual overlays, and keep the empty state to one Library action with no game-launch controls.
+- Cloudflare Pages production deployment succeeded for source commit `83a8e7d`; immutable URL: https://dd4cb2c8.postlain-launcher-design-demo.pages.dev . Firecrawl live browser verified game selection, left/right rail movement, Library activation, overlay close/focus restoration, and Options open/close. Live scrape returned HTTP 200 and confirmed the empty-state heading and single Library control. Game poster artwork and the initial hero artwork loaded in the browser.
+- Remaining: owner must judge the actual visual result; this is not Design Gate acceptance. Native Android implementation, host bindings and TECNO KL7 qualification remain NOT RUN / PENDING.
